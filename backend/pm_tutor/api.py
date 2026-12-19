@@ -3,14 +3,16 @@
   uvicorn pm_tutor.api:app --reload          # from backend/
 
 Env: PM_TUTOR_STORE=memory|firestore|redis (default memory), GOOGLE_CLOUD_PROJECT,
-PM_TUTOR_BQ_TABLE (copy events to BigQuery), PM_TUTOR_WEB_DIR (serve the built web app).
+PM_TUTOR_BQ_TABLE (copy events to BigQuery), PM_TUTOR_WEB_DIR (serve the built web app),
+FIREBASE_PROJECT_ID (require a Google sign-in token; the learner id in the URL must be the token's uid.
+Unset means no login, for local runs).
 The chat endpoint needs model credentials (Vertex AI or ANTHROPIC_API_KEY);
 without them it answers 503 and the read-only endpoints still work.
 """
 import os
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
 from .analytics import maybe_wrap
@@ -71,8 +73,34 @@ class AnswerIn(BaseModel):
     answer: str
 
 
-def create_app(store=None, llm_factory=None) -> FastAPI:
+def firebase_verifier(project_id: str):
+    """Returns verify(token) -> uid for Firebase / Identity Platform ID tokens (Google sign-in)."""
+    def verify(token: str) -> str:
+        from google.auth.transport import requests as greq
+        from google.oauth2 import id_token
+        claims = id_token.verify_firebase_token(token, greq.Request(), audience=project_id)
+        return claims["sub"]
+    return verify
+
+
+def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
     app = FastAPI(title="PM tutor")
+    project = os.environ.get("FIREBASE_PROJECT_ID")
+    verifier = verifier or (firebase_verifier(project) if project else None)
+
+    def guard(lid: str, authorization: str | None = Header(None)):
+        """With login on, the bearer token must be valid and its uid must equal the learner id."""
+        if verifier is None:
+            return
+        if not authorization or not authorization.lower().startswith("bearer "):
+            raise HTTPException(401, "sign in required")
+        try:
+            uid = verifier(authorization[7:].strip())
+        except Exception:
+            raise HTTPException(401, "invalid or expired sign-in")
+        if uid != lid:
+            raise HTTPException(403, "not your learner")
+
     app.state.store = store or make_store()
     app.state.tutors = {}
 
@@ -98,11 +126,11 @@ def create_app(store=None, llm_factory=None) -> FastAPI:
     def health():
         return {"ok": True}
 
-    @app.get("/api/learners/{lid}/skills")
+    @app.get("/api/learners/{lid}/skills", dependencies=[Depends(guard)])
     def skills(lid: str):
         return {"skills": skill_rows(app.state.store.get_learner(lid))}
 
-    @app.get("/api/learners/{lid}/today")
+    @app.get("/api/learners/{lid}/today", dependencies=[Depends(guard)])
     def today(lid: str):
         learner = app.state.store.get_learner(lid)
         rows = skill_rows(learner)
@@ -111,32 +139,32 @@ def create_app(store=None, llm_factory=None) -> FastAPI:
         pick = min(pool, key=lambda r: r["mastery"])
         return {"pick": pick, "due": [r for r in rows if r["due"]], "has_goal": has_goal}
 
-    @app.post("/api/learners/{lid}/chat")
+    @app.post("/api/learners/{lid}/chat", dependencies=[Depends(guard)])
     def chat(lid: str, body: ChatIn):
         return {"reply": tutor_for(lid).turn(body.text)}
 
-    @app.post("/api/learners/{lid}/practice/case")
+    @app.post("/api/learners/{lid}/practice/case", dependencies=[Depends(guard)])
     def practice_case(lid: str, kind: str = "prioritization"):
         try:
             return new_case(tools_for(lid), llm(), kind)
         except PracticeError as e:
             raise HTTPException(e.status, e.message)
 
-    @app.post("/api/learners/{lid}/practice/{sid}/ask")
+    @app.post("/api/learners/{lid}/practice/{sid}/ask", dependencies=[Depends(guard)])
     def practice_ask(lid: str, sid: str, body: QuestionIn):
         try:
             return ask(tools_for(lid), app.state.store, lid, sid, body.question)
         except PracticeError as e:
             raise HTTPException(e.status, e.message)
 
-    @app.post("/api/learners/{lid}/practice/{sid}/submit")
+    @app.post("/api/learners/{lid}/practice/{sid}/submit", dependencies=[Depends(guard)])
     def practice_submit(lid: str, sid: str, body: AnswerIn):
         try:
             return submit(tools_for(lid), app.state.store, lid, sid, body.answer)
         except PracticeError as e:
             raise HTTPException(e.status, e.message)
 
-    @app.post("/api/learners/{lid}/end")
+    @app.post("/api/learners/{lid}/end", dependencies=[Depends(guard)])
     def end(lid: str):
         t = app.state.tutors.pop(lid, None)
         if t:

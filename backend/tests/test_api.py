@@ -197,3 +197,26 @@ def test_static_web_is_served_after_api_routes(tmp_path, monkeypatch):
     c = TestClient(create_app())
     assert "web" in c.get("/").text
     assert c.get("/api/health").json()
+
+
+def secured():
+    def verify(token):
+        if token == "good-a":
+            return "a"
+        raise ValueError("bad token")
+    return TestClient(create_app(MemoryStore(), verifier=verify))
+
+
+def test_login_required_when_enabled():
+    c = secured()
+    assert c.get("/api/health").status_code == 200
+    assert c.get("/api/learners/a/skills").status_code == 401
+    assert c.get("/api/learners/a/skills", headers={"Authorization": "Bearer nope"}).status_code == 401
+
+
+def test_token_only_opens_its_own_learner():
+    c = secured()
+    h = {"Authorization": "Bearer good-a"}
+    assert c.get("/api/learners/a/skills", headers=h).status_code == 200
+    assert c.get("/api/learners/b/skills", headers=h).status_code == 403
+    assert c.post("/api/learners/b/end", headers=h).status_code == 403

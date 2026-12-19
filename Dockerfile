@@ -5,6 +5,10 @@ COPY web/package*.json ./
 RUN npm ci
 COPY web/ ./
 COPY design/ /design/
+# Public Firebase web config for Google sign-in (not secrets). Empty means no login.
+ARG VITE_FIREBASE_API_KEY=
+ARG VITE_FIREBASE_AUTH_DOMAIN=
+ARG VITE_FIREBASE_PROJECT_ID=
 RUN npm run build
 
 FROM python:3.12-slim

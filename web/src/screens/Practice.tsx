@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { askCustomer, Case, Kind, newCase, Result, submitAnswer } from "../api";
+import { askCustomer, Case, Kind, LEARNER, newCase, Result, submitAnswer } from "../api";
 import { Bar, Link, Pill, Title } from "../components/ui";
 import Discovery from "./Discovery";
 import Feedback from "./Feedback";
 
-const KEY = "pm-tutor.practice";
+const key = () => `pm-tutor.practice.${LEARNER}`; // per learner, so a shared device keeps drafts apart
 export type Saved = { case: Case; picks: string[]; why: string; startedAt: number; chat: { q: string; a: string }[]; left: number; summarising: boolean };
-const load = (): Saved | null => { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; } };
-const save = (s: Saved | null) => { try { s ? localStorage.setItem(KEY, JSON.stringify(s)) : localStorage.removeItem(KEY); } catch { /* storage unavailable */ } };
+const load = (): Saved | null => { try { return JSON.parse(localStorage.getItem(key()) || "null"); } catch { return null; } };
+const save = (s: Saved | null) => { try { s ? localStorage.setItem(key(), JSON.stringify(s)) : localStorage.removeItem(key()); } catch { /* storage unavailable */ } };
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 export default function Practice({ goToday, kind }: { goToday: () => void; kind: Kind }) {

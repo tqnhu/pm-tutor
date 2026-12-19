@@ -65,5 +65,8 @@ PROJECT=my-project TUTOR_MODEL=<claude model on Vertex> ./deploy/deploy.sh
 ```
 
 Enable Claude once in Vertex AI Model Garden first, and set a billing budget alert.
-Not done yet: login (Identity Platform), course uploads (Cloud Storage + Vertex AI Search), the isolated code-run service
+Login: Google sign-in through Firebase Authentication. Set `FIREBASE_API_KEY` when running `deploy.sh` (steps printed by `setup.sh`);
+the API then requires a valid token and only serves the learner whose uid is in it. Locally, with no `FIREBASE_PROJECT_ID`, there is no login.
+Not done yet: course uploads (Cloud Storage + Vertex AI Search), the isolated code-run service
 (not needed for PM cases), Secret Manager (only needed if you use an API key instead of Vertex).
+`--allow-unauthenticated` stays: the app itself rejects calls without a token.

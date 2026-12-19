@@ -1,0 +1,7 @@
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: [build, -t, "${_IMAGE}",
+           --build-arg, "VITE_FIREBASE_API_KEY=${_FB_KEY}",
+           --build-arg, "VITE_FIREBASE_AUTH_DOMAIN=${_FB_DOMAIN}",
+           --build-arg, "VITE_FIREBASE_PROJECT_ID=${_FB_PROJECT}", .]
+images: ["${_IMAGE}"]

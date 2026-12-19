@@ -5,3 +5,5 @@ fastapi
 uvicorn[standard]
 httpx
 pytest
+google-auth
+requests
