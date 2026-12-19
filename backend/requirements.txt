@@ -1,0 +1,6 @@
+anthropic[vertex]
+google-cloud-firestore
+fastapi
+uvicorn[standard]
+httpx
+pytest
