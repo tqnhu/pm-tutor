@@ -13,3 +13,19 @@ export async function chat(text: string): Promise<string> {
   if (!r.ok) throw new Error(r.status === 503 ? "The tutor model is not configured on the server yet." : `${r.status}`);
   return (await r.json()).reply;
 }
+
+export type Item = { id: string; name: string; detail: string };
+export type Case = { scenario_id: string; focus_skill: string; difficulty: string; public: { title: string; context: string; items: Item[] } };
+export type Score = { skill: string; name: string; score: number; quote: string; reason: string; before: number; after: number; next_review_in_days: number };
+export type Result = { feedback: string; scores: Score[]; answer_key: { top3: string[]; rationale: string } };
+async function post<T>(path: string, body?: unknown): Promise<T> {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (!r.ok) {
+    let detail = "";
+    try { detail = (await r.json()).detail; } catch { /* not json */ }
+    throw new Error(r.status === 503 ? "The tutor model is not configured on the server yet." : detail || `${r.status} ${r.statusText}`);
+  }
+  return r.json();
+}
+export const newCase = () => post<Case>(`/api/learners/${LEARNER}/practice/case`);
+export const submitAnswer = (sid: string, answer: string) => post<Result>(`/api/learners/${LEARNER}/practice/${sid}/submit`, { answer });

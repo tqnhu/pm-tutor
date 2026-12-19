@@ -24,3 +24,10 @@ h2 { font-size: 20px; }
 .tab[aria-current="page"] { color: var(--color-ink); }
 :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; border-radius: 10px; }
 .err { color: var(--color-brick); font-size: var(--size-caption); }
+.item { display: flex; gap: 12px; text-align: left; width: 100%; min-height: var(--control-touch-min); padding: 14px; background: var(--color-sheet); border: 1px solid var(--color-hairline); border-radius: var(--radius-note); color: var(--color-ink); font: inherit; cursor: pointer; }
+.item[aria-pressed="true"] { border: 2px solid var(--color-ink); background: var(--color-sticker); }
+.rank { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--color-ink); display: flex; align-items: center; justify-content: center; font-family: var(--font-serif); font-weight: 700; }
+.item[aria-pressed="true"] .rank { background: var(--color-green); border-color: var(--color-green); color: var(--color-sticker); }
+textarea { width: 100%; font: inherit; font-size: 16px; padding: 14px; border: 1px solid var(--color-hairline); border-radius: var(--radius-note); background: var(--color-sticker); color: var(--color-ink); resize: vertical; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

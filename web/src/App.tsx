@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Practice from "./screens/Practice";
 import Skills from "./screens/Skills";
 import Soon from "./screens/Soon";
 import Today from "./screens/Today";
@@ -12,7 +13,7 @@ export default function App() {
   return <>
     <main className="app">
       {tab === "Today" && <Today goPractice={() => setTab("Practice")} />}
-      {tab === "Practice" && <Soon name="Practice case" note="Case, private notes, ask a question, timer, save draft and submit. See the Butter Hatch mock-up, screen 2." />}
+      {tab === "Practice" && <Practice goToday={() => setTab("Today")} />}
       {tab === "Skills" && <Skills />}
       {tab === "Interview" && <Soon name="Interview week" note="Countdown, readiness gauge, mock interview. See mock-up screens 6 and 7." />}
     </main>
