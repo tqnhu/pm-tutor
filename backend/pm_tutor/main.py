@@ -6,7 +6,7 @@
 import argparse
 import os
 
-from .llm import AnthropicLLM
+from .llm import make_llm
 from .loop import Tutor
 from .store import FirestoreStore, MemoryStore
 
@@ -19,7 +19,7 @@ def main():
 
     store = (FirestoreStore(os.environ.get("GOOGLE_CLOUD_PROJECT"))
              if args.store == "firestore" else MemoryStore())
-    tutor = Tutor(AnthropicLLM(), store, args.learner)
+    tutor = Tutor(make_llm(), store, args.learner)
     print("PM tutor. Type 'start' to begin, '/quit' to end the session.\n")
     try:
         while True:

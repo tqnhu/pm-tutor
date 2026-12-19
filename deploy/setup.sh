@@ -10,7 +10,7 @@ gcloud config set project "$PROJECT"
 
 gcloud services enable run.googleapis.com firestore.googleapis.com aiplatform.googleapis.com \
   bigquery.googleapis.com artifactregistry.googleapis.com cloudbuild.googleapis.com \
-  identitytoolkit.googleapis.com logging.googleapis.com cloudtrace.googleapis.com
+  identitytoolkit.googleapis.com secretmanager.googleapis.com logging.googleapis.com cloudtrace.googleapis.com
 
 gcloud firestore databases create --location="$REGION" 2>/dev/null || echo "Firestore already exists"
 bq --location="$REGION" mk -d "${PROJECT}:pm_tutor" 2>/dev/null || echo "dataset exists"
@@ -19,11 +19,14 @@ gcloud artifacts repositories create pm-tutor --repository-format=docker --locat
 
 gcloud iam service-accounts create pm-tutor-run --display-name="PM tutor runtime" 2>/dev/null || echo "service account exists"
 for role in roles/datastore.user roles/aiplatform.user roles/bigquery.dataEditor roles/bigquery.jobUser \
-            roles/logging.logWriter roles/cloudtrace.agent; do
+            roles/secretmanager.secretAccessor roles/logging.logWriter roles/cloudtrace.agent; do
   gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$SA" --role="$role" --condition=None >/dev/null
 done
+gcloud secrets create gemini-api-key --replication-policy=automatic 2>/dev/null || echo "secret exists"
+echo "Gemini key: create a free key in Google AI Studio, then add it as a version of the secret (not in chat or git):"
+echo "  Console > Security > Secret Manager > gemini-api-key > New version, or: printf %s \"\$KEY\" | gcloud secrets versions add gemini-api-key --data-file=-"
 echo "Google sign-in (one-time, in the console): Firebase console > Add project (pick this one) > Authentication > Get started >"
 echo "  Sign-in method > Google > Enable. Then Project settings > Your apps > add a Web app and copy its apiKey."
 echo "  After the first deploy, add the Cloud Run URL under Authentication > Settings > Authorized domains."
 echo "Done. Set a budget alert in Billing > Budgets (LLM calls and Cloud Run are the costs to watch)."
-echo "Claude on Vertex AI must be enabled once in Model Garden for the project; then run ./deploy/deploy.sh"
+echo "Then run ./deploy/deploy.sh"

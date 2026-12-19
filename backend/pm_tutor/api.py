@@ -6,7 +6,7 @@ Env: PM_TUTOR_STORE=memory|firestore|redis (default memory), GOOGLE_CLOUD_PROJEC
 PM_TUTOR_BQ_TABLE (copy events to BigQuery), PM_TUTOR_WEB_DIR (serve the built web app),
 FIREBASE_PROJECT_ID (require a Google sign-in token; the learner id in the URL must be the token's uid.
 Unset means no login, for local runs).
-The chat endpoint needs model credentials (Vertex AI or ANTHROPIC_API_KEY);
+The chat endpoint needs model credentials (GEMINI_API_KEY with LLM_BACKEND=gemini, Vertex AI, or ANTHROPIC_API_KEY);
 without them it answers 503 and the read-only endpoints still work.
 """
 import os
@@ -107,7 +107,7 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
     def llm():
         if not hasattr(app.state, "llm"):
             try:
-                app.state.llm = llm_factory() if llm_factory else __import__("pm_tutor.llm", fromlist=["AnthropicLLM"]).AnthropicLLM()
+                app.state.llm = llm_factory() if llm_factory else __import__("pm_tutor.llm", fromlist=["make_llm"]).make_llm()
             except Exception as e:  # missing credentials or SDK config
                 raise HTTPException(503, f"model not configured: {e}")
         return app.state.llm

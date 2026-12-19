@@ -4,3 +4,4 @@ fastapi
 anthropic
 google-auth
 requests
+google-genai
