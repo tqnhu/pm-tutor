@@ -65,7 +65,7 @@ FIREBASE_API_KEY=<web api key> PROJECT=my-project ./deploy/deploy.sh   # TUTOR_M
 ```
 
 Free-tier Gemini inputs may be used by Google to improve its products, so use a billed key before real learners rely on it. Set a billing budget alert.
-Login: Google sign-in through Firebase Authentication. Set `FIREBASE_API_KEY` when running `deploy.sh` (steps printed by `setup.sh`);
+Login: Google sign-in through Firebase Authentication. Set `FIREBASE_API_KEY` (and `FIREBASE_PROJECT` if the Firebase project differs from `PROJECT`) when running `deploy.sh` (steps printed by `setup.sh`);
 the API then requires a valid token and only serves the learner whose uid is in it. Locally, with no `FIREBASE_PROJECT_ID`, there is no login.
 Not done yet: course uploads (Cloud Storage + Vertex AI Search), the isolated code-run service
 (not needed for PM cases), Secret Manager (only needed if you use an API key instead of Vertex).
