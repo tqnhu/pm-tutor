@@ -42,3 +42,10 @@ The skill map and today's pick work without a model. "Start practice" calls the 
 3. Store streak, level and points, then show them on Today.
 4. Goal setup, then Interview week and Mock interview.
 5. Deploy to Cloud Run.
+
+## Deploying to Vercel (demo)
+
+`vercel.json` builds the web app as static files and serves the FastAPI app as one Python function under `/api`.
+Set these project environment variables for the tutor to talk to a model: `LLM_BACKEND=anthropic`, `ANTHROPIC_API_KEY`, `TUTOR_MODEL`.
+Limit: the function uses the in-memory store, which is not shared between function instances, so a case may be lost
+between "get case" and "submit". Use Firestore (or another shared database) before real use.
