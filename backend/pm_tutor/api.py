@@ -2,7 +2,8 @@
 
   uvicorn pm_tutor.api:app --reload          # from backend/
 
-Env: PM_TUTOR_STORE=memory|firestore|redis (default memory), GOOGLE_CLOUD_PROJECT.
+Env: PM_TUTOR_STORE=memory|firestore|redis (default memory), GOOGLE_CLOUD_PROJECT,
+PM_TUTOR_BQ_TABLE (copy events to BigQuery), PM_TUTOR_WEB_DIR (serve the built web app).
 The chat endpoint needs model credentials (Vertex AI or ANTHROPIC_API_KEY);
 without them it answers 503 and the read-only endpoints still work.
 """
@@ -12,6 +13,7 @@ from datetime import datetime, timezone
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
+from .analytics import maybe_wrap
 from .practice import PracticeError, ask, new_case, submit
 from .skills import IN_SCOPE, INTERVIEW_PREFIX, SKILLS
 from .store import FirestoreStore, MemoryStore, RedisStore
@@ -22,10 +24,12 @@ GROUPS = {"prio": "Prioritization", "disc": "Customer discovery", "int": "Interv
 def make_store():
     kind = os.environ.get("PM_TUTOR_STORE", "memory")
     if kind == "firestore":
-        return FirestoreStore(os.environ.get("GOOGLE_CLOUD_PROJECT"))
-    if kind == "redis":
-        return RedisStore()
-    return MemoryStore()
+        store = FirestoreStore(os.environ.get("GOOGLE_CLOUD_PROJECT"))
+    elif kind == "redis":
+        store = RedisStore()
+    else:
+        store = MemoryStore()
+    return maybe_wrap(store)
 
 
 def _cap(s: str) -> str:
@@ -138,6 +142,12 @@ def create_app(store=None, llm_factory=None) -> FastAPI:
         if t:
             t.end()
         return {"ok": True}
+
+    # Cloud Run serves the built web app from the same container. Mounted last so /api wins.
+    web = os.environ.get("PM_TUTOR_WEB_DIR")
+    if web and os.path.isdir(web):
+        from fastapi.staticfiles import StaticFiles
+        app.mount("/", StaticFiles(directory=web, html=True), name="web")
 
     return app
 

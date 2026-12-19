@@ -1,0 +1,7 @@
+[
+  {"name": "ts", "type": "TIMESTAMP", "mode": "REQUIRED"},
+  {"name": "learner", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "session", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "kind", "type": "STRING", "mode": "REQUIRED"},
+  {"name": "content", "type": "STRING", "mode": "NULLABLE"}
+]

@@ -187,3 +187,13 @@ def test_case_made_on_one_instance_can_be_submitted_on_another_with_a_shared_sto
     r = two.post(f"/api/learners/a/practice/{sid}/submit", json={"answer": "Why: retention first because accounts could leave."})
     assert r.status_code == 200, r.text
     assert two.get("/api/learners/a/skills").json()["skills"][0]["mastery"] > 30
+
+
+def test_static_web_is_served_after_api_routes(tmp_path, monkeypatch):
+    (tmp_path / "index.html").write_text("<h1>web</h1>")
+    monkeypatch.setenv("PM_TUTOR_WEB_DIR", str(tmp_path))
+    from fastapi.testclient import TestClient
+    from pm_tutor.api import create_app
+    c = TestClient(create_app())
+    assert "web" in c.get("/").text
+    assert c.get("/api/health").json()

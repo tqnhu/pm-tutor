@@ -33,7 +33,7 @@ The skill map and today's pick work without a model. "Start practice" calls the 
 | Web: customer-discovery interview (ask the simulated customer, then summarise the underlying problem) | Built; stub model only |
 | API: `POST /practice/case?kind=`, `/practice/{id}/ask`, `/practice/{id}/submit` | Built, 15 tests |
 | Streak, level and points | Designed, not stored yet |
-| Cloud Run + Firestore + Vertex AI deploy | Planned |
+| Google Cloud: Dockerfile, `deploy/setup.sh`, `deploy/deploy.sh` (Cloud Run, Firestore, Vertex AI, BigQuery event sink) | Written; not yet run against a real project |
 
 ## Next
 
@@ -51,3 +51,19 @@ Storage: serverless instances do not share memory, so use the Redis store. In th
 integration from the Marketplace (Storage tab). It adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`; then set `PM_TUTOR_STORE=redis`
 and redeploy. Without it the app falls back to the in-memory store and a case can be lost between requests.
 Writes are read-modify-write, which suits one learner at a time. Use Firestore if you need concurrent writers.
+
+## Deploying to Google Cloud (Cloud Run)
+
+Services used: Cloud Run (API and web app in one container), Firestore (learner state), Vertex AI (Claude),
+BigQuery (`pm_tutor.events`, learner ids hashed), Cloud Logging and Trace (automatic on Cloud Run).
+No API keys: the runtime service account has only `datastore.user`, `aiplatform.user`, `bigquery.dataEditor`/`jobUser`.
+
+```bash
+gcloud auth login
+PROJECT=my-project REGION=europe-west1 ./deploy/setup.sh        # once
+PROJECT=my-project TUTOR_MODEL=<claude model on Vertex> ./deploy/deploy.sh
+```
+
+Enable Claude once in Vertex AI Model Garden first, and set a billing budget alert.
+Not done yet: login (Identity Platform), course uploads (Cloud Storage + Vertex AI Search), the isolated code-run service
+(not needed for PM cases), Secret Manager (only needed if you use an API key instead of Vertex).
