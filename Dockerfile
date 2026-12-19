@@ -1,5 +1,5 @@
 # Cloud Run image: builds the web app, then serves it and the API from one FastAPI process.
-FROM node:20-slim AS web
+FROM node:22-slim AS web
 WORKDIR /w
 COPY web/package*.json ./
 RUN npm ci

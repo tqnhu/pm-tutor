@@ -12,7 +12,7 @@ An adaptive tutor for adult learners who want to get better at product managemen
 # API
 cd backend && python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
-pytest                                   # 25 tests, no model calls
+pytest                                   # 49 tests, no model calls
 uvicorn pm_tutor.api:app --reload        # http://localhost:8000
 
 # Web (second terminal)

@@ -10,6 +10,7 @@ Paths follow the design doc:
 import copy
 import json
 import os
+import time
 import urllib.request
 import uuid
 from collections import defaultdict
@@ -99,7 +100,6 @@ class FirestoreStore:
     def __init__(self, project=None):
         from google.cloud import firestore  # imported lazily so tests need no GCP libs
         self.db = firestore.Client(project=project)
-        self._counters = defaultdict(int)
 
     def _learner(self, lid):
         return self.db.collection("learners").document(lid)
@@ -126,10 +126,10 @@ class FirestoreStore:
             {"ended_at": now(), "turn_count": turn_count})
 
     def add_event(self, lid, sid, kind, content):
-        n = self._counters[(lid, sid)]
-        self._counters[(lid, sid)] += 1
+        # Time-ordered id plus a random suffix: unique across instances and restarts, sorts by time.
+        eid = f"{time.time_ns():020d}-{uuid.uuid4().hex[:6]}"
         (self._learner(lid).collection("sessions").document(sid)
-         .collection("events").document(f"{n:06d}")
+         .collection("events").document(eid)
          .set({"ts": now(), "kind": kind, "content": str(content)[:20000]}))
 
     def create_scenario(self, data):
