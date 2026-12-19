@@ -30,13 +30,14 @@ The skill map and today's pick work without a model. "Start practice" calls the 
 | Web: Today, Skills, tab bar, theme tokens | Built |
 | Web: Practice (prioritization case, timer, draft saved on device, submit) and Feedback (scores, quotes, mastery before and after, answer key) | Built; tested with a stub model only |
 | Web: Path, Interview week, Mock interview, Set a goal | Designed, not built |
-| API: `POST /practice/case`, `POST /practice/{id}/submit` | Built, 11 tests |
+| Web: customer-discovery interview (ask the simulated customer, then summarise the underlying problem) | Built; stub model only |
+| API: `POST /practice/case?kind=`, `/practice/{id}/ask`, `/practice/{id}/submit` | Built, 15 tests |
 | Streak, level and points | Designed, not stored yet |
 | Cloud Run + Firestore + Vertex AI deploy | Planned |
 
 ## Next
 
-1. Practice for customer-discovery cases (ask the customer questions) and a private-notes box.
+1. A private-notes box on cases, and a "hint" that costs points.
 2. Run one real case against Vertex AI or Anthropic and tune the case and grading prompts.
 3. Store streak, level and points, then show them on Today.
 4. Goal setup, then Interview week and Mock interview.

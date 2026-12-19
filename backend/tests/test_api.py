@@ -122,3 +122,54 @@ def test_submit_rejects_empty_unknown_and_other_learners_cases():
     assert c.post(f"/api/learners/a/practice/{sid}/submit", json={"answer": "  "}).status_code == 422
     assert c.post("/api/learners/a/practice/nope/submit", json={"answer": "x"}).status_code == 404
     assert c.post(f"/api/learners/b/practice/{sid}/submit", json={"answer": "x"}).status_code == 404
+
+
+# ---- discovery interview ---------------------------------------------------
+INTERVIEW = {"title": "Renewals at Northwind", "situation": "A 60-seat customer asked for a dashboard.",
+             "persona_intro": "Dana runs customer ops.", "persona_facts": "Missed two renewals in March because the date lived in a spreadsheet.",
+             "stated_request": "A bigger dashboard", "underlying_problem": "Renewal dates are tracked by hand and slip."}
+
+
+def interview_script(verified=True):
+    return [text(json.dumps(INTERVIEW)), text(json.dumps({"verified": verified, "notes": "ok" if verified else "leaks"}))]
+
+
+def interview_case(c):
+    return c.post("/api/learners/a/practice/case?kind=interview").json()
+
+
+def test_interview_case_hides_private_facts():
+    c, _ = practice_client(interview_script())
+    body = interview_case(c)
+    assert body["type"] == "interview" and body["focus_skill"].startswith("disc.")
+    dumped = json.dumps(body)
+    assert "Missed two renewals" not in dumped and "underlying_problem" not in dumped
+
+
+def test_unknown_kind_is_422():
+    c, _ = practice_client([])
+    assert c.post("/api/learners/a/practice/case?kind=nope").status_code == 422
+
+
+def test_ask_then_submit_reveals_the_underlying_problem():
+    store = MemoryStore()
+    llm = FakeLLM(interview_script())
+    c = TestClient(create_app(store, lambda: llm))
+    sid = interview_case(c)["scenario_id"]
+    # submitting before asking anything is refused
+    assert c.post(f"/api/learners/a/practice/{sid}/submit", json={"answer": "x"}).status_code == 422
+    llm.script = [text("We lost two renewals in March.")]
+    r = c.post(f"/api/learners/a/practice/{sid}/ask", json={"question": "Tell me about the last renewal."})
+    assert r.json() == {"answer": "We lost two renewals in March.", "questions_left": 9}
+    summary = "They lose renewals because dates are tracked by hand."
+    llm.script = [grade(["disc.open_questions", "disc.avoid_leading", "disc.follow_up", "disc.problem_vs_solution"], "Tell me about the last renewal.")]
+    out = c.post(f"/api/learners/a/practice/{sid}/submit", json={"answer": summary}).json()
+    assert out["type"] == "interview"
+    assert out["answer_key"]["underlying_problem"].startswith("Renewal dates")
+
+
+def test_ask_rejects_prioritization_cases_and_empty_questions():
+    c, _ = practice_client(case_script())
+    sid = c.post("/api/learners/a/practice/case").json()["scenario_id"]
+    assert c.post(f"/api/learners/a/practice/{sid}/ask", json={"question": "hi"}).status_code == 422
+    assert c.post(f"/api/learners/a/practice/{sid}/ask", json={"question": " "}).status_code == 422

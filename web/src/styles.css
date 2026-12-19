@@ -31,3 +31,5 @@ h2 { font-size: 20px; }
 textarea { width: 100%; font: inherit; font-size: 16px; padding: 14px; border: 1px solid var(--color-hairline); border-radius: var(--radius-note); background: var(--color-sticker); color: var(--color-ink); resize: vertical; }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.note { background: var(--color-sticker); border: 1px solid var(--color-hairline); border-radius: var(--radius-note); padding: 12px 14px; margin-left: 28px; }
+.reply { background: var(--color-sheet); border-left: 3px solid var(--color-green); border-radius: var(--radius-note); padding: 12px 14px; margin-right: 28px; font-family: var(--font-serif); }

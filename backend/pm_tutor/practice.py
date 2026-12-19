@@ -25,6 +25,18 @@ CASE_SYSTEM = (
     '"answer_key": {{"top3": [str], "rationale": str}}}}'
 )
 
+INTERVIEW_SYSTEM = (
+    "You write one customer-discovery interview case for a product manager learning on the job. "
+    "B2B SaaS. The learner will interview a customer persona and then name the customer's underlying "
+    "problem. The customer's stated request must differ from the underlying problem, and the "
+    "underlying problem must be supported by specific past events in the persona facts (dates, "
+    "numbers, what happened next), so a learner who asks about past behavior can find it. The public "
+    "part must not reveal the underlying problem. Difficulty: {difficulty}. Skills being practised: {skills}.\n"
+    'JSON: {{"title": str, "situation": str, "persona_intro": str, "persona_facts": str, '
+    '"stated_request": str, "underlying_problem": str}}'
+)
+KINDS = {"prioritization": "prioritization", "interview": "interview"}
+
 
 class PracticeError(Exception):
     def __init__(self, status: int, message: str):
@@ -57,20 +69,33 @@ def _clean_case(raw: dict) -> tuple[dict, dict]:
     return public, {"top3": top3, "rationale": str(key.get("rationale", ""))}
 
 
-def new_case(tools: Tools, llm) -> dict:
+def _clean_interview(raw: dict) -> tuple[dict, dict]:
+    need = ("title", "situation", "persona_intro", "persona_facts", "stated_request", "underlying_problem")
+    if not all(str(raw.get(f, "")).strip() for f in need):
+        raise ValueError("every field is required: " + ", ".join(need))
+    public = {f: str(raw[f]).strip() for f in ("title", "situation", "persona_intro")}
+    private = {f: str(raw[f]).strip() for f in ("persona_facts", "stated_request", "underlying_problem")}
+    return public, private
+
+
+def new_case(tools: Tools, llm, kind: str = "prioritization") -> dict:
     """Pick a prioritization activity, have the model write it, and return only the public part
     once it has passed verification. Two attempts, then a 502."""
     try:
-        act = tools._t_pick_next_activity(focus_type="prioritization")
+        if kind not in KINDS:
+            raise PracticeError(422, f"kind must be one of {list(KINDS)}")
+        act = tools._t_pick_next_activity(focus_type=kind)
     except ToolError as e:
         raise PracticeError(409, str(e))
     skills = [SKILLS[s].split(": ", 1)[1] for s in act["target_skills"]]
-    system = CASE_SYSTEM.format(n=ITEMS, difficulty=act["difficulty"], skills="; ".join(skills))
+    fmt = dict(difficulty=act["difficulty"], skills="; ".join(skills))
+    system = (CASE_SYSTEM.format(n=ITEMS, **fmt) if kind == "prioritization" else INTERVIEW_SYSTEM.format(**fmt))
+    clean = _clean_case if kind == "prioritization" else _clean_interview
     notes = ""
     for _ in range(2):
         prompt = "Write the case." + (f" Your previous case failed review: {notes}. Fix that." if notes else "")
         try:
-            public, private = _clean_case(ask_json(llm, system, prompt, max_tokens=2500))
+            public, private = clean(ask_json(llm, system, prompt, max_tokens=2500))
             made = tools.call("create_scenario", {"type": act["type"], "skills": act["target_skills"],
                                                   "public": public, "private": private})
             if "error" in made:
@@ -80,10 +105,35 @@ def new_case(tools: Tools, llm) -> dict:
             continue
         verdict = tools.call("verify_scenario", {"scenario_id": made["scenario_id"]})
         if verdict.get("verified"):
-            return {"scenario_id": made["scenario_id"], "focus_skill": act["focus_skill"],
+            return {"scenario_id": made["scenario_id"], "type": kind, "focus_skill": act["focus_skill"],
                     "difficulty": act["difficulty"], "public": public}
         notes = verdict.get("notes") or verdict.get("error") or "not verified"
     raise PracticeError(502, "Could not write a sound case just now. Try again in a moment.")
+
+
+def _owned(store, lid, scenario_id, kind=None) -> dict:
+    sc = store.get_scenario(scenario_id)
+    if sc is None or sc.get("learner_id") != lid:
+        raise PracticeError(404, "That case was not found.")
+    if sc.get("graded"):
+        raise PracticeError(409, "That case was already submitted.")
+    if kind and sc["type"] != kind:
+        raise PracticeError(422, "That is not an interview case.")
+    return sc
+
+
+def ask(tools: Tools, store, lid: str, scenario_id: str, question: str) -> dict:
+    """One question to the simulated customer. The persona sees its private facts; the learner never does."""
+    question = question.strip()
+    if not question:
+        raise PracticeError(422, "Write a question first.")
+    if len(question) > 500:
+        raise PracticeError(422, "Keep each question under 500 characters.")
+    _owned(store, lid, scenario_id, "interview")
+    out = tools.call("persona_reply", {"scenario_id": scenario_id, "question": question})
+    if "error" in out:
+        raise PracticeError(409 if "over" in out["error"] else 502, out["error"])
+    return out
 
 
 def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict:
@@ -93,11 +143,9 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
         raise PracticeError(422, "Write your answer first.")
     if len(answer) > MAX_ANSWER_CHARS:
         raise PracticeError(422, f"Keep the answer under {MAX_ANSWER_CHARS} characters.")
-    sc = store.get_scenario(scenario_id)
-    if sc is None or sc.get("learner_id") != lid:
-        raise PracticeError(404, "That case was not found.")
-    if sc.get("graded"):
-        raise PracticeError(409, "That case was already submitted.")
+    sc = _owned(store, lid, scenario_id)
+    if sc["type"] == "interview" and not sc["transcript"]:
+        raise PracticeError(422, "Ask the customer at least one question first.")
     before = {k: round(v["mastery"] * 100) for k, v in store.get_learner(lid)["skills"].items()}
     graded = tools.call("grade_answer", {"scenario_id": scenario_id, "learner_answer": answer})
     if "error" in graded:
@@ -107,12 +155,15 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
         raise PracticeError(500, applied["error"])
     store.update_scenario(scenario_id, graded=True)
     key = sc["private"]
+    answer_key = ({"underlying_problem": key["underlying_problem"], "stated_request": key.get("stated_request", "")}
+                  if sc["type"] == "interview" else {"top3": key["top3"], "rationale": key.get("rationale", "")})
     return {
+        "type": sc["type"],
         "feedback": graded["feedback"],
         "scores": [{"skill": s["skill"], "name": _name(s["skill"]),
                     "score": s["score"], "quote": s["quote"], "reason": s["reason"],
                     "before": before[s["skill"]], "after": round(applied["mastery"][s["skill"]] * 100),
                     "next_review_in_days": applied["next_review_in_days"][s["skill"]]}
                    for s in graded["scores"]],
-        "answer_key": {"top3": key["top3"], "rationale": key.get("rationale", "")},
+        "answer_key": answer_key,
     }

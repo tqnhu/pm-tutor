@@ -15,9 +15,12 @@ export async function chat(text: string): Promise<string> {
 }
 
 export type Item = { id: string; name: string; detail: string };
-export type Case = { scenario_id: string; focus_skill: string; difficulty: string; public: { title: string; context: string; items: Item[] } };
+export type Kind = "prioritization" | "interview";
+export type Case = { scenario_id: string; type: Kind; focus_skill: string; difficulty: string;
+  public: { title: string; context?: string; items?: Item[]; situation?: string; persona_intro?: string } };
 export type Score = { skill: string; name: string; score: number; quote: string; reason: string; before: number; after: number; next_review_in_days: number };
-export type Result = { feedback: string; scores: Score[]; answer_key: { top3: string[]; rationale: string } };
+export type Result = { type: Kind; feedback: string; scores: Score[];
+  answer_key: { top3?: string[]; rationale?: string; underlying_problem?: string; stated_request?: string } };
 async function post<T>(path: string, body?: unknown): Promise<T> {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!r.ok) {
@@ -27,5 +30,6 @@ async function post<T>(path: string, body?: unknown): Promise<T> {
   }
   return r.json();
 }
-export const newCase = () => post<Case>(`/api/learners/${LEARNER}/practice/case`);
+export const newCase = (kind: Kind) => post<Case>(`/api/learners/${LEARNER}/practice/case?kind=${kind}`);
+export const askCustomer = (sid: string, question: string) => post<{ answer: string; questions_left: number }>(`/api/learners/${LEARNER}/practice/${sid}/ask`, { question });
 export const submitAnswer = (sid: string, answer: string) => post<Result>(`/api/learners/${LEARNER}/practice/${sid}/submit`, { answer });

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { getToday, Today as TodayData } from "../api";
+import { getToday, Kind, Today as TodayData } from "../api";
 import { Link, Title } from "../components/ui";
 
-export default function Today({ goPractice }: { goPractice: () => void }) {
+export default function Today({ goPractice }: { goPractice: (kind: Kind) => void }) {
   const [data, setData] = useState<TodayData | null>(null);
   const [err, setErr] = useState("");
   useEffect(() => { getToday().then(setData).catch((e) => setErr(String(e.message))); }, []);
@@ -15,7 +15,7 @@ export default function Today({ goPractice }: { goPractice: () => void }) {
       <div className="label">Today&#8217;s 10 minutes</div>
       <div className="serif" style={{ fontSize: 26, lineHeight: 1.2 }}>Ready for a short case on {pick.name.toLowerCase()}?</div>
       <p className="aside" style={{ fontSize: 16, margin: 0 }}>{pick.due ? "Due now, and your" : "Your"} lowest skill at {pick.mastery}%. One case, then feedback you can use.</p>
-      <button className="btn" onClick={goPractice}>Start practice</button>
+      <button className="btn" onClick={() => goPractice(pick.id.startsWith("disc.") ? "interview" : "prioritization")}>Start practice</button>
       <div style={{ textAlign: "center" }}><Link>Not today</Link></div>
     </div>
   </>;

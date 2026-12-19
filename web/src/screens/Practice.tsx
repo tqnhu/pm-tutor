@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { Case, newCase, Result, submitAnswer } from "../api";
+import { askCustomer, Case, Kind, newCase, Result, submitAnswer } from "../api";
 import { Bar, Link, Pill, Title } from "../components/ui";
+import Discovery from "./Discovery";
 import Feedback from "./Feedback";
 
 const KEY = "pm-tutor.practice";
-type Saved = { case: Case; picks: string[]; why: string; startedAt: number };
+export type Saved = { case: Case; picks: string[]; why: string; startedAt: number; chat: { q: string; a: string }[]; left: number; summarising: boolean };
 const load = (): Saved | null => { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; } };
 const save = (s: Saved | null) => { try { s ? localStorage.setItem(KEY, JSON.stringify(s)) : localStorage.removeItem(KEY); } catch { /* storage unavailable */ } };
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-export default function Practice({ goToday }: { goToday: () => void }) {
+export default function Practice({ goToday, kind }: { goToday: () => void; kind: Kind }) {
   const [state, setState] = useState<Saved | null>(load);
   const [busy, setBusy] = useState<"" | "case" | "submit">("");
   const [err, setErr] = useState("");
@@ -21,8 +22,8 @@ export default function Practice({ goToday }: { goToday: () => void }) {
   const begin = async () => {
     setBusy("case"); setErr(""); setResult(null);
     try {
-      const c = await newCase();
-      const s = { case: c, picks: [], why: "", startedAt: Date.now() };
+      const c = await newCase(kind);
+      const s: Saved = { case: c, picks: [], why: "", startedAt: Date.now(), chat: [], left: 10, summarising: false };
       save(s); setState(s); setSecs(0);
     } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
   };
@@ -31,20 +32,27 @@ export default function Practice({ goToday }: { goToday: () => void }) {
 
   const update = (patch: Partial<Saved>) => setState((s) => { if (!s) return s; const n = { ...s, ...patch }; save(n); return n; });
 
-  if (result && state) return <Feedback result={result} items={state.case.public.items} onNext={() => { save(null); setState(null); setResult(null); started.current = true; void begin(); }} onDone={() => { save(null); setState(null); setResult(null); goToday(); }} />;
+  if (result && state) return <Feedback result={result} items={state.case.public.items ?? []} onNext={() => { save(null); setState(null); setResult(null); started.current = true; void begin(); }} onDone={() => { save(null); setState(null); setResult(null); goToday(); }} />;
   if (busy === "case" || (!state && !err)) return <><Title title="Writing your case" sub="Checking it reads fairly before you see it. About 20 seconds." /><div className="sheet" aria-busy="true"><Bar pct={35} /></div></>;
   if (!state) return <><Title title="Practice" /><p className="err" role="alert">{err}</p><button className="btn" onClick={begin}>Try again</button></>;
 
   const { picks, why } = state;
-  const items = state.case.public.items;
+  const items = state.case.public.items ?? [];
   const name = (id: string) => items.find((i) => i.id === id)?.name ?? id;
   const toggle = (id: string) => update({ picks: picks.includes(id) ? picks.filter((p) => p !== id) : picks.length < 3 ? [...picks, id] : picks });
   const ready = picks.length === 3 && why.trim().length >= 20;
-  const submit = async () => {
+  const send = async (answer: string) => {
     setBusy("submit"); setErr("");
-    const answer = `My top three, in order:\n${picks.map((p, i) => `${i + 1}. ${name(p)}`).join("\n")}\n\nWhy: ${why.trim()}`;
     try { setResult(await submitAnswer(state.case.scenario_id, answer)); } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
   };
+  const submit = () => send(`My top three, in order:\n${picks.map((p, i) => `${i + 1}. ${name(p)}`).join("\n")}\n\nWhy: ${why.trim()}`);
+
+  const timer = <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <span className="label">{state.case.type === "interview" ? "Interview" : "Case"} &middot; {state.case.difficulty}</span>
+      {showTimer ? <Pill live>{clock(secs)}</Pill> : <span />}
+      <Link onClick={() => setShowTimer(!showTimer)}>{showTimer ? "Hide timer" : "Show timer"}</Link>
+    </div>;
+  if (state.case.type === "interview") return <>{timer}<Discovery state={state} update={update} busy={busy === "submit"} err={err} setErr={setErr} send={send} /></>;
 
   return <>
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>

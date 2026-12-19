@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-from .practice import PracticeError, new_case, submit
+from .practice import PracticeError, ask, new_case, submit
 from .skills import IN_SCOPE, INTERVIEW_PREFIX, SKILLS
 from .store import FirestoreStore, MemoryStore
 
@@ -54,6 +54,10 @@ def skill_rows(learner: dict, now=None) -> list[dict]:
 
 class ChatIn(BaseModel):
     text: str
+
+
+class QuestionIn(BaseModel):
+    question: str
 
 
 class AnswerIn(BaseModel):
@@ -105,9 +109,16 @@ def create_app(store=None, llm_factory=None) -> FastAPI:
         return {"reply": tutor_for(lid).turn(body.text)}
 
     @app.post("/api/learners/{lid}/practice/case")
-    def practice_case(lid: str):
+    def practice_case(lid: str, kind: str = "prioritization"):
         try:
-            return new_case(tools_for(lid), llm())
+            return new_case(tools_for(lid), llm(), kind)
+        except PracticeError as e:
+            raise HTTPException(e.status, e.message)
+
+    @app.post("/api/learners/{lid}/practice/{sid}/ask")
+    def practice_ask(lid: str, sid: str, body: QuestionIn):
+        try:
+            return ask(tools_for(lid), app.state.store, lid, sid, body.question)
         except PracticeError as e:
             raise HTTPException(e.status, e.message)
 
