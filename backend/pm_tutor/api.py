@@ -2,7 +2,7 @@
 
   uvicorn pm_tutor.api:app --reload          # from backend/
 
-Env: PM_TUTOR_STORE=memory|firestore (default memory), GOOGLE_CLOUD_PROJECT.
+Env: PM_TUTOR_STORE=memory|firestore|redis (default memory), GOOGLE_CLOUD_PROJECT.
 The chat endpoint needs model credentials (Vertex AI or ANTHROPIC_API_KEY);
 without them it answers 503 and the read-only endpoints still work.
 """
@@ -14,14 +14,17 @@ from pydantic import BaseModel
 
 from .practice import PracticeError, ask, new_case, submit
 from .skills import IN_SCOPE, INTERVIEW_PREFIX, SKILLS
-from .store import FirestoreStore, MemoryStore
+from .store import FirestoreStore, MemoryStore, RedisStore
 
 GROUPS = {"prio": "Prioritization", "disc": "Customer discovery", "int": "Interview preparation"}
 
 
 def make_store():
-    if os.environ.get("PM_TUTOR_STORE") == "firestore":
+    kind = os.environ.get("PM_TUTOR_STORE", "memory")
+    if kind == "firestore":
         return FirestoreStore(os.environ.get("GOOGLE_CLOUD_PROJECT"))
+    if kind == "redis":
+        return RedisStore()
     return MemoryStore()
 
 

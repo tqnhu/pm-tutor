@@ -47,5 +47,7 @@ The skill map and today's pick work without a model. "Start practice" calls the 
 
 `vercel.json` builds the web app as static files and serves the FastAPI app as one Python function under `/api`.
 Set these project environment variables for the tutor to talk to a model: `LLM_BACKEND=anthropic`, `ANTHROPIC_API_KEY`, `TUTOR_MODEL`.
-Limit: the function uses the in-memory store, which is not shared between function instances, so a case may be lost
-between "get case" and "submit". Use Firestore (or another shared database) before real use.
+Storage: serverless instances do not share memory, so use the Redis store. In the Vercel project, add the **Upstash Redis**
+integration from the Marketplace (Storage tab). It adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`; then set `PM_TUTOR_STORE=redis`
+and redeploy. Without it the app falls back to the in-memory store and a case can be lost between requests.
+Writes are read-modify-write, which suits one learner at a time. Use Firestore if you need concurrent writers.

@@ -8,6 +8,9 @@ Paths follow the design doc:
   scenarios/{scenario_id}
 """
 import copy
+import json
+import os
+import urllib.request
 import uuid
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -152,3 +155,119 @@ class FirestoreStore:
 
     def update_grade(self, lid, gid, **fields):
         self._learner(lid).collection("grades").document(gid).update(fields)
+
+
+# ---- Redis over HTTP (Upstash, as installed from the Vercel Marketplace) ----------------
+
+def _encode(o):
+    if isinstance(o, datetime):
+        return {"__dt": o.isoformat()}
+    raise TypeError(f"cannot store {type(o).__name__}")
+
+
+def _decode(d):
+    return datetime.fromisoformat(d["__dt"]) if set(d) == {"__dt"} else d
+
+
+def dumps(data) -> str:
+    return json.dumps(data, default=_encode)
+
+
+def loads(text: str):
+    return json.loads(text, object_hook=_decode)
+
+
+class UpstashClient:
+    """Sends one Redis command to an Upstash REST endpoint: client(["GET", "key"]) -> result."""
+
+    def __init__(self, url=None, token=None):
+        self.url = (url or os.environ.get("UPSTASH_REDIS_REST_URL") or os.environ.get("KV_REST_API_URL") or "").rstrip("/")
+        self.token = token or os.environ.get("UPSTASH_REDIS_REST_TOKEN") or os.environ.get("KV_REST_API_TOKEN")
+        if not self.url or not self.token:
+            raise RuntimeError("Set UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN "
+                               "(or KV_REST_API_URL and KV_REST_API_TOKEN).")
+
+    def __call__(self, command: list):
+        req = urllib.request.Request(
+            self.url, data=json.dumps(command).encode(), method="POST",
+            headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            body = json.loads(r.read())
+        if "error" in body:
+            raise RuntimeError(f"redis: {body['error']}")
+        return body.get("result")
+
+
+class RedisStore:
+    """Same interface as MemoryStore, but shared between serverless instances.
+
+    Each document is one JSON string. Updates are read-modify-write, which is fine for one learner
+    using the app at a time; use Firestore transactions if you need concurrent writers."""
+
+    EVENT_TTL = 30 * 24 * 3600
+
+    def __init__(self, client=None):
+        self.r = client or UpstashClient()
+
+    def _get(self, key):
+        raw = self.r(["GET", key])
+        return loads(raw) if raw else None
+
+    def _set(self, key, data):
+        self.r(["SET", key, dumps(data)])
+
+    def get_learner(self, lid):
+        data = self._get(f"learner:{lid}")
+        if data is None:
+            data = new_learner()
+            self._set(f"learner:{lid}", data)
+        return backfill(data)
+
+    def save_learner(self, lid, data):
+        self._set(f"learner:{lid}", data)
+
+    def start_session(self, lid):
+        sid = uuid.uuid4().hex[:12]
+        self._set(f"session:{lid}:{sid}", {"started_at": now(), "ended_at": None, "scenario_id": None, "turn_count": 0})
+        return sid
+
+    def end_session(self, lid, sid, turn_count):
+        key = f"session:{lid}:{sid}"
+        data = self._get(key) or {}
+        data.update(ended_at=now(), turn_count=turn_count)
+        self._set(key, data)
+
+    def add_event(self, lid, sid, kind, content):
+        key = f"events:{lid}:{sid}"
+        self.r(["RPUSH", key, dumps({"ts": now(), "kind": kind, "content": str(content)[:20000]})])
+        self.r(["EXPIRE", key, str(self.EVENT_TTL)])
+
+    def create_scenario(self, data):
+        sid = uuid.uuid4().hex[:12]
+        self._set(f"scenario:{sid}", data)
+        return sid
+
+    def get_scenario(self, sid):
+        return self._get(f"scenario:{sid}")
+
+    def update_scenario(self, sid, **fields):
+        data = self._get(f"scenario:{sid}")
+        if data is None:
+            raise KeyError(sid)
+        data.update(fields)
+        self._set(f"scenario:{sid}", data)
+
+    def create_grade(self, lid, data):
+        gid = uuid.uuid4().hex[:12]
+        self._set(f"grade:{lid}:{gid}", data)
+        return gid
+
+    def get_grade(self, lid, gid):
+        return self._get(f"grade:{lid}:{gid}")
+
+    def update_grade(self, lid, gid, **fields):
+        data = self._get(f"grade:{lid}:{gid}")
+        if data is None:
+            raise KeyError(gid)
+        data.update(fields)
+        self._set(f"grade:{lid}:{gid}", data)
