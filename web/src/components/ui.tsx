@@ -8,3 +8,15 @@ export const Bar = ({ pct }: { pct: number }) => <div className="bar" role="prog
 export const Pill = ({ children, live }: { children: ReactNode; live?: boolean }) => <span className={"pill" + (live ? " live" : "")}>{children}</span>;
 export const Link = ({ children, onClick }: { children: string; onClick?: () => void }) => <button className="link" onClick={onClick}>{children}<Squiggle w={children.length * 8} /></button>;
 export const Title = ({ title, sub }: { title: string; sub?: string }) => <div><h1>{title}</h1>{sub && <p className="aside">{sub}</p>}</div>;
+export const Label = ({ children }: { children: ReactNode }) => <span className="label">{children}</span>;
+
+/** Pen-line mark on a butter blob (butter only ever sits behind a line drawing). */
+export const Logo = ({ onClick }: { onClick?: () => void }) => <button className="logo" onClick={onClick} aria-label="PM Tutor, home">
+  <span className="mark"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path d="M6 24c4-1 5-9 9-9s3 6 7 6 4-8 7-9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></span>PM Tutor</button>;
+export const Doodle = () => <span className="doodle" aria-hidden="true"><svg width="64" height="64" viewBox="0 0 64 64"><path d="M12 44c6-3 8-14 14-14s5 9 12 9 7-14 14-18M44 14l8 3-3 8" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg></span>;
+export const Check = () => <svg width="20" height="20" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 12l5 5L19 5" fill="none" stroke="var(--color-green)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+
+/** Read the case, Rank and explain, Get feedback. `at` is the 1-based current step. */
+export const Steps = ({ at, labels }: { at: number; labels: [string, string, string] }) => <ol className="steps" aria-label="Progress through this case">
+  {labels.map((l, i) => <li key={l} className={i + 1 < at ? "done" : i + 1 > at ? "todo" : ""} aria-current={i + 1 === at ? "step" : undefined}>{i + 1 < at && <Check />}{i + 1 === at ? `${i + 1} · ${l}` : i + 1 > at ? `${i + 1} · ${l}` : l}</li>)}
+</ol>;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { askCustomer, Case, Kind, LEARNER, newCase, Result, submitAnswer } from "../api";
-import { Bar, Link, Pill, Title } from "../components/ui";
+import { Bar, Doodle, Label, Link, Pill, Steps, Title } from "../components/ui";
 import Discovery from "./Discovery";
 import Feedback from "./Feedback";
 
@@ -47,39 +47,52 @@ export default function Practice({ goToday, kind }: { goToday: () => void; kind:
   };
   const submit = () => send(`My top three, in order:\n${picks.map((p, i) => `${i + 1}. ${name(p)}`).join("\n")}\n\nWhy: ${why.trim()}`);
 
-  const timer = <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-      <span className="label">{state.case.type === "interview" ? "Interview" : "Case"} &middot; {state.case.difficulty}</span>
+  const timer = <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 20px", alignItems: "center" }}>
+      <Label>{state.case.type === "interview" ? "Customer interview" : "Prioritization"} &middot; {state.case.difficulty}</Label>
       {showTimer ? <Pill live>{clock(secs)}</Pill> : <span />}
       <Link onClick={() => setShowTimer(!showTimer)}>{showTimer ? "Hide timer" : "Show timer"}</Link>
     </div>;
-  if (state.case.type === "interview") return <>{timer}<Discovery state={state} update={update} busy={busy === "submit"} err={err} setErr={setErr} send={send} /></>;
+  if (state.case.type === "interview") return <>
+    <Steps at={2} labels={["Read the case", "Ask the customer", "Get feedback"]} />{timer}
+    <Discovery state={state} update={update} busy={busy === "submit"} err={err} setErr={setErr} send={send} /></>;
 
+  const slots = [0, 1, 2].map((i) => picks[i]);
   return <>
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-      <span className="label">Case &middot; {state.case.difficulty}</span>
-      {showTimer ? <Pill live>{clock(secs)}</Pill> : <span />}
-      <Link onClick={() => setShowTimer(!showTimer)}>{showTimer ? "Hide timer" : "Show timer"}</Link>
+    <Steps at={2} labels={["Read the case", "Rank and explain", "Get feedback"]} />
+    {timer}
+    <div className="split">
+      <section className="sheet main" aria-labelledby="case-title">
+        <div className="stack" style={{ gap: 10 }}>
+          <h1 id="case-title">{state.case.public.title}</h1>
+          <p className="lead">{state.case.public.context}</p>
+        </div>
+        <div className="rule"><Label>Pick your top three, in order ({picks.length}/3)</Label></div>
+        <div className="stack" style={{ gap: 12 }}>
+          {items.map((it) => {
+            const rank = picks.indexOf(it.id) + 1;
+            return <button key={it.id} className="item" aria-pressed={rank > 0} onClick={() => toggle(it.id)}>
+              <span className="rank" aria-hidden="true">{rank || it.id.toUpperCase().slice(0, 1)}</span>
+              <span><b className="serif" style={{ fontSize: 19 }}>{it.name}</b><br /><span style={{ fontSize: 14, color: "var(--color-secondary)" }}>{it.detail}</span></span>
+              {rank > 0 && <span className="sr">Rank {rank}</span>}
+            </button>;
+          })}
+        </div>
+      </section>
+      <div className="side">
+        <section className="sticker" style={{ position: "relative" }} aria-labelledby="top3"><Doodle />
+          <h2 id="top3" style={{ fontSize: 26 }}>Your top three</h2>
+          <ol className="top3">{slots.map((id, i) => id
+            ? <li key={i}><b>{i + 1}</b>{name(id)}</li>
+            : <li key={i} className="empty"><b>{i + 1}</b>{i === picks.length ? "Choose an item" : "\u2013"}</li>)}</ol>
+        </section>
+        <section className="sheet stack" aria-labelledby="why-h">
+          <div><h2 id="why-h" style={{ fontSize: 26 }}>Why this order?</h2><p className="aside" style={{ fontSize: 16, marginTop: 4 }}>What are you leaving out, and what does it cost?</p></div>
+          <textarea value={why} onChange={(e) => update({ why: e.target.value })} rows={6} maxLength={3000} aria-labelledby="why-h" placeholder="Name the trade-off. What did you leave out, and why?" />
+          <p className="aside" style={{ margin: 0, fontSize: 14 }}>{why.trim().split(/\s+/).filter(Boolean).length} words &middot; draft saved on this device{why.trim().length < 20 ? ". Write a sentence or two to submit." : "."}</p>
+          {err && <p className="err" role="alert">{err}</p>}
+          <button className="btn" disabled={!ready || busy === "submit"} onClick={submit}>{busy === "submit" ? "Grading…" : "Submit for feedback"}</button>
+        </section>
+      </div>
     </div>
-    <div className="sheet stack">
-      <h1>{state.case.public.title}</h1>
-      <p style={{ margin: 0 }}>{state.case.public.context}</p>
-    </div>
-    <div className="stack">
-      <div className="label">Pick your top three, in order ({picks.length}/3)</div>
-      {items.map((it) => {
-        const rank = picks.indexOf(it.id) + 1;
-        return <button key={it.id} className="item" aria-pressed={rank > 0} onClick={() => toggle(it.id)}>
-          <span className="rank" aria-hidden="true">{rank || ""}</span>
-          <span><b className="serif">{it.name}</b><br /><span className="aside" style={{ fontSize: 15, margin: 0 }}>{it.detail}</span></span>
-          {rank > 0 && <span className="sr">Rank {rank}</span>}
-        </button>;
-      })}
-    </div>
-    <label className="stack"><span className="label">Why this order?</span>
-      <textarea value={why} onChange={(e) => update({ why: e.target.value })} rows={5} maxLength={3000} placeholder="Name the trade-off. What did you leave out, and why?" />
-    </label>
-    <p className="aside" style={{ margin: 0 }}>Draft saved on this device{why.trim().length < 20 ? ". Write a sentence or two to submit." : "."}</p>
-    {err && <p className="err" role="alert">{err}</p>}
-    <button className="btn" disabled={!ready || busy === "submit"} onClick={submit}>{busy === "submit" ? "Grading…" : "Submit answer"}</button>
   </>;
 }
