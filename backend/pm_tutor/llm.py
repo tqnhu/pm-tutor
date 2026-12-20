@@ -37,21 +37,28 @@ def ask_json(llm, system: str, user: str, max_tokens: int = 2000) -> dict:
 
 
 class GeminiLLM:
-    """Gemini through the Gemini Developer API (free tier with an AI Studio key).
+    """Gemini through the Gemini Developer API (free tier with an AI Studio key) or Vertex AI.
 
-    Env vars: GEMINI_API_KEY (required), TUTOR_MODEL (default gemini-2.5-flash).
+    Env vars: TUTOR_MODEL (default gemini-3.5-flash).
+      LLM_BACKEND=gemini         needs GEMINI_API_KEY
+      LLM_BACKEND=gemini-vertex  no key: uses the runtime service account (role aiplatform.user);
+                                 GOOGLE_CLOUD_PROJECT, and VERTEX_LOCATION (default "global").
     Speaks the same dict format as AnthropicLLM, so the loop and tools do not change.
     Free-tier inputs may be used by Google to improve its products; use a billed key for real learners.
     """
 
-    def __init__(self, model=None, client=None):
-        self.model = model or os.environ.get("TUTOR_MODEL") or "gemini-2.5-flash"
+    def __init__(self, model=None, client=None, vertex=False):
+        self.model = model or os.environ.get("TUTOR_MODEL") or "gemini-3.5-flash"
         if client is None:
             from google import genai
-            key = os.environ.get("GEMINI_API_KEY")
-            if not key:
-                raise RuntimeError("Set GEMINI_API_KEY (create one in Google AI Studio).")
-            client = genai.Client(api_key=key)
+            if vertex:
+                client = genai.Client(vertexai=True, project=os.environ["GOOGLE_CLOUD_PROJECT"],
+                                      location=os.environ.get("VERTEX_LOCATION", "global"))
+            else:
+                key = os.environ.get("GEMINI_API_KEY")
+                if not key:
+                    raise RuntimeError("Set GEMINI_API_KEY (create one in Google AI Studio).")
+                client = genai.Client(api_key=key)
         self.client = client
 
     @staticmethod
@@ -85,7 +92,8 @@ class GeminiLLM:
 
     def create(self, *, system, messages, tools=None, max_tokens=2048):
         from google.genai import types
-        cfg = dict(system_instruction=system, max_output_tokens=max_tokens)
+        # Gemini 3 counts its thinking tokens against the output limit, so leave room for them.
+        cfg = dict(system_instruction=system, max_output_tokens=max_tokens + 4096)
         if tools:
             cfg["tools"] = [types.Tool(function_declarations=[
                 types.FunctionDeclaration(name=t["name"], description=t.get("description", ""),
@@ -114,7 +122,7 @@ class AnthropicLLM:
     Env vars:
       TUTOR_MODEL        required; the model id for your backend. On Vertex, copy
                          the exact id from Model Garden.
-      LLM_BACKEND        "vertex" (default), "anthropic" or "gemini" (see GeminiLLM)
+      LLM_BACKEND        "vertex" (default), "anthropic" or "gemini" or "gemini-vertex" (see GeminiLLM)
       GOOGLE_CLOUD_PROJECT, VERTEX_REGION   used by the vertex backend
       ANTHROPIC_API_KEY  used by the anthropic backend
     """
@@ -150,6 +158,9 @@ class AnthropicLLM:
 
 def make_llm():
     """LLM_BACKEND=gemini (Gemini API key), vertex (Claude on Vertex AI) or anthropic."""
-    if os.environ.get("LLM_BACKEND") == "gemini":
+    backend = os.environ.get("LLM_BACKEND")
+    if backend == "gemini":
         return GeminiLLM()
+    if backend == "gemini-vertex":
+        return GeminiLLM(vertex=True)
     return AnthropicLLM()
