@@ -297,3 +297,45 @@ def test_sample_case_is_graded_once_signed_in_and_counts_as_a_session():
     assert out["answer_key"]["top3"] == ["c", "a", "b"] and len(out["scores"]) == 4
     assert store.get_learner("a")["skills"]["prio.tradeoffs"]["evidence_count"] == 1
     assert c.get("/api/learners/a/history").json()["sessions"][0]["title"] == "Two engineers, three requests"
+
+
+# ---- the chat survives across server instances ---------------------------
+def test_chat_continues_on_a_second_instance_that_shares_the_store():
+    store = MemoryStore()
+    one = FakeLLM([text("Hello Sam"), text("Fine, ranking next")])
+    two = FakeLLM([text("Welcome back, you said hi earlier")])
+    a = TestClient(create_app(store, lambda: one))
+    b = TestClient(create_app(store, lambda: two))      # a different instance, same database
+    assert a.post("/api/learners/a/chat", json={"text": "hi"}).json() == {"reply": "Hello Sam"}
+    assert b.post("/api/learners/a/chat", json={"text": "next"}).json()["reply"].startswith("Welcome back")
+    seen = [m["content"] for m in two.calls[0]["messages"] if isinstance(m["content"], str)]
+    assert seen == ["hi", "next"]                      # instance two saw instance one's turn
+    assert len([s for k, s in store.sessions.items() if k[0] == "a"]) == 1  # one session, not two
+
+
+def test_ending_the_chat_clears_it_so_the_next_message_starts_fresh():
+    store = MemoryStore()
+    llm = FakeLLM([text("Hello"), text("summary of the session"), text("A fresh start")])
+    c = TestClient(create_app(store, lambda: llm))
+    c.post("/api/learners/a/chat", json={"text": "hi"})
+    assert store.load_chat("a") is not None
+    assert c.post("/api/learners/a/end").json() == {"ok": True}
+    assert store.load_chat("a") is None
+    c.post("/api/learners/a/chat", json={"text": "again"})
+    assert [m["content"] for m in llm.calls[-1]["messages"] if isinstance(m["content"], str)] == ["again"]
+
+
+def test_ending_with_no_chat_does_nothing():
+    c = client(lambda: FakeLLM([]))
+    assert c.post("/api/learners/a/end").json() == {"ok": True}
+
+
+def test_a_failed_turn_leaves_the_saved_chat_as_it_was():
+    store = MemoryStore()
+    llm = FakeLLM([text("Hello")])
+    c = TestClient(create_app(store, lambda: llm), raise_server_exceptions=False)
+    c.post("/api/learners/a/chat", json={"text": "hi"})
+    before = store.load_chat("a")
+    llm.script = []                                    # the model call now fails mid-turn
+    assert c.post("/api/learners/a/chat", json={"text": "broken"}).status_code == 500
+    assert store.load_chat("a") == before

@@ -1,7 +1,7 @@
 """The agent loop: one learner message in, tool calls until the model is ready to reply."""
 import json
 
-from .store import now
+from .store import dumps, loads, now
 from .tools import SCHEMAS, Tools
 
 SYSTEM = """You are a product management tutor for a working adult. You teach through realistic \
@@ -35,13 +35,41 @@ and offer to practice it; keep replies under 200 words unless presenting a scena
 FALLBACK = "I hit my step limit on that one. Please send your last message again, or say 'next' for a new scenario."
 
 
+MAX_STATE_BYTES = 600_000  # keeps the saved chat under Firestore's 1 MiB document limit
+
+
+def fit(messages: list[dict], limit: int = MAX_STATE_BYTES) -> list[dict]:
+    """Drop the oldest learner turns until the saved conversation fits. A cut always falls where a
+    learner message starts, so no tool call is left without its result."""
+    size = lambda m: len(json.dumps(m, default=str))
+    ms = list(messages)
+    while sum(map(size, ms)) > limit:
+        starts = [i for i, m in enumerate(ms) if m["role"] == "user" and isinstance(m["content"], str)]
+        if len(starts) < 2:
+            break
+        ms = ms[starts[1]:]
+    return ms
+
+
 class Tutor:
-    def __init__(self, llm, store, learner_id, max_steps=12):
+    def __init__(self, llm, store, learner_id, max_steps=12, state=None):
         self.llm, self.store, self.learner_id, self.max_steps = llm, store, learner_id, max_steps
-        self.session_id = store.start_session(learner_id)
+        if state:  # continue a chat saved by this or another server instance
+            self.session_id, self.turns = state["session_id"], state["turns"]
+            self.messages: list[dict] = loads(state["messages"])
+        else:
+            self.session_id = store.start_session(learner_id)
+            self.messages = []
+            self.turns = 0
         self.tools = Tools(store, llm, learner_id, self.session_id)
-        self.messages: list[dict] = []
-        self.turns = 0
+
+    @classmethod
+    def restore(cls, llm, store, learner_id, max_steps=12):
+        return cls(llm, store, learner_id, max_steps, state=store.load_chat(learner_id))
+
+    def save(self):
+        self.store.save_chat(self.learner_id, {"session_id": self.session_id, "turns": self.turns,
+                                               "messages": dumps(fit(self.messages))})
 
     def _log(self, kind, content):
         self.store.add_event(self.learner_id, self.session_id, kind, content)
@@ -83,10 +111,12 @@ class Tutor:
 
             text = "".join(b["text"] for b in resp["content"] if b["type"] == "text").strip()
             self._log("assistant", text)
+            self.save()
             return text
 
         self.messages.append({"role": "assistant", "content": [{"type": "text", "text": FALLBACK}]})
         self._log("assistant", FALLBACK)
+        self.save()
         return FALLBACK
 
     def end(self):
@@ -103,3 +133,4 @@ class Tutor:
             learner["summary"] = (learner["summary"] + f"\n[{stamp}] {summary}").strip()[-1500:]
             self.store.save_learner(self.learner_id, learner)
         self.store.end_session(self.learner_id, self.session_id, self.turns)
+        self.store.delete_chat(self.learner_id)

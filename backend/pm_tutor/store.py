@@ -51,6 +51,7 @@ class MemoryStore:
     def __init__(self):
         self.learners, self.sessions, self.scenarios, self.grades = {}, {}, {}, {}
         self.events = defaultdict(list)
+        self.chats = {}
 
     def get_learner(self, lid):
         if lid not in self.learners:
@@ -97,6 +98,16 @@ class MemoryStore:
 
     def list_grades(self, lid):
         return [(g, copy.deepcopy(d)) for (l, g), d in self.grades.items() if l == lid]
+
+    # The tutor chat in progress, one per learner, so any server instance can continue it.
+    def save_chat(self, lid, data):
+        self.chats[lid] = copy.deepcopy(data)
+
+    def load_chat(self, lid):
+        return copy.deepcopy(self.chats.get(lid))
+
+    def delete_chat(self, lid):
+        self.chats.pop(lid, None)
 
 
 class FirestoreStore:
@@ -161,6 +172,19 @@ class FirestoreStore:
 
     def list_grades(self, lid):
         return [(d.id, d.to_dict()) for d in self._learner(lid).collection("grades").stream()]
+
+    def _chat(self, lid):
+        return self._learner(lid).collection("state").document("chat")
+
+    def save_chat(self, lid, data):
+        self._chat(lid).set({"data": dumps(data), "updated_at": now()})
+
+    def load_chat(self, lid):
+        snap = self._chat(lid).get()
+        return loads(snap.to_dict()["data"]) if snap.exists else None
+
+    def delete_chat(self, lid):
+        self._chat(lid).delete()
 
 
 # ---- Redis over HTTP (Upstash, as installed from the Vercel Marketplace) ----------------
@@ -286,3 +310,15 @@ class RedisStore:
             if data:
                 out.append((k.rsplit(":", 1)[1], data))
         return out
+
+    CHAT_TTL = 7 * 24 * 3600  # an abandoned chat expires on its own
+
+    def save_chat(self, lid, data):
+        self._set(f"chat:{lid}", data)
+        self.r(["EXPIRE", f"chat:{lid}", str(self.CHAT_TTL)])
+
+    def load_chat(self, lid):
+        return self._get(f"chat:{lid}")
+
+    def delete_chat(self, lid):
+        self.r(["DEL", f"chat:{lid}"])

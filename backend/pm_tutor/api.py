@@ -129,7 +129,6 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
             raise HTTPException(403, "not your learner")
 
     app.state.store = store or make_store()
-    app.state.tutors = {}
 
     def llm():
         if not hasattr(app.state, "llm"):
@@ -148,10 +147,9 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
         return Tools(app.state.store, None, lid, "web")
 
     def tutor_for(lid: str):
-        if lid not in app.state.tutors:
-            from .loop import Tutor
-            app.state.tutors[lid] = Tutor(llm(), app.state.store, lid)
-        return app.state.tutors[lid]
+        """The learner's chat, loaded from the store so any server instance can continue it."""
+        from .loop import Tutor
+        return Tutor.restore(llm(), app.state.store, lid)
 
     @app.get("/api/health")
     def health():
@@ -279,9 +277,8 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
 
     @app.post("/api/learners/{lid}/end", dependencies=[Depends(guard)])
     def end(lid: str):
-        t = app.state.tutors.pop(lid, None)
-        if t:
-            t.end()
+        if app.state.store.load_chat(lid):
+            tutor_for(lid).end()
         return {"ok": True}
 
     # Cloud Run serves the built web app from the same container. Mounted last so /api wins.

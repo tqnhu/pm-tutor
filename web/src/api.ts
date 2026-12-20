@@ -34,7 +34,7 @@ async function post<T>(path: string, body?: unknown): Promise<T> {
   if (!r.ok) {
     let detail = "";
     try { detail = (await r.json()).detail; } catch { /* not json */ }
-    throw new Error(r.status === 503 ? "The tutor model is not configured on the server yet." : detail || `${r.status} ${r.statusText}`);
+    throw new Error(detail || (r.status === 503 ? "The tutor model is not configured on the server yet." : `${r.status} ${r.statusText}`));
   }
   return r.json();
 }

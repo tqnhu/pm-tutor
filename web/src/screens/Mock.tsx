@@ -88,7 +88,7 @@ export default function Mock({ kind, onExit }: { kind: MockKind; onExit: () => v
 
 type Range = { start: number; end: number; n: number };
 /** Numbered marks on the words each score quoted. Quotes the grader returned are checked to be exact, so a miss just shows no mark. */
-function ranges(text: string, quotes: string[]): Range[] {
+export function ranges(text: string, quotes: string[]): Range[] {
   const found: Range[] = [];
   quotes.forEach((q, i) => {
     const at = text.toLowerCase().indexOf(q.trim().toLowerCase());
@@ -97,7 +97,7 @@ function ranges(text: string, quotes: string[]): Range[] {
   found.sort((a, b) => a.start - b.start);
   return found.filter((r, i) => i === 0 || r.start >= found[i - 1].end);
 }
-function Marked({ text, quotes }: { text: string; quotes: string[] }) {
+export function Marked({ text, quotes }: { text: string; quotes: string[] }) {
   const rs = ranges(text, quotes), parts: JSX.Element[] = [];
   let at = 0;
   rs.forEach((r) => {
@@ -109,7 +109,7 @@ function Marked({ text, quotes }: { text: string; quotes: string[] }) {
   return <p style={{ margin: 0, whiteSpace: "pre-wrap", lineHeight: 1.7 }}>{parts}</p>;
 }
 
-function MockFeedback({ r, onDone }: { r: MockResult; onDone: () => void }) {
+export function MockFeedback({ r, onDone }: { r: MockResult; onDone: () => void }) {
   const weakest = [...r.scores].sort((a, b) => a.score - b.score)[0];
   const quotes = r.scores.map((s) => s.quote);
   return <>
