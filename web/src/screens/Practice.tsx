@@ -5,7 +5,7 @@ import Discovery from "./Discovery";
 import Feedback from "./Feedback";
 
 const key = () => `pm-tutor.practice.${LEARNER}`; // per learner, so a shared device keeps drafts apart
-export type Saved = { case: Case; picks: string[]; why: string; startedAt: number; chat: { q: string; a: string }[]; left: number; summarising: boolean };
+export type Saved = { case: Case; picks: string[]; why: string; startedAt: number; elapsed?: number; paused?: boolean; chat: { q: string; a: string }[]; left: number; summarising: boolean };
 const load = (): Saved | null => { try { return JSON.parse(localStorage.getItem(key()) || "null"); } catch { return null; } };
 const save = (s: Saved | null) => { try { s ? localStorage.setItem(key(), JSON.stringify(s)) : localStorage.removeItem(key()); } catch { /* storage unavailable */ } };
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -16,7 +16,9 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
   const [err, setErr] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [showTimer, setShowTimer] = useState(true);
-  const [secs, setSecs] = useState(() => (state ? Math.floor((Date.now() - state.startedAt) / 1000) : 0));
+  // startedAt is when the clock last started; elapsed holds the seconds before a pause.
+  const seconds = (s: Saved | null) => (s ? (s.elapsed ?? 0) + (s.paused ? 0 : Math.floor((Date.now() - s.startedAt) / 1000)) : 0);
+  const [secs, setSecs] = useState(() => seconds(state));
   const started = useRef(false);
 
   const begin = async () => {
@@ -28,8 +30,13 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
     } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
   };
   useEffect(() => { if (!state && !started.current) { started.current = true; void begin(); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!state || result) return; const t = setInterval(() => setSecs(Math.floor((Date.now() - state.startedAt) / 1000)), 1000); return () => clearInterval(t); }, [state, result]);
+  useEffect(() => { if (!state || result) return; setSecs(seconds(state)); if (state.paused) return; const t = setInterval(() => setSecs(seconds(state)), 1000); return () => clearInterval(t); }, [state, result]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const togglePause = () => setState((s) => {
+    if (!s) return s;
+    const n: Saved = s.paused ? { ...s, paused: false, startedAt: Date.now() } : { ...s, paused: true, elapsed: seconds(s) };
+    save(n); return n;
+  });
   const update = (patch: Partial<Saved>) => setState((s) => { if (!s) return s; const n = { ...s, ...patch }; save(n); return n; });
 
   if (result && state) return <Feedback result={result} items={state.case.public.items ?? []} onNext={() => { save(null); setState(null); setResult(null); started.current = true; void begin(); }} onDone={() => { save(null); setState(null); setResult(null); goProgress(); }} />;
@@ -49,7 +56,8 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
 
   const timer = <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 20px", alignItems: "center" }}>
       <Label>{state.case.type === "interview" ? "Customer interview" : "Prioritization"} &middot; {state.case.difficulty}</Label>
-      {showTimer ? <Pill live>{clock(secs)}</Pill> : <span />}
+      {showTimer ? <Pill live={!state.paused}>{clock(secs)}{state.paused ? " · paused" : ""}</Pill> : <span />}
+      <Link onClick={togglePause}>{state.paused ? "Resume timer" : "Pause timer"}</Link>
       <Link onClick={() => setShowTimer(!showTimer)}>{showTimer ? "Hide timer" : "Show timer"}</Link>
     </div>;
   if (state.case.type === "interview") return <>
