@@ -85,6 +85,17 @@ def firebase_verifier(project_id: str):
 
 def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
     app = FastAPI(title="PM tutor")
+
+    @app.exception_handler(Exception)
+    async def model_errors(request, exc):
+        """Turn a failed model call into a readable message instead of a bare 500."""
+        import logging
+        from fastapi.responses import JSONResponse
+        logging.getLogger("pm_tutor").exception("unhandled error")
+        text = str(exc)
+        if any(k in text for k in ("RESOURCE_EXHAUSTED", "429", "402", "credits", "quota")):
+            return JSONResponse({"detail": "The AI service is out of quota or credits. Try again later or check the model key."}, status_code=503)
+        return JSONResponse({"detail": "Something went wrong on the server. Please try again."}, status_code=500)
     project = os.environ.get("FIREBASE_PROJECT_ID")
     verifier = verifier or (firebase_verifier(project) if project else None)
 
