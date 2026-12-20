@@ -160,3 +160,8 @@ mark sup { display: inline-flex; align-items: center; justify-content: center; m
   .day .dn { white-space: nowrap; }
   .day .dl { text-align: right; }
 }
+
+.switch { display: inline-flex; gap: 0; align-self: flex-start; border: 1.5px solid var(--color-ink); border-radius: 999px; padding: 3px; background: var(--color-paper, transparent); }
+.switch button { border: 0; background: transparent; color: var(--color-ink); font: inherit; font-size: 15px; font-weight: 600; padding: 6px 16px; border-radius: 999px; cursor: pointer; }
+.switch button[aria-pressed="true"] { background: var(--color-ink); color: var(--color-paper, #fff); }
+.switch button:focus-visible { outline: 2px solid var(--color-green); outline-offset: 2px; }

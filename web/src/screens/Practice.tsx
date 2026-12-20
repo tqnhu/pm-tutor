@@ -4,13 +4,15 @@ import { Bar, Doodle, Label, Link, Pill, Steps, Title } from "../components/ui";
 import Discovery from "./Discovery";
 import Feedback from "./Feedback";
 
-const key = () => `pm-tutor.practice.${LEARNER}`; // per learner, so a shared device keeps drafts apart
+let slot = ""; // each case type keeps its own draft and clock
+const key = () => `pm-tutor.practice.${LEARNER}${slot}`; // per learner, so a shared device keeps drafts apart
 export type Saved = { case: Case; picks: string[]; why: string; startedAt: number; elapsed?: number; paused?: boolean; chat: { q: string; a: string }[]; left: number; summarising: boolean };
 const load = (): Saved | null => { try { return JSON.parse(localStorage.getItem(key()) || "null"); } catch { return null; } };
 const save = (s: Saved | null) => { try { s ? localStorage.setItem(key(), JSON.stringify(s)) : localStorage.removeItem(key()); } catch { /* storage unavailable */ } };
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 export default function Practice({ goProgress, kind }: { goProgress: () => void; kind: Kind }) {
+  slot = kind === "interview" ? ".interview" : "";
   const [state, setState] = useState<Saved | null>(load);
   const [busy, setBusy] = useState<"" | "case" | "submit">("");
   const [err, setErr] = useState("");

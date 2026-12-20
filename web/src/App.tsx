@@ -111,7 +111,13 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
       <div className="who">{week !== null && <span>Session {week + 1} this week</span>}{out && <button className="link" onClick={out}>Sign out</button>}<span className="avatar" aria-hidden="true">{initial}</span></div>
     </header>
     <main className="app">
-      {tab === "Practice" && <Practice kind={kind} goProgress={() => go("Progress")} />}
+      {tab === "Practice" && <>
+        <div className="switch" role="group" aria-label="Case type">
+          {([["prioritization", "Prioritization"], ["interview", "Customer interview"]] as const).map(([k, label]) =>
+            <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{label}</button>)}
+        </div>
+        <Practice key={kind} kind={kind} goProgress={() => go("Progress")} />
+      </>}
       {tab === "Interview prep" && <Interview onChange={refresh} />}
       {tab === "Progress" && <Progress goPractice={(k) => { setKind(k); go("Practice"); }} goInterview={() => go("Interview prep")} />}
       {tab === "History" && <History />}
