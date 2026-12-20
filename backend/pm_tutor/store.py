@@ -95,6 +95,9 @@ class MemoryStore:
     def update_grade(self, lid, gid, **fields):
         self.grades[(lid, gid)].update(fields)
 
+    def list_grades(self, lid):
+        return [(g, copy.deepcopy(d)) for (l, g), d in self.grades.items() if l == lid]
+
 
 class FirestoreStore:
     def __init__(self, project=None):
@@ -155,6 +158,9 @@ class FirestoreStore:
 
     def update_grade(self, lid, gid, **fields):
         self._learner(lid).collection("grades").document(gid).update(fields)
+
+    def list_grades(self, lid):
+        return [(d.id, d.to_dict()) for d in self._learner(lid).collection("grades").stream()]
 
 
 # ---- Redis over HTTP (Upstash, as installed from the Vercel Marketplace) ----------------
@@ -271,3 +277,12 @@ class RedisStore:
             raise KeyError(gid)
         data.update(fields)
         self._set(f"grade:{lid}:{gid}", data)
+
+    def list_grades(self, lid):
+        keys = self.r(["KEYS", f"grade:{lid}:*"]) or []
+        out = []
+        for k in keys:
+            data = self._get(k)
+            if data:
+                out.append((k.rsplit(":", 1)[1], data))
+        return out

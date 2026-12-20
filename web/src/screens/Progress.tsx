@@ -1,0 +1,48 @@
+import { useEffect, useState } from "react";
+import { getProgress, getToday, Kind, Progress as Data, Today } from "../api";
+import { Bar, Label, Link } from "../components/ui";
+import { ago, nextReview } from "../lib";
+
+export default function Progress({ goPractice, goInterview }: { goPractice: (kind: Kind) => void; goInterview: () => void }) {
+  const [data, setData] = useState<Data | null>(null);
+  const [today, setToday] = useState<Today | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    getProgress().then(setData).catch((e) => setErr(String(e.message)));
+    getToday().then(setToday).catch(() => {});
+  }, []);
+  if (err) return <p className="err">Could not load progress: {err}</p>;
+  if (!data) return <p className="aside">Loading…</p>;
+  const groups = [...new Set(data.skills.map((s) => s.group))];
+  const visible = (g: string) => data.skills.filter((s) => s.group === g && (!s.interview_only || today?.has_goal || s.evidence > 0));
+  const pick = today?.pick;
+  return <>
+    <div><h1>Your progress</h1><p className="aside">Mastery is estimated from graded answers. Skills you have not practised for a while come back for review.</p></div>
+    <div className="split" style={{ alignItems: "stretch", gap: 20 }}>
+      <div className="stats" style={{ flex: "1 1 520px" }}>
+        <div className="sheet stat"><b>{data.sessions_30d}</b><span>session{data.sessions_30d === 1 ? "" : "s"} in the last 30 days</span></div>
+        <div className="sheet stat"><b>{data.due.length}</b><span>skill{data.due.length === 1 ? "" : "s"} due for review</span></div>
+        <div className="sheet stat"><b style={{ fontSize: data.strongest ? 24 : undefined }}>{data.strongest ? data.strongest.name : "None yet"}</b><span>{data.strongest ? `your strongest skill, at ${data.strongest.mastery}%` : "practise a case to find out"}</span></div>
+      </div>
+      {pick && <section className="sticker stack" style={{ flex: "1 1 340px", gap: 10 }} aria-label="Today's 10 minutes">
+        <Label>Today&#8217;s 10 minutes</Label>
+        <h2>{pick.name}</h2>
+        <p className="aside" style={{ margin: 0, fontSize: 15 }}>{pick.due ? "Due now, and your" : "Your"} lowest skill at {pick.mastery}%. One short case.</p>
+        <div className="actions"><button className="btn inline" onClick={() => (pick.interview_only ? goInterview() : goPractice(pick.id.startsWith("disc.") ? "interview" : "prioritization"))}>Start</button></div>
+      </section>}
+    </div>
+    <div className="groups">
+      {groups.map((g) => <section key={g} aria-label={g}>
+        <div className="rule" style={{ marginBottom: 14 }}><Label>{g}</Label></div>
+        <ul className="stack" style={{ listStyle: "none", margin: 0, padding: 0, gap: 12 }}>
+          {visible(g).map((s) => <li className="plate skill" key={s.id}>
+            <div className="top"><span className="serif">{s.name}</span><b>{s.mastery}%</b></div>
+            <Bar pct={s.mastery} />
+            <div className="meta">{s.due && <span className="dot">Due now</span>}<span>{s.evidence > 0 ? [`${ago(s.last_practiced)}.`, nextReview(s)].filter(Boolean).join(" ") : "Not practised yet."}</span></div>
+          </li>)}
+          {g === "Interview preparation" && visible(g).length === 0 && <li className="aside" style={{ margin: 0 }}>These appear once you set an interview goal. <Link onClick={goInterview}>Set a goal</Link></li>}
+        </ul>
+      </section>)}
+    </div>
+  </>;
+}
