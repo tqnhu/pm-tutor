@@ -36,22 +36,11 @@ The skill map, progress, history and goal work without a model. Writing and grad
 | Deployed | Cloud Run (main home) and Vercel (demo), both on the latest code |
 | Streak, level and points | Designed, not stored |
 
-## Roadmap (upcoming, in priority order)
+## Roadmap
 
-Each item says why it sits where it does.
-
-1. **Try the new work with real learners and the real model.** Run one of each new case type, the sample case after a real Google sign-in, and a chat reload against Firestore. Tune the case-writing and grading prompts from what comes back. Nothing below is worth building on prompts nobody has read.
-2. **Billing budget alert, and move off the free Gemini key before real learners rely on it.** Free-tier inputs may be used by Google, and the key can run out without warning.
-3. **Challenge this score.** Disagree with a score and the tutor re-grades with your argument. Small to build, and it builds trust in every score.
-4. **Before/after answers.** Rewrite an answer and see the score change. This is where the learning loop shows.
-5. **Metrics and success cases.** The biggest gap in case types. Strategy cases exist, metrics only as a mock interview kind.
-6. **Company-style mocks.** The goal already stores a company style; mocks only use role and level.
-7. **Weekly review.** A short summary of what improved and what is due.
-8. **Experiment and data reading.** Needs fixed data sets so grading stays consistent, so it is larger.
-9. **Answer bank and timed mock.** Save your best answers per question type; optional time limit per mock answer.
-10. **Reminders and streaks, then export history.** Reminders need email or push, so they come late.
-
-Known limits worth fixing when they matter: two instances saving the same learner's chat at the same moment can overwrite each other, and the chat tutor only picks prioritization, discovery and interview skills (the newer case types have their own screens).
+The upcoming work lives in [`docs/roadmap/`](docs/roadmap/README.md), one priority order across two lists:
+[functional](docs/roadmap/functional.md) (what a learner can do) and [technical](docs/roadmap/technical.md) (verification, cost, data, tests, delivery).
+Next up: try the new case types with the real model (T1), set a billing budget alert (T2), then "challenge this score" (F1).
 
 ## Deploying to Vercel (demo)
 
