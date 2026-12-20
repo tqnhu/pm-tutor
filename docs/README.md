@@ -1,0 +1,8 @@
+# Documentation
+
+- [design.md](design.md): design doc exported from Claude Docs on 2026-12-20: skill map, rubrics, data model, mastery rule, tools, harness rules, the loop, web app and API, hosting, roadmap.
+- Architecture board (Whiteboard): https://claude.ai/artifact/KktVQ85ippNTU3rBsmocLj
+- Customer journey and pain points (Whiteboard): https://claude.ai/artifact/8XTQSK4tgePqoVhFaLTdJD
+- Desktop web mockups (Design canvas): https://claude.ai/artifact/EeW6jCtJmo1XmDNDpEiW4H
+
+The boards and mockups live in Claude and are private to the owner's account; `design.md` is a snapshot and can go stale. The README's Status table is the current state.
