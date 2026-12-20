@@ -3,19 +3,22 @@
   uvicorn pm_tutor.api:app --reload          # from backend/
 
 Env: PM_TUTOR_STORE=memory|firestore|redis (default memory), GOOGLE_CLOUD_PROJECT,
-PM_TUTOR_BQ_TABLE (copy events to BigQuery), PM_TUTOR_WEB_DIR (serve the built web app).
-The chat endpoint needs model credentials (Vertex AI or ANTHROPIC_API_KEY);
+PM_TUTOR_BQ_TABLE (copy events to BigQuery), PM_TUTOR_WEB_DIR (serve the built web app),
+FIREBASE_PROJECT_ID (require a Google sign-in token; the learner id in the URL must be the token's uid.
+Unset means no login, for local runs).
+The chat endpoint needs model credentials (GEMINI_API_KEY with LLM_BACKEND=gemini, Vertex AI, or ANTHROPIC_API_KEY);
 without them it answers 503 and the read-only endpoints still work.
 """
 import os
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
 from .analytics import maybe_wrap
-from .practice import PracticeError, ask, new_case, submit
-from .skills import IN_SCOPE, INTERVIEW_PREFIX, SKILLS
+from .practice import PracticeError, ask, mock_answer, mock_finish, new_case, new_mock, submit
+from .skills import CRUNCH_DAYS, IN_SCOPE, INTERVIEW_PREFIX, SKILLS
+from .tools import ToolError
 from .store import FirestoreStore, MemoryStore, RedisStore
 
 GROUPS = {"prio": "Prioritization", "disc": "Customer discovery", "int": "Interview preparation"}
@@ -42,6 +45,11 @@ def _aware(t):
     return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
 
 
+def _iso(t):
+    t = _aware(t)
+    return t.isoformat() if t else None
+
+
 def skill_rows(learner: dict, now=None) -> list[dict]:
     now = now or datetime.now(timezone.utc)
     rows = []
@@ -55,6 +63,9 @@ def skill_rows(learner: dict, now=None) -> list[dict]:
             "mastery": round(s["mastery"] * 100),
             "due": bool(nr and nr <= now and s.get("evidence_count", 0) > 0),
             "interview_only": sid.startswith(INTERVIEW_PREFIX),
+            "evidence": s.get("evidence_count", 0),
+            "last_practiced": _iso(s.get("last_practiced")),
+            "next_review": _iso(nr) if s.get("evidence_count", 0) > 0 else None,
         })
     return rows
 
@@ -71,15 +82,59 @@ class AnswerIn(BaseModel):
     answer: str
 
 
-def create_app(store=None, llm_factory=None) -> FastAPI:
+class GoalIn(BaseModel):
+    role: str
+    level: str = ""
+    interview_date: str = ""
+    company_style: str = ""
+
+
+def firebase_verifier(project_id: str):
+    """Returns verify(token) -> uid for Firebase / Identity Platform ID tokens (Google sign-in)."""
+    def verify(token: str) -> str:
+        from google.auth.transport import requests as greq
+        from google.oauth2 import id_token
+        claims = id_token.verify_firebase_token(token, greq.Request(), audience=project_id)
+        return claims["sub"]
+    return verify
+
+
+def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
     app = FastAPI(title="PM tutor")
+
+    @app.exception_handler(Exception)
+    async def model_errors(request, exc):
+        """Turn a failed model call into a readable message instead of a bare 500."""
+        import logging
+        from fastapi.responses import JSONResponse
+        logging.getLogger("pm_tutor").exception("unhandled error")
+        text = str(exc)
+        if any(k in text for k in ("RESOURCE_EXHAUSTED", "429", "402", "credits", "quota")):
+            return JSONResponse({"detail": "The AI service is out of quota or credits. Try again later or check the model key."}, status_code=503)
+        return JSONResponse({"detail": "Something went wrong on the server. Please try again."}, status_code=500)
+    project = os.environ.get("FIREBASE_PROJECT_ID")
+    verifier = verifier or (firebase_verifier(project) if project else None)
+
+    def guard(lid: str, authorization: str | None = Header(None)):
+        """With login on, the bearer token must be valid and its uid must equal the learner id."""
+        if verifier is None:
+            return
+        if not authorization or not authorization.lower().startswith("bearer "):
+            raise HTTPException(401, "sign in required")
+        try:
+            uid = verifier(authorization[7:].strip())
+        except Exception:
+            raise HTTPException(401, "invalid or expired sign-in")
+        if uid != lid:
+            raise HTTPException(403, "not your learner")
+
     app.state.store = store or make_store()
     app.state.tutors = {}
 
     def llm():
         if not hasattr(app.state, "llm"):
             try:
-                app.state.llm = llm_factory() if llm_factory else __import__("pm_tutor.llm", fromlist=["AnthropicLLM"]).AnthropicLLM()
+                app.state.llm = llm_factory() if llm_factory else __import__("pm_tutor.llm", fromlist=["make_llm"]).make_llm()
             except Exception as e:  # missing credentials or SDK config
                 raise HTTPException(503, f"model not configured: {e}")
         return app.state.llm
@@ -87,6 +142,10 @@ def create_app(store=None, llm_factory=None) -> FastAPI:
     def tools_for(lid: str):
         from .tools import Tools
         return Tools(app.state.store, llm(), lid, "web")
+
+    def goal_tools(lid: str):
+        from .tools import Tools  # setting a goal needs no model, so it works without credentials
+        return Tools(app.state.store, None, lid, "web")
 
     def tutor_for(lid: str):
         if lid not in app.state.tutors:
@@ -98,11 +157,11 @@ def create_app(store=None, llm_factory=None) -> FastAPI:
     def health():
         return {"ok": True}
 
-    @app.get("/api/learners/{lid}/skills")
+    @app.get("/api/learners/{lid}/skills", dependencies=[Depends(guard)])
     def skills(lid: str):
         return {"skills": skill_rows(app.state.store.get_learner(lid))}
 
-    @app.get("/api/learners/{lid}/today")
+    @app.get("/api/learners/{lid}/today", dependencies=[Depends(guard)])
     def today(lid: str):
         learner = app.state.store.get_learner(lid)
         rows = skill_rows(learner)
@@ -111,32 +170,107 @@ def create_app(store=None, llm_factory=None) -> FastAPI:
         pick = min(pool, key=lambda r: r["mastery"])
         return {"pick": pick, "due": [r for r in rows if r["due"]], "has_goal": has_goal}
 
-    @app.post("/api/learners/{lid}/chat")
+    @app.post("/api/learners/{lid}/chat", dependencies=[Depends(guard)])
     def chat(lid: str, body: ChatIn):
         return {"reply": tutor_for(lid).turn(body.text)}
 
-    @app.post("/api/learners/{lid}/practice/case")
+    @app.post("/api/learners/{lid}/practice/case", dependencies=[Depends(guard)])
     def practice_case(lid: str, kind: str = "prioritization"):
         try:
             return new_case(tools_for(lid), llm(), kind)
         except PracticeError as e:
             raise HTTPException(e.status, e.message)
 
-    @app.post("/api/learners/{lid}/practice/{sid}/ask")
+    @app.post("/api/learners/{lid}/practice/{sid}/ask", dependencies=[Depends(guard)])
     def practice_ask(lid: str, sid: str, body: QuestionIn):
         try:
             return ask(tools_for(lid), app.state.store, lid, sid, body.question)
         except PracticeError as e:
             raise HTTPException(e.status, e.message)
 
-    @app.post("/api/learners/{lid}/practice/{sid}/submit")
+    @app.post("/api/learners/{lid}/practice/{sid}/submit", dependencies=[Depends(guard)])
     def practice_submit(lid: str, sid: str, body: AnswerIn):
         try:
             return submit(tools_for(lid), app.state.store, lid, sid, body.answer)
         except PracticeError as e:
             raise HTTPException(e.status, e.message)
 
-    @app.post("/api/learners/{lid}/end")
+    def graded_sessions(lid: str) -> list[dict]:
+        """Every graded case or interview, newest first, with its title, scores and feedback."""
+        out = []
+        for gid, g in app.state.store.list_grades(lid):
+            sc = app.state.store.get_scenario(g.get("scenario_id")) or {}
+            pub = sc.get("public", {})
+            kind = sc.get("type", "")
+            title = pub.get("title") or (f"Mock interview: {pub.get('kind', '').replace('_', ' ')}" if kind == "mock_interview" else "Practice session")
+            out.append({"id": gid, "at": _iso(g.get("created_at")), "type": kind, "title": title,
+                        "feedback": g.get("feedback", ""),
+                        "scores": [{"skill": x["skill"], "name": _cap(SKILLS[x["skill"]].split(": ", 1)[1]),
+                                    "score": x["score"], "quote": x.get("quote", ""), "reason": x.get("reason", "")}
+                                   for x in g.get("scores", []) if x["skill"] in SKILLS]})
+        out.sort(key=lambda r: r["at"] or "", reverse=True)
+        return out
+
+    @app.get("/api/learners/{lid}/history", dependencies=[Depends(guard)])
+    def history(lid: str):
+        return {"sessions": graded_sessions(lid)[:50]}
+
+    @app.get("/api/learners/{lid}/progress", dependencies=[Depends(guard)])
+    def progress(lid: str):
+        rows = skill_rows(app.state.store.get_learner(lid))
+        now_ = datetime.now(timezone.utc)
+        at = [datetime.fromisoformat(r["at"]) for r in graded_sessions(lid) if r["at"]]
+        practised = [r for r in rows if r["evidence"] > 0]
+        return {"skills": rows,
+                "sessions_week": sum(1 for t in at if now_ - t <= timedelta(days=7)),
+                "sessions_30d": sum(1 for t in at if now_ - t <= timedelta(days=30)),
+                "due": [r for r in rows if r["due"]],
+                "strongest": max(practised, key=lambda r: r["mastery"]) if practised else None}
+
+    @app.get("/api/learners/{lid}/goal", dependencies=[Depends(guard)])
+    def get_goal(lid: str):
+        learner = app.state.store.get_learner(lid)
+        goal = learner.get("goal")
+        days = None
+        if goal and goal.get("interview_date"):
+            days = (date.fromisoformat(goal["interview_date"]) - datetime.now(timezone.utc).date()).days
+        return {"goal": goal, "days_left": days, "crunch_days": CRUNCH_DAYS}
+
+    @app.put("/api/learners/{lid}/goal", dependencies=[Depends(guard)])
+    def put_goal(lid: str, body: GoalIn):
+        try:
+            goal_tools(lid)._t_set_goal(body.role, body.interview_date, body.level, body.company_style)
+        except ToolError as e:
+            raise HTTPException(422, str(e))
+        return get_goal(lid)
+
+    @app.delete("/api/learners/{lid}/goal", dependencies=[Depends(guard)])
+    def delete_goal(lid: str):
+        goal_tools(lid)._t_set_goal(clear=True)
+        return get_goal(lid)
+
+    @app.post("/api/learners/{lid}/mock", dependencies=[Depends(guard)])
+    def mock_start(lid: str, kind: str = "behavioral"):
+        try:
+            return new_mock(tools_for(lid), llm(), kind)
+        except PracticeError as e:
+            raise HTTPException(e.status, e.message)
+
+    @app.post("/api/learners/{lid}/mock/{sid}/answer", dependencies=[Depends(guard)])
+    def mock_reply(lid: str, sid: str, body: AnswerIn):
+        try:
+            return mock_answer(tools_for(lid), app.state.store, lid, sid, body.answer)
+        except PracticeError as e:
+            raise HTTPException(e.status, e.message)
+
+    @app.post("/api/learners/{lid}/mock/{sid}/finish", dependencies=[Depends(guard)])
+    def mock_end(lid: str, sid: str):
+        try:
+            return mock_finish(tools_for(lid), app.state.store, lid, sid)
+        except PracticeError as e:
+            raise HTTPException(e.status, e.message)
+
+    @app.post("/api/learners/{lid}/end", dependencies=[Depends(guard)])
     def end(lid: str):
         t = app.state.tutors.pop(lid, None)
         if t:

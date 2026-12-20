@@ -1,10 +1,14 @@
 # Cloud Run image: builds the web app, then serves it and the API from one FastAPI process.
-FROM node:20-slim AS web
+FROM node:22-slim AS web
 WORKDIR /w
 COPY web/package*.json ./
 RUN npm ci
 COPY web/ ./
 COPY design/ /design/
+# Public Firebase web config for Google sign-in (not secrets). Empty means no login.
+ARG VITE_FIREBASE_API_KEY=
+ARG VITE_FIREBASE_AUTH_DOMAIN=
+ARG VITE_FIREBASE_PROJECT_ID=
 RUN npm run build
 
 FROM python:3.12-slim

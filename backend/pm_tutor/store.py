@@ -10,6 +10,7 @@ Paths follow the design doc:
 import copy
 import json
 import os
+import time
 import urllib.request
 import uuid
 from collections import defaultdict
@@ -94,12 +95,14 @@ class MemoryStore:
     def update_grade(self, lid, gid, **fields):
         self.grades[(lid, gid)].update(fields)
 
+    def list_grades(self, lid):
+        return [(g, copy.deepcopy(d)) for (l, g), d in self.grades.items() if l == lid]
+
 
 class FirestoreStore:
     def __init__(self, project=None):
         from google.cloud import firestore  # imported lazily so tests need no GCP libs
         self.db = firestore.Client(project=project)
-        self._counters = defaultdict(int)
 
     def _learner(self, lid):
         return self.db.collection("learners").document(lid)
@@ -126,10 +129,10 @@ class FirestoreStore:
             {"ended_at": now(), "turn_count": turn_count})
 
     def add_event(self, lid, sid, kind, content):
-        n = self._counters[(lid, sid)]
-        self._counters[(lid, sid)] += 1
+        # Time-ordered id plus a random suffix: unique across instances and restarts, sorts by time.
+        eid = f"{time.time_ns():020d}-{uuid.uuid4().hex[:6]}"
         (self._learner(lid).collection("sessions").document(sid)
-         .collection("events").document(f"{n:06d}")
+         .collection("events").document(eid)
          .set({"ts": now(), "kind": kind, "content": str(content)[:20000]}))
 
     def create_scenario(self, data):
@@ -155,6 +158,9 @@ class FirestoreStore:
 
     def update_grade(self, lid, gid, **fields):
         self._learner(lid).collection("grades").document(gid).update(fields)
+
+    def list_grades(self, lid):
+        return [(d.id, d.to_dict()) for d in self._learner(lid).collection("grades").stream()]
 
 
 # ---- Redis over HTTP (Upstash, as installed from the Vercel Marketplace) ----------------
@@ -271,3 +277,12 @@ class RedisStore:
             raise KeyError(gid)
         data.update(fields)
         self._set(f"grade:{lid}:{gid}", data)
+
+    def list_grades(self, lid):
+        keys = self.r(["KEYS", f"grade:{lid}:*"]) or []
+        out = []
+        for k in keys:
+            data = self._get(k)
+            if data:
+                out.append((k.rsplit(":", 1)[1], data))
+        return out

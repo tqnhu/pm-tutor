@@ -7,7 +7,7 @@ the mastery update."""
 import json
 
 from .llm import ask_json
-from .skills import SKILLS
+from .skills import MAX_MOCK_ANSWERS, MOCK_KINDS, RUBRICS, SKILLS
 from .tools import ToolError, Tools
 
 MAX_ANSWER_CHARS = 4000
@@ -166,4 +166,86 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
                     "next_review_in_days": applied["next_review_in_days"][s["skill"]]}
                    for s in graded["scores"]],
         "answer_key": answer_key,
+    }
+
+
+MOCK_SYSTEM = (
+    "You write one mock product-management job interview for a learner. Kind: {kind}. Role: {role}. "
+    "Difficulty: {difficulty}. The interviewer asks {n} questions in total; you write only the opening "
+    "question, which must be answerable from the learner's own experience or reasoning, with no hidden "
+    "information. 'setting' is one or two sentences describing the company and who is interviewing. "
+    "'private' is for the interviewer only: concrete things a strong answer would contain, and three "
+    "follow-up ideas that probe deeper or challenge the answer.\n"
+    'JSON: {{"setting": str, "opening_question": str, "private": str}}'
+)
+
+
+def new_mock(tools: Tools, llm, kind: str) -> dict:
+    """Start a mock interview for the learner's goal role. Returns the opening question only."""
+    if kind not in MOCK_KINDS:
+        raise PracticeError(422, f"kind must be one of {list(MOCK_KINDS)}")
+    learner = tools.store.get_learner(tools.learner_id)
+    goal = learner.get("goal") or {}
+    role = (goal.get("role") or "Product manager").strip()
+    level = (goal.get("level") or "").strip()
+    mastery = min(learner["skills"][k]["mastery"] for k in RUBRICS["mock_interview"])
+    difficulty = "easy" if mastery < 0.4 else "medium" if mastery < 0.7 else "hard"
+    notes = ""
+    for _ in range(2):
+        prompt = "Write the interview." + (f" Your previous attempt failed review: {notes}. Fix that." if notes else "")
+        try:
+            raw = ask_json(llm, MOCK_SYSTEM.format(kind=kind, role=role, difficulty=difficulty, n=MAX_MOCK_ANSWERS),
+                           prompt, max_tokens=1500)
+            if not all(str(raw.get(f, "")).strip() for f in ("setting", "opening_question", "private")):
+                raise ValueError("setting, opening_question and private are all required")
+            public = {"kind": kind, "role": role, "level": level, "setting": str(raw["setting"]).strip(),
+                      "opening_question": str(raw["opening_question"]).strip()}
+            made = tools.call("create_scenario", {"type": "mock_interview", "skills": list(RUBRICS["mock_interview"]),
+                                                  "public": public, "private": {"notes": str(raw["private"]).strip()}})
+            if "error" in made:
+                raise ValueError(made["error"])
+        except ValueError as e:
+            notes = str(e)
+            continue
+        verdict = tools.call("verify_scenario", {"scenario_id": made["scenario_id"]})
+        if verdict.get("verified"):
+            return {"scenario_id": made["scenario_id"], "public": public, "answers_left": MAX_MOCK_ANSWERS}
+        notes = verdict.get("notes") or verdict.get("error") or "not verified"
+    raise PracticeError(502, "Could not write a sound interview just now. Try again in a moment.")
+
+
+def mock_answer(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict:
+    answer = answer.strip()
+    if not answer:
+        raise PracticeError(422, "Write your answer first.")
+    if len(answer) > MAX_ANSWER_CHARS:
+        raise PracticeError(422, f"Keep the answer under {MAX_ANSWER_CHARS} characters.")
+    _owned(store, lid, scenario_id, "mock_interview")
+    out = tools.call("interviewer_reply", {"scenario_id": scenario_id, "answer": answer})
+    if "error" in out:
+        raise PracticeError(409 if "over" in out["error"] else 502, out["error"])
+    return out
+
+
+def mock_finish(tools: Tools, store, lid: str, scenario_id: str) -> dict:
+    """Grade the whole interview, apply it to the learner model, and return scores plus the transcript."""
+    sc = _owned(store, lid, scenario_id, "mock_interview")
+    if len(sc["transcript"]) < MAX_MOCK_ANSWERS:
+        raise PracticeError(409, f"Answer all {MAX_MOCK_ANSWERS} questions first.")
+    before = {k: round(v["mastery"] * 100) for k, v in store.get_learner(lid)["skills"].items()}
+    graded = tools.call("grade_answer", {"scenario_id": scenario_id, "learner_answer": ""})
+    if "error" in graded:
+        raise PracticeError(502, "Grading did not pass its checks. Your answers are kept, so try again.")
+    applied = tools.call("update_learner_state", {"grade_id": graded["grade_id"]})
+    if "error" in applied:
+        raise PracticeError(500, applied["error"])
+    store.update_scenario(scenario_id, graded=True)
+    return {
+        "type": "mock_interview", "kind": sc["public"]["kind"], "feedback": graded["feedback"],
+        "transcript": [{"q": e["q"], "a": e["a"]} for e in sc["transcript"]],
+        "scores": [{"skill": s["skill"], "name": _name(s["skill"]), "score": s["score"],
+                    "quote": s["quote"], "reason": s["reason"], "before": before[s["skill"]],
+                    "after": round(applied["mastery"][s["skill"]] * 100),
+                    "next_review_in_days": applied["next_review_in_days"][s["skill"]]}
+                   for s in graded["scores"]],
     }

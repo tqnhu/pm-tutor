@@ -1,26 +1,90 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import GoalForm from "./components/GoalForm";
+import History from "./screens/History";
+import Interview from "./screens/Interview";
 import Practice from "./screens/Practice";
-import Skills from "./screens/Skills";
-import Soon from "./screens/Soon";
-import Today from "./screens/Today";
-import type { Kind } from "./api";
-import { Squiggle } from "./components/ui";
+import Progress from "./screens/Progress";
+import { getGoal, getProgress, LEARNER, setLearner, type Kind } from "./api";
+import { authEnabled, signInWithGoogle, signOutNow, watchSession, type Session } from "./auth";
+import { Label, Logo, Squiggle } from "./components/ui";
 
-const TABS = ["Today", "Practice", "Skills", "Interview"] as const;
+const TABS = ["Practice", "Interview prep", "Progress", "History"] as const;
 type Tab = (typeof TABS)[number];
 
 export default function App() {
-  const [tab, setTab] = useState<Tab>("Today");
-  const [kind, setKind] = useState<Kind>("prioritization");
+  const [session, setSession] = useState<Session | undefined>(undefined); // undefined = still checking
+  useEffect(() => watchSession((s) => { if (s) setLearner(s.uid); setSession(s); }), []);
+  if (session === undefined) return <main className="app"><p className="aside">Loading…</p></main>;
+  if (session === null) return <SignIn />;
+  return <Signed name={session.name} out={authEnabled ? signOutNow : null} />;
+}
+
+function SignIn() {
+  const [err, setErr] = useState("");
   return <>
+    <header className="topbar"><Logo /></header>
+    <main className="app" style={{ gap: 56 }}>
+      <div style={{ paddingBottom: 0 }} className="mobile-only"><Logo /></div>
+      <section className="landing" aria-labelledby="h">
+        <div>
+          <h1 id="h">Practise product management on <span className="wavy">real cases</span></h1>
+          <p className="lead" style={{ marginBottom: 28, fontSize: 19 }}>Work a case, then get scored on your own words.</p>
+          <div className="actions"><button className="btn inline" onClick={() => signInWithGoogle().catch((e) => setErr(String(e.message || e)))}>Continue with Google</button></div>
+          <p className="aside" style={{ fontSize: 15 }}>Your practice is saved to your Google account, nothing else.</p>
+          {err && <p className="err" role="alert">{err}</p>}
+        </div>
+      </section>
+      <section aria-labelledby="how"><h2 id="how" style={{ marginBottom: 22, fontSize: 28 }}>How it works</h2>
+        <ol className="how">
+          <li><span className="n">1</span><div><h3>Practise</h3><div className="aside" style={{ fontSize: 15, margin: 0, fontStyle: "normal", fontFamily: "var(--font-sans)" }}>Cases, customer interviews and mock interviews.</div></div></li>
+          <li><span className="n">2</span><div><h3>See why you scored</h3><div className="aside" style={{ fontSize: 15, margin: 0, fontStyle: "normal", fontFamily: "var(--font-sans)" }}>Every score quotes the words you wrote.</div></div></li>
+          <li><span className="n">3</span><div><h3>Come back when it is due</h3><div className="aside" style={{ fontSize: 15, margin: 0, fontStyle: "normal", fontFamily: "var(--font-sans)" }}>Reviews are scheduled by how well you know each skill.</div></div></li>
+        </ol>
+      </section>
+    </main>
+  </>;
+}
+
+function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null }) {
+  const [tab, setTab] = useState<Tab>("Practice");
+  const [kind, setKind] = useState<Kind>("prioritization");
+  const [week, setWeek] = useState<number | null>(null);
+  const [askGoal, setAskGoal] = useState(false);
+  const initial = (name.trim()[0] || "S").toUpperCase();
+  const skipKey = `pm-tutor.goalskip.${LEARNER}`;
+  const refresh = () => { getProgress().then((p) => setWeek(p.sessions_week)).catch(() => {}); };
+  useEffect(() => {
+    refresh();
+    getGoal().then((g) => { if (!g.goal && !localStorage.getItem(skipKey)) setAskGoal(true); }).catch(() => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const go = (t: Tab) => { setTab(t); refresh(); };
+
+  if (askGoal) return <>
+    <header className="topbar"><Logo /></header>
+    <main className="app"><section className="sticker hero stack" style={{ maxWidth: 560, margin: "24px auto 0" }} aria-labelledby="g">
+      <Label>After sign-up, step 1 of 1</Label>
+      <h1 id="g">Do you have an interview coming up?</h1>
+      <p className="aside" style={{ margin: "0 0 6px" }}>Optional. A goal tells the tutor what to practise and when.</p>
+      <GoalForm onSaved={() => { setAskGoal(false); setTab("Interview prep"); }} onSkip={() => { try { localStorage.setItem(skipKey, "1"); } catch { /* storage unavailable */ } setAskGoal(false); }} />
+    </section></main></>;
+
+  return <>
+    <header className="topbar">
+      <Logo onClick={() => go("Practice")} />
+      <nav className="topnav" aria-label="Main">
+        {TABS.map((t) => <button key={t} aria-current={t === tab ? "page" : undefined} onClick={() => go(t)}>{t}</button>)}
+      </nav>
+      <div className="who">{week !== null && <span>Session {week + 1} this week</span>}{out && <button className="link" onClick={out}>Sign out</button>}<span className="avatar" aria-hidden="true">{initial}</span></div>
+    </header>
     <main className="app">
-      {tab === "Today" && <Today goPractice={(k) => { setKind(k); setTab("Practice"); }} />}
-      {tab === "Practice" && <Practice kind={kind} goToday={() => setTab("Today")} />}
-      {tab === "Skills" && <Skills />}
-      {tab === "Interview" && <Soon name="Interview week" note="Countdown, readiness gauge, mock interview. See mock-up screens 6 and 7." />}
+      {tab === "Practice" && <Practice kind={kind} goProgress={() => go("Progress")} />}
+      {tab === "Interview prep" && <Interview onChange={refresh} />}
+      {tab === "Progress" && <Progress goPractice={(k) => { setKind(k); go("Practice"); }} goInterview={() => go("Interview prep")} />}
+      {tab === "History" && <History />}
+      {out && <p className="mobile-only" style={{ textAlign: "center" }}><button className="link" onClick={out}>Sign out</button></p>}
     </main>
     <nav className="tabbar" aria-label="Main">
-      {TABS.map((t) => <button key={t} className="tab" aria-current={t === tab ? "page" : undefined} onClick={() => setTab(t)}>{t}{t === tab && <Squiggle />}</button>)}
+      {TABS.map((t) => <button key={t} className="tab" aria-current={t === tab ? "page" : undefined} onClick={() => go(t)}>{t === "Interview prep" ? "Interview" : t}{t === tab && <Squiggle />}</button>)}
     </nav>
   </>;
 }

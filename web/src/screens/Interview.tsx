@@ -1,0 +1,82 @@
+import { useEffect, useState } from "react";
+import { getGoal, getSkills, GoalState, MOCK_KINDS, MockKind, Skill } from "../api";
+import { Bar, Label } from "../components/ui";
+import GoalForm from "../components/GoalForm";
+import { buildPlan, fmtDate, parseDay } from "../lib";
+import Mock, { hasSavedMock } from "./Mock";
+
+export default function Interview({ onChange }: { onChange: () => void }) {
+  const [skills, setSkills] = useState<Skill[] | null>(null);
+  const [gs, setGs] = useState<GoalState | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [kind, setKind] = useState<MockKind>("behavioral");
+  const [mock, setMock] = useState(hasSavedMock);
+  const [err, setErr] = useState("");
+  const load = () => { getGoal().then(setGs).catch((e) => setErr(String(e.message))); };
+  useEffect(() => { getSkills().then((s) => setSkills(s.filter((x) => x.interview_only))).catch((e) => setErr(String(e.message))); load(); }, []);
+  if (err) return <p className="err">Could not load interview prep: {err}</p>;
+  if (!skills || !gs) return <p className="aside">Loading…</p>;
+  if (mock) return <Mock kind={kind} onExit={() => { setMock(false); onChange(); getSkills().then((s) => setSkills(s.filter((x) => x.interview_only))); }} />;
+
+  const weakest = [...skills].sort((a, b) => a.mastery - b.mastery);
+  const { goal, days_left: days, crunch_days: crunch } = gs;
+  const plan = goal?.interview_date && days !== null && days >= 0 ? buildPlan(goal.interview_date, weakest.map((s) => s.name)) : null;
+  const crunchFrom = goal?.interview_date ? new Date(parseDay(goal.interview_date).getTime() - crunch * 86400000) : null;
+  const shown = plan ? plan.slice(0, 28) : [];
+  const lead = shown.length ? shown[0].date.getDay() : 0; // Sunday = 0; the grid starts on Monday
+  const pad = (lead + 6) % 7;
+
+  return <>
+    {!goal || editing
+      ? <section className="sticker hero stack" aria-labelledby="gf" style={{ maxWidth: 560 }}>
+          <Label>Interview preparation</Label>
+          <h1 id="gf">{goal ? "Edit your interview" : "Do you have an interview coming up?"}</h1>
+          <p className="aside" style={{ margin: "0 0 6px" }}>Optional. A goal tells the tutor what to practise and when.</p>
+          <GoalForm initial={goal} onSaved={() => { setEditing(false); load(); onChange(); }} onSkip={goal ? () => setEditing(false) : undefined} skipLabel="Cancel" />
+        </section>
+      : <section className="sticker hero stack" aria-labelledby="gh">
+          <Label>Your interview</Label>
+          <h1 id="gh">{goal.role}</h1>
+          <p className="aside" style={{ margin: 0 }}>{goal.interview_date && days !== null
+            ? days < 0 ? `Your interview date, ${fmtDate(parseDay(goal.interview_date))}, has passed.` : days === 0 ? "Your interview is today." : `Interview on ${fmtDate(parseDay(goal.interview_date))}. ${days} day${days === 1 ? "" : "s"} left.`
+            : "No date set yet, so there is no countdown."}</p>
+          {crunchFrom && days !== null && days >= 0 && <p className="dot" style={{ margin: 0 }}>{days <= crunch ? "Practice is interview skills only now" : `From ${fmtDate(crunchFrom)}: interview skills only`}</p>}
+          <div className="actions"><button className="btn2" onClick={() => setEditing(true)}>Edit goal</button></div>
+        </section>}
+
+    {plan && <section className="sheet" aria-labelledby="pl">
+      <h2 id="pl" style={{ fontSize: 26 }}>Countdown plan</h2>
+      <div className="calwrap"><div className="cal" role="list">
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="label calhead" aria-hidden="true">{d}</div>)}
+        {Array.from({ length: pad }, (_, i) => <div key={`p${i}`} className="pad" aria-hidden="true" />)}
+        {shown.map((d) => <div key={d.date.toISOString()} role="listitem" className={`day ${d.kind}${d.today ? " today" : ""}`}>
+          <span className="dn">{fmtDate(d.date)}{d.today ? " · today" : ""}</span><span className="dl">{d.label}</span></div>)}
+      </div></div>
+      {plan.length > shown.length && <p className="aside" style={{ fontSize: 15 }}>{plan.length - shown.length} more days until the interview.</p>}
+      <p className="aside" style={{ fontSize: 15 }}>Suggested plan, built from your date and your weakest interview skills. It is not saved, so it adjusts as your scores change.</p>
+    </section>}
+
+    <div className="split" style={{ alignItems: "flex-start", gap: 28 }}>
+      <section className="plate stack" style={{ flex: "1 1 380px", padding: "24px 28px", gap: 14 }} aria-labelledby="mk">
+        <Label>Mock interview</Label>
+        <h2 id="mk" style={{ fontSize: 26 }}>Five questions, no hints until the end</h2>
+        <p className="aside" style={{ margin: 0, fontSize: 16 }}>{weakest[0] ? `Your weakest interview skill is ${weakest[0].name.toLowerCase()}, at ${weakest[0].mastery}%. ` : ""}About 15 minutes. You get feedback on all four interview skills after answer five.</p>
+        <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }}>
+          <legend className="label" style={{ padding: 0, marginBottom: 8 }}>Kind</legend>
+          <div className="chips">{MOCK_KINDS.map((k) => <button type="button" key={k.id} className="chip" aria-pressed={kind === k.id} onClick={() => setKind(k.id)}>{k.label}</button>)}</div>
+        </fieldset>
+        <div className="actions"><button className="btn inline" onClick={() => setMock(true)}>Start mock interview</button></div>
+      </section>
+      <section className="sheet" aria-labelledby="rd" style={{ flex: "1 1 380px" }}>
+        <h2 id="rd" style={{ fontSize: 26 }}>Readiness: weakest first</h2>
+        <p className="aside" style={{ margin: "4px 0 18px", fontSize: 15 }}>Mastery of the four interview skills.</p>
+        <ul className="stack" style={{ listStyle: "none", margin: 0, padding: 0, gap: 16 }}>
+          {weakest.map((s) => <li key={s.id} className="stack" style={{ gap: 6 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><span className="serif" style={{ fontSize: 17 }}>{s.name}</span><b className="serif" style={{ fontSize: 20 }}>{s.mastery}%</b></div>
+            <Bar pct={s.mastery} />{s.due && <span className="dot">due now</span>}
+          </li>)}
+        </ul>
+      </section>
+    </div>
+  </>;
+}

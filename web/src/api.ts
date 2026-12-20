@@ -1,15 +1,23 @@
-export type Skill = { id: string; name: string; group: string; mastery: number; due: boolean; interview_only: boolean };
+export type Skill = { id: string; name: string; group: string; mastery: number; due: boolean; interview_only: boolean;
+  evidence: number; last_practiced: string | null; next_review: string | null };
 export type Today = { pick: Skill; due: Skill[]; has_goal: boolean };
-export const LEARNER = "me";
+import { idToken } from "./auth";
+// The signed-in learner's id (the Firebase uid), set by App once login completes.
+export let LEARNER = "me";
+export const setLearner = (id: string) => { LEARNER = id; };
+async function authHeaders(): Promise<Record<string, string>> {
+  const t = await idToken();
+  return t ? { Authorization: `Bearer ${t}` } : {};
+}
 async function get<T>(path: string): Promise<T> {
-  const r = await fetch(path);
+  const r = await fetch(path, { headers: await authHeaders() });
   if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
   return r.json();
 }
 export const getSkills = () => get<{ skills: Skill[] }>(`/api/learners/${LEARNER}/skills`).then((d) => d.skills);
 export const getToday = () => get<Today>(`/api/learners/${LEARNER}/today`);
 export async function chat(text: string): Promise<string> {
-  const r = await fetch(`/api/learners/${LEARNER}/chat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+  const r = await fetch(`/api/learners/${LEARNER}/chat`, { method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: JSON.stringify({ text }) });
   if (!r.ok) throw new Error(r.status === 503 ? "The tutor model is not configured on the server yet." : `${r.status}`);
   return (await r.json()).reply;
 }
@@ -22,7 +30,7 @@ export type Score = { skill: string; name: string; score: number; quote: string;
 export type Result = { type: Kind; feedback: string; scores: Score[];
   answer_key: { top3?: string[]; rationale?: string; underlying_problem?: string; stated_request?: string } };
 async function post<T>(path: string, body?: unknown): Promise<T> {
-  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!r.ok) {
     let detail = "";
     try { detail = (await r.json()).detail; } catch { /* not json */ }
@@ -33,3 +41,33 @@ async function post<T>(path: string, body?: unknown): Promise<T> {
 export const newCase = (kind: Kind) => post<Case>(`/api/learners/${LEARNER}/practice/case?kind=${kind}`);
 export const askCustomer = (sid: string, question: string) => post<{ answer: string; questions_left: number }>(`/api/learners/${LEARNER}/practice/${sid}/ask`, { question });
 export const submitAnswer = (sid: string, answer: string) => post<Result>(`/api/learners/${LEARNER}/practice/${sid}/submit`, { answer });
+
+export type Progress = { skills: Skill[]; sessions_week: number; sessions_30d: number; due: Skill[]; strongest: Skill | null };
+export type HistoryScore = { skill: string; name: string; score: number; quote: string; reason: string };
+export type HistoryItem = { id: string; at: string | null; type: string; title: string; feedback: string; scores: HistoryScore[] };
+export type Goal = { role: string; level: string; company_style: string; interview_date: string };
+export type GoalState = { goal: Goal | null; days_left: number | null; crunch_days: number };
+export const getProgress = () => get<Progress>(`/api/learners/${LEARNER}/progress`);
+export const getHistory = () => get<{ sessions: HistoryItem[] }>(`/api/learners/${LEARNER}/history`).then((d) => d.sessions);
+export const getGoal = () => get<GoalState>(`/api/learners/${LEARNER}/goal`);
+async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const r = await fetch(path, { method, headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (!r.ok) {
+    let detail = "";
+    try { detail = (await r.json()).detail; } catch { /* not json */ }
+    throw new Error(detail || `${r.status} ${r.statusText}`);
+  }
+  return r.json();
+}
+export const putGoal = (g: { role: string; level: string; interview_date: string }) => send<GoalState>("PUT", `/api/learners/${LEARNER}/goal`, g);
+
+export type MockKind = "behavioral" | "product_sense" | "metrics" | "strategy";
+export const MOCK_KINDS: { id: MockKind; label: string }[] = [
+  { id: "behavioral", label: "Behavioral" }, { id: "product_sense", label: "Product sense" },
+  { id: "metrics", label: "Metrics" }, { id: "strategy", label: "Strategy" }];
+export type MockStart = { scenario_id: string; public: { kind: MockKind; role: string; level: string; setting: string; opening_question: string }; answers_left: number };
+export type MockStep = { done: boolean; interviewer: string; answers_left: number };
+export type MockResult = { kind: MockKind; feedback: string; transcript: { q: string; a: string }[]; scores: Score[] };
+export const startMock = (kind: MockKind) => post<MockStart>(`/api/learners/${LEARNER}/mock?kind=${kind}`);
+export const mockAnswer = (sid: string, answer: string) => post<MockStep>(`/api/learners/${LEARNER}/mock/${sid}/answer`, { answer });
+export const finishMock = (sid: string) => post<MockResult>(`/api/learners/${LEARNER}/mock/${sid}/finish`);

@@ -197,3 +197,88 @@ def test_static_web_is_served_after_api_routes(tmp_path, monkeypatch):
     c = TestClient(create_app())
     assert "web" in c.get("/").text
     assert c.get("/api/health").json()
+
+
+def secured():
+    def verify(token):
+        if token == "good-a":
+            return "a"
+        raise ValueError("bad token")
+    return TestClient(create_app(MemoryStore(), verifier=verify))
+
+
+def test_login_required_when_enabled():
+    c = secured()
+    assert c.get("/api/health").status_code == 200
+    assert c.get("/api/learners/a/skills").status_code == 401
+    assert c.get("/api/learners/a/skills", headers={"Authorization": "Bearer nope"}).status_code == 401
+
+
+def test_token_only_opens_its_own_learner():
+    c = secured()
+    h = {"Authorization": "Bearer good-a"}
+    assert c.get("/api/learners/a/skills", headers=h).status_code == 200
+    assert c.get("/api/learners/b/skills", headers=h).status_code == 403
+    assert c.post("/api/learners/b/end", headers=h).status_code == 403
+
+
+# ---- goal, mock interview, progress, history ------------------------------
+MOCK = {"setting": "A 50-person B2B SaaS company; the interviewer is the head of product.",
+        "opening_question": "Tell me about a feature you decided not to build.",
+        "private": "Strong: names the data, the cost, the stakeholder. Probe: what happened to churn?"}
+
+
+def test_goal_roundtrip_and_validation():
+    c = client()
+    assert c.get("/api/learners/a/goal").json()["goal"] is None
+    assert c.put("/api/learners/a/goal", json={"role": " "}).status_code == 422
+    assert c.put("/api/learners/a/goal", json={"role": "Senior PM", "interview_date": "2001-01-01"}).status_code == 422
+    future = (now() + timedelta(days=21)).date().isoformat()
+    out = c.put("/api/learners/a/goal", json={"role": "Senior PM", "level": "Senior", "interview_date": future}).json()
+    assert out["goal"]["role"] == "Senior PM" and out["days_left"] == 21
+    assert c.delete("/api/learners/a/goal").json()["goal"] is None
+
+
+def test_mock_interview_runs_five_answers_then_grades_and_lands_in_history():
+    store = MemoryStore()
+    llm = FakeLLM([text(json.dumps(MOCK)), text(json.dumps({"verified": True, "notes": "ok"}))])
+    c = TestClient(create_app(store, lambda: llm))
+    c.put("/api/learners/a/goal", json={"role": "Senior PM, B2B SaaS"})
+    start = c.post("/api/learners/a/mock?kind=behavioral").json()
+    assert start["public"]["opening_question"] == MOCK["opening_question"]
+    assert "Probe" not in json.dumps(start)
+    sid = start["scenario_id"]
+    # grading before five answers is refused
+    assert c.post(f"/api/learners/a/mock/{sid}/finish").status_code == 409
+    answers = [f"I cut the reporting module because only three of forty accounts used it, take {i}." for i in range(5)]
+    for i, a in enumerate(answers):
+        llm.script = [text("What happened to churn afterwards?")]
+        r = c.post(f"/api/learners/a/mock/{sid}/answer", json={"answer": a})
+        assert r.status_code == 200, r.text
+        assert r.json()["done"] is (i == 4)
+    assert c.post(f"/api/learners/a/mock/{sid}/answer", json={"answer": "one more"}).status_code == 409
+    llm.script = [grade(list(__import__("pm_tutor.skills", fromlist=["RUBRICS"]).RUBRICS["mock_interview"]),
+                        "only three of forty accounts used it")]
+    done = c.post(f"/api/learners/a/mock/{sid}/finish").json()
+    assert len(done["transcript"]) == 5 and len(done["scores"]) == 4
+    assert all(s["after"] > s["before"] for s in done["scores"])
+    assert c.post(f"/api/learners/a/mock/{sid}/finish").status_code == 409  # already graded
+    hist = c.get("/api/learners/a/history").json()["sessions"]
+    assert len(hist) == 1 and hist[0]["type"] == "mock_interview" and len(hist[0]["scores"]) == 4
+    prog = c.get("/api/learners/a/progress").json()
+    assert prog["sessions_week"] == 1 and prog["sessions_30d"] == 1
+    assert prog["strongest"]["mastery"] > 30
+    assert all("last_practiced" in r and "next_review" in r for r in prog["skills"])
+
+
+def test_mock_rejects_unknown_kind_and_other_learners():
+    c = client(lambda: FakeLLM([]))
+    assert c.post("/api/learners/a/mock?kind=nonsense").status_code == 422
+    assert c.post("/api/learners/a/mock/nope/answer", json={"answer": "x"}).status_code == 404
+
+
+def test_progress_and_history_are_empty_for_a_new_learner():
+    c = client()
+    assert c.get("/api/learners/a/history").json() == {"sessions": []}
+    p = c.get("/api/learners/a/progress").json()
+    assert p["sessions_30d"] == 0 and p["strongest"] is None and len(p["skills"]) == 12
