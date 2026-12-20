@@ -1,7 +1,6 @@
-# Lean set for the Vercel function. Firestore and Vertex are not needed here:
-# set LLM_BACKEND=anthropic, ANTHROPIC_API_KEY and TUTOR_MODEL in the project's environment variables.
+# Lean set for the Vercel function. Firestore is not needed here:
+# set LLM_BACKEND=gemini, GEMINI_API_KEY and TUTOR_MODEL in the project's environment variables.
 fastapi
-anthropic
 google-auth
 requests
 google-genai

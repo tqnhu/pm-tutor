@@ -2,7 +2,7 @@
 
 An adaptive tutor for adult learners who want to get better at product management: practice cases, feedback scored against a rubric, a skill map that schedules reviews, and interview preparation with mock interviews.
 
-- `backend/`: Python agent loop (nine tools, a learner model, quote-validated grading) and a FastAPI app. Storage is in memory or Firestore. The model is Gemini (free API key), or Claude via Vertex AI or the Anthropic API.
+- `backend/`: Python agent loop (nine tools, a learner model, quote-validated grading) and a FastAPI app. Storage is in memory or Firestore. The model is Gemini, through a free API key or Vertex AI.
 - `web/`: mobile-first React app in the Butter Hatch style.
 - `design/tokens.json`: the one place theme values live. See `design/DESIGN.md`. The roadmap is in `docs/ROADMAP.md`.
 
@@ -19,7 +19,7 @@ uvicorn pm_tutor.api:app --reload        # http://localhost:8000
 cd web && npm install && npm run dev     # http://localhost:5173, proxies /api to :8000
 ```
 
-The skill map and today's pick work without a model. "Start practice" calls the tutor and needs `LLM_BACKEND=gemini` with `GEMINI_API_KEY`, Vertex AI credentials (`GOOGLE_CLOUD_PROJECT`) or `ANTHROPIC_API_KEY`; without them the API answers 503 and the app says so.
+The skill map and today's pick work without a model. "Start practice" calls the tutor and needs `LLM_BACKEND=gemini` with `GEMINI_API_KEY`, or `LLM_BACKEND=gemini-vertex` with Vertex AI credentials (`GOOGLE_CLOUD_PROJECT`); without them the API answers 503 and the app says so.
 
 ## Status
 
@@ -29,7 +29,7 @@ The skill map and today's pick work without a model. "Start practice" calls the 
 | HTTP API: skills, today, chat, practice case/ask/submit, history, progress, goal, mock interview (start, answer, finish), end | Built and tested |
 | Web (phone-width, Butter Hatch): Practice with pause/resume timer, Feedback, customer discovery, Interview prep, Mock interview, Progress, History, goal setup | Built |
 | Sign-in: Google through Firebase Authentication; the API checks the token and serves only that learner | Built; on only when `FIREBASE_PROJECT_ID` is set |
-| Model backends: Gemini API key, Gemini on Vertex AI, Claude on Vertex AI, Anthropic API | Built; default `gemini-3.5-flash` |
+| Model backends: Gemini API key, Gemini on Vertex AI | Built; default `gemini-3.5-flash` |
 | Google Cloud: Dockerfile, `deploy/setup.sh`, `deploy/deploy.sh` (Cloud Run, Firestore, BigQuery event copy) | Written and fixed in later commits after a real deploy attempt; not re-checked in this README pass |
 | Vercel demo | Static web app plus the API as one function; shared storage needs the Redis step below |
 | Streak, level and points | Not stored |
@@ -48,7 +48,7 @@ Quality of the cases, interviewer follow-ups and grading against a real model ha
 ## Deploying to Vercel (demo)
 
 `vercel.json` builds the web app as static files and serves the FastAPI app as one Python function under `/api`.
-Set these project environment variables for the tutor to talk to a model: `LLM_BACKEND=anthropic`, `ANTHROPIC_API_KEY`, `TUTOR_MODEL`.
+Set these project environment variables for the tutor to talk to a model: `LLM_BACKEND=gemini`, `GEMINI_API_KEY`, `TUTOR_MODEL`.
 Storage: serverless instances do not share memory, so use the Redis store. In the Vercel project, add the **Upstash Redis**
 integration from the Marketplace (Storage tab). It adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`; then set `PM_TUTOR_STORE=redis`
 and redeploy. Without it the app falls back to the in-memory store and a case can be lost between requests.
@@ -56,7 +56,7 @@ Writes are read-modify-write, which suits one learner at a time. Use Firestore i
 
 ## Deploying to Google Cloud (Cloud Run)
 
-Services used: Cloud Run (API and web app in one container), Firestore (learner state), Gemini API (free tier key in Secret Manager; Claude on Vertex AI is still supported with `LLM_BACKEND=vertex`),
+Services used: Cloud Run (API and web app in one container), Firestore (learner state), Gemini API (free tier key in Secret Manager),
 BigQuery (`pm_tutor.events`, learner ids hashed), Cloud Logging and Trace (automatic on Cloud Run).
 No API keys: the runtime service account has only `datastore.user`, `aiplatform.user`, `bigquery.dataEditor`/`jobUser`.
 

@@ -159,7 +159,7 @@ The web app and an HTTP API are built. The web screens call the tools in a fixed
 
 The web app is React 18, TypeScript and Vite, in a phone-width column in the Butter Hatch style. Tabs: Practice (with a timer that can pause and resume), Interview prep (with the mock interview), Progress and History. A goal form asks for role, level and interview date. Sign-in is Google through Firebase Authentication; the API then accepts only a valid token and serves only that learner. Theme values live in one file, `design/tokens.json`. A desktop layout with a sidebar exists as six mockups only.
 
-A practice case runs in this order: the model writes the case, a verify step checks it, the learner answers (or interviews the customer first), the grader scores each skill with an exact quote from the learner’s own words, and a fixed rule updates mastery. Up to 10 questions can be asked in a discovery case. The model can be Gemini (API key or Vertex AI service account, default `gemini-3.5-flash`), or Claude on Vertex AI or the Anthropic API.
+A practice case runs in this order: the model writes the case, a verify step checks it, the learner answers (or interviews the customer first), the grader scores each skill with an exact quote from the learner’s own words, and a fixed rule updates mastery. Up to 10 questions can be asked in a discovery case. The model can be Gemini (API key or Vertex AI service account, default `gemini-3.5-flash`).
 
 ## Hosting
 

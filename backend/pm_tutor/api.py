@@ -6,7 +6,7 @@ Env: PM_TUTOR_STORE=memory|firestore|redis (default memory), GOOGLE_CLOUD_PROJEC
 PM_TUTOR_BQ_TABLE (copy events to BigQuery), PM_TUTOR_WEB_DIR (serve the built web app),
 FIREBASE_PROJECT_ID (require a Google sign-in token; the learner id in the URL must be the token's uid.
 Unset means no login, for local runs).
-The chat endpoint needs model credentials (GEMINI_API_KEY with LLM_BACKEND=gemini, Vertex AI, or ANTHROPIC_API_KEY);
+The chat endpoint needs model credentials (GEMINI_API_KEY with LLM_BACKEND=gemini, or Vertex AI with LLM_BACKEND=gemini-vertex);
 without them it answers 503 and the read-only endpoints still work.
 """
 import os

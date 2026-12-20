@@ -43,7 +43,7 @@ class GeminiLLM:
       LLM_BACKEND=gemini         needs GEMINI_API_KEY
       LLM_BACKEND=gemini-vertex  no key: uses the runtime service account (role aiplatform.user);
                                  GOOGLE_CLOUD_PROJECT, and VERTEX_LOCATION (default "global").
-    Speaks the same dict format as AnthropicLLM, so the loop and tools do not change.
+    Returns Messages-API-shaped dicts, so the loop and tools do not depend on the model vendor.
     Free-tier inputs may be used by Google to improve its products; use a billed key for real learners.
     """
 
@@ -116,51 +116,11 @@ class GeminiLLM:
         return {"stop_reason": "tool_use" if calls else "end_turn", "content": blocks}
 
 
-class AnthropicLLM:
-    """Claude via Vertex AI (default) or the direct Anthropic API.
-
-    Env vars:
-      TUTOR_MODEL        required; the model id for your backend. On Vertex, copy
-                         the exact id from Model Garden.
-      LLM_BACKEND        "vertex" (default), "anthropic" or "gemini" or "gemini-vertex" (see GeminiLLM)
-      GOOGLE_CLOUD_PROJECT, VERTEX_REGION   used by the vertex backend
-      ANTHROPIC_API_KEY  used by the anthropic backend
-    """
-
-    def __init__(self, model=None, backend=None):
-        self.model = model or os.environ.get("TUTOR_MODEL")
-        if not self.model:
-            raise RuntimeError("Set TUTOR_MODEL to a model id available in your project.")
-        backend = backend or os.environ.get("LLM_BACKEND", "vertex")
-        if backend == "vertex":
-            from anthropic import AnthropicVertex
-            self.client = AnthropicVertex(
-                project_id=os.environ["GOOGLE_CLOUD_PROJECT"],
-                region=os.environ.get("VERTEX_REGION", "us-east5"),
-            )
-        else:
-            from anthropic import Anthropic
-            self.client = Anthropic()
-
-    def create(self, *, system, messages, tools=None, max_tokens=2048):
-        kwargs = dict(model=self.model, system=system, messages=messages, max_tokens=max_tokens)
-        if tools:
-            kwargs["tools"] = tools
-        resp = self.client.messages.create(**kwargs)
-        blocks = []
-        for b in resp.content:
-            if b.type == "text":
-                blocks.append({"type": "text", "text": b.text})
-            elif b.type == "tool_use":
-                blocks.append({"type": "tool_use", "id": b.id, "name": b.name, "input": b.input})
-        return {"stop_reason": resp.stop_reason, "content": blocks}
-
-
 def make_llm():
-    """LLM_BACKEND=gemini (Gemini API key), vertex (Claude on Vertex AI) or anthropic."""
-    backend = os.environ.get("LLM_BACKEND")
+    """LLM_BACKEND=gemini (default, Gemini API key) or gemini-vertex (Vertex AI service account)."""
+    backend = os.environ.get("LLM_BACKEND", "gemini")
     if backend == "gemini":
         return GeminiLLM()
     if backend == "gemini-vertex":
         return GeminiLLM(vertex=True)
-    return AnthropicLLM()
+    raise RuntimeError(f"Unknown LLM_BACKEND {backend!r}: use gemini or gemini-vertex.")
