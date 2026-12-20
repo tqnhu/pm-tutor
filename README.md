@@ -12,7 +12,7 @@ An adaptive tutor for adult learners who want to get better at product managemen
 # API
 cd backend && python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
-pytest                                   # 25 tests, no model calls
+pytest                                   # 49 tests, no model calls
 uvicorn pm_tutor.api:app --reload        # http://localhost:8000
 
 # Web (second terminal)
@@ -37,11 +37,13 @@ The skill map and today's pick work without a model. "Start practice" calls the 
 
 ## Next
 
-1. A private-notes box on cases, and a "hint" that costs points.
-2. Run one real case against Vertex AI or Anthropic and tune the case and grading prompts.
-3. Store streak, level and points, then show them on Today.
-4. Goal setup, then Interview week and Mock interview.
-5. Deploy to Cloud Run.
+1. Run one real case against Vertex AI or Anthropic and tune the case, interviewer and grading prompts. No real model call has been made yet.
+2. Shared storage on the Vercel demo (Upstash Redis, `PM_TUTOR_STORE=redis`) or Firestore on Cloud Run.
+3. Run `deploy/setup.sh` and `deploy/deploy.sh` against a real Google Cloud project.
+4. Desktop browser layout with a sidebar (six mockups exist; the web app is phone-width only).
+5. Sign-in, so each learner has their own profile.
+6. Store streak, level and points; goal setup, Interview week and Mock interview screens.
+7. A private-notes box on cases, and a "hint" that costs points.
 
 ## Deploying to Vercel (demo)
 
