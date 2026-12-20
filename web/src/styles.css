@@ -219,3 +219,29 @@ mark sup { display: inline-flex; align-items: center; justify-content: center; m
 @media (max-width: 700px) { .tbar { width: 100px; } .ibtn { width: 44px; height: 44px; margin-top: 4px; } }
 .timeline { margin: 0; font-size: 15px; color: var(--color-warm-ink); }
 .timeline.over { color: var(--color-brick); }
+
+/* Voice: mic, read-aloud toggle, live transcript (mock interview and pushback) */
+.vbtn { display: inline-flex; align-items: center; justify-content: center; width: 46px; height: 46px; padding: 0; border: 1.5px solid var(--color-ink); border-radius: 50%; background: var(--color-sticker); color: var(--color-ink); cursor: pointer; }
+.vbtn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.vbtn.rec { background: var(--color-brick); border-color: var(--color-brick); color: #fff; animation: vpulse 1.4s infinite; }
+.vbtn.rec svg { fill: #fff; stroke: #fff; }
+@keyframes vpulse { 0% { box-shadow: 0 0 0 0 rgba(180, 83, 60, .45); } 100% { box-shadow: 0 0 0 12px rgba(180, 83, 60, 0); } }
+@media (prefers-reduced-motion: reduce) { .vbtn.rec, .wave b, .vlive .caret { animation: none; } }
+.sp { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 10px; border: 1.5px solid var(--color-ink); border-radius: 999px; background: var(--color-sticker); color: var(--color-ink); font: inherit; font-size: 14px; cursor: pointer; }
+.sp svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sp.on { background: var(--color-butter); }
+.vtools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.vlive { min-height: 150px; padding: 14px; border: 1.5px solid var(--color-ink); border-radius: var(--radius-plate); background: var(--color-sticker); font-size: 16px; line-height: 1.55; white-space: pre-wrap; }
+.vlive .interim { color: var(--color-secondary); }
+.vlive .caret { display: inline-block; width: 2px; height: 1em; margin-left: 1px; background: var(--color-ink); vertical-align: -2px; animation: vblink 1s steps(1) infinite; }
+@keyframes vblink { 50% { opacity: 0; } }
+.recnow { display: inline-flex; align-items: center; gap: 10px; color: var(--color-brick); font-weight: 600; font-size: 15px; }
+.recnow i { width: 10px; height: 10px; border-radius: 50%; background: var(--color-brick); }
+.rd { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.rd .vbtn { width: 36px; height: 36px; }
+.rd .vbtn svg { width: 17px; height: 17px; }
+.wave { display: inline-flex; align-items: center; gap: 3px; height: 22px; }
+.wave b { display: block; width: 3px; border-radius: 2px; background: var(--color-green); animation: vwave 1s ease-in-out infinite; }
+.wave b:nth-child(1) { height: 8px; } .wave b:nth-child(2) { height: 18px; animation-delay: .1s; } .wave b:nth-child(3) { height: 12px; animation-delay: .2s; } .wave b:nth-child(4) { height: 20px; animation-delay: .3s; } .wave b:nth-child(5) { height: 9px; animation-delay: .4s; }
+@keyframes vwave { 50% { transform: scaleY(.45); } }
+.note2 { margin: 0; font-size: 14px; color: var(--color-secondary); }

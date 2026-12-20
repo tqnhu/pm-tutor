@@ -53,6 +53,17 @@ Do this on prioritization and strategy.
 - [ ] Replies are under about 90 words and say so when the context does not hold the answer.
 - [ ] The daily cap (20 by default, set by `COACH_DAILY_CAP`) shows a clear message.
 
+## 3b. Voice (browser speech)
+
+- [ ] In Chrome or Edge, open a mock interview. The mic button appears; the first tap asks for microphone permission.
+- [ ] Say a 30-second answer. Your words appear as you speak and stay in the box after you stop. Fix a mis-heard word, send, and check the grader quotes your edited text.
+- [ ] Turn on "Read questions aloud". The next question is read after each answer. "Read it again" and the stop button work.
+- [ ] Tapping the mic stops the interviewer talking first (the mic must not hear it).
+- [ ] Deny the microphone: the message says how to allow it and typing still works.
+- [ ] In Firefox: no mic, and a note says voice needs Chrome, Edge or Safari.
+- [ ] On a phone (iOS Safari and Android Chrome): dictation works and the mic does not overlap the Coach button.
+- [ ] Note that Chrome sends audio to Google for recognition, so use made-up content.
+
 ## 4. Everything around it
 
 - [ ] Sign-in, sign-out and sign-in again keep your progress.

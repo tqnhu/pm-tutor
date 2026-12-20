@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useCoach } from "../coach/Coach";
 import { finishMock, LEARNER, mockAnswer, MockKind, MockResult, MOCK_KINDS, startMock, startPushback } from "../api";
 import { Bar, Label, Pill } from "../components/ui";
+import { MicButton, ReadAloudToggle, ReadControl } from "../components/Voice";
+import { join, useDictation, useReadAloud } from "../voice";
 
 export type Mode = MockKind | "pushback";
 type Saved = { sid: string; kind: Mode; role: string; setting: string; turns: { q: string; a: string }[]; pending: string; done: boolean; who?: string; title?: string };
@@ -24,6 +26,10 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
   useCoach(s ? { sid: s.sid, phase: result ? "feedback" : "case", label: s.title ?? kindLabel(kind),
     locked: result ? null : "The coach opens again after your score, so the exercise stays fair." } : null);
   const end = useRef<HTMLDivElement>(null);
+  const dict = useDictation((t) => setDraft((d) => join(d, t)));
+  const aloud = useReadAloud(LEARNER);
+  // Read each new question aloud when the learner has asked for it (never while they are speaking).
+  useEffect(() => { if (aloud.on && s?.pending && !s.done && !dict.listening) aloud.say(s.pending); }, [s?.pending, aloud.on]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const begin = async () => {
     setBusy("start"); setErr("");
@@ -42,11 +48,12 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
   useEffect(() => { if (!s && !began.current) { began.current = true; void begin(); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [s?.turns.length, busy]);
 
-  const leave = () => { write(push, null); onExit(); };
-  const again = () => { write(push, null); (onAgain ?? onExit)(); };
+  const quiet = () => { dict.stop(); aloud.stop(); };
+  const leave = () => { quiet(); write(push, null); onExit(); };
+  const again = () => { quiet(); write(push, null); (onAgain ?? onExit)(); };
   const send = async () => {
     if (!s || !draft.trim()) return;
-    setBusy("send"); setErr("");
+    quiet(); setBusy("send"); setErr("");
     try {
       const r = await mockAnswer(s.sid, draft.trim());
       const n: Saved = { ...s, turns: [...s.turns, { q: s.pending, a: draft.trim() }], pending: r.done ? "" : r.interviewer, done: r.done };
@@ -55,7 +62,7 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
   };
   const finish = async () => {
     if (!s) return;
-    setBusy("finish"); setErr("");
+    quiet(); setBusy("finish"); setErr("");
     try { setResult(await finishMock(s.sid)); write(push, null); } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
   };
 
@@ -72,6 +79,7 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
         <Label>{push ? "Stakeholder pushback" : "Interview preparation"}</Label>{!push && <Pill>{kindLabel(s.kind)}</Pill>}<Pill>{s.role}</Pill>
         <Pill live>{s.done ? (push ? `All ${MAX} sent` : `All ${MAX} answered`) : push ? `Reply ${n + 1} of ${MAX}` : `Answer ${n + 1} of ${MAX}`}</Pill>
       </div>
+      {aloud.supported && !s.done && <div><ReadAloudToggle on={aloud.on} onChange={aloud.setOn} /></div>}
       <section className="sheet stack" aria-label={push ? "Stakeholder pushback" : "Mock interview"} style={{ gap: 18 }}>
         <h1 style={{ fontSize: 28 }}>{push ? s.title : "Mock interview"}</h1>
         <p className="lead">{s.setting} {push ? `Reply as you would in the meeting. ${who} gives no hints, and you get feedback after reply ${MAX}.` : `The interviewer asks ${MAX} questions and gives no hints until the end.`}</p>
@@ -79,7 +87,7 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
           {s.turns.map((t, i) => <div key={i} className="stack" style={{ gap: 10 }}>
             <div className="reply"><Label>{who}</Label><div>{t.q}</div></div>
             <div className="note"><Label>You</Label><div style={{ whiteSpace: "pre-wrap" }}>{t.a}</div></div></div>)}
-          {s.pending && <div className="reply"><Label>{who}</Label><div>{s.pending}</div></div>}
+          {s.pending && <div className="reply"><Label>{who}</Label><div>{s.pending}</div>{aloud.supported && !s.done && <ReadControl speaking={aloud.speaking} onPlay={() => { dict.stop(); aloud.say(s.pending); }} onStop={aloud.stop} />}</div>}
           {busy === "send" && <p className="aside" aria-busy="true" style={{ margin: 0 }}>{push ? `${who} is typing…` : "The interviewer is thinking…"}</p>}
           <div ref={end} />
         </div>
@@ -91,10 +99,16 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
             <div className="actions"><button className="btn inline" disabled={busy === "finish"} onClick={finish}>{busy === "finish" ? "Grading…" : "Get my feedback"}</button></div></section>
         : <section className="stack" aria-label="Your answer" style={{ gap: 10 }}>
             <Label>{push ? "Your reply" : "Your answer"}</Label>
-            <textarea rows={6} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={push ? "Listen, hold your position with evidence, and say what the trade-off is." : "Be specific: what you did, what the numbers were, what happened next."} disabled={busy === "send"} />
-            {err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}
+            {dict.listening
+              ? <div className="vlive" role="textbox" aria-readonly="true" aria-label="What you are saying" aria-live="polite">{draft}{draft && dict.interim.trim() ? " " : ""}<span className="interim">{dict.interim.trim()}</span><span className="caret" aria-hidden="true" /></div>
+              : <textarea rows={6} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={push ? "Listen, hold your position with evidence, and say what the trade-off is." : "Be specific: what you did, what the numbers were, what happened next."} disabled={busy === "send"} />}
+            {dict.supported
+              ? <div className="vtools"><MicButton listening={dict.listening} onStart={() => { aloud.stop(); dict.start(); }} onStop={dict.stop} label={draft.trim() ? "Add to your answer by voice" : "Answer by voice"} />
+                  {dict.listening ? <span className="recnow"><i aria-hidden="true" />Listening…</span> : <span className="note2">{draft.trim() ? "Check the text and fix any mis-heard words, then send. Tap the mic to add more." : "Tap the mic and speak. You can still type."} Your browser may send your voice to its speech service.</span>}</div>
+              : <p className="note2">Voice answers need Chrome, Edge or Safari. You can still type.</p>}
+            {(err || dict.error) && <p className="err" role="alert" style={{ margin: 0 }}>{err || dict.error}</p>}
             <p className="aside" style={{ margin: 0, fontSize: 14 }}>{push ? `After reply ${MAX} you get feedback on three stakeholder skills.` : `After answer ${MAX} you get feedback on all four interview skills.`}</p>
-            <div className="actions"><button className="btn inline" disabled={!draft.trim() || busy === "send"} onClick={send}>{push ? "Send reply" : "Send answer"}</button><button className="link" onClick={leave}>{push ? "Quit" : "Quit this interview"}</button></div>
+            <div className="actions"><button className="btn inline" disabled={!draft.trim() || busy === "send" || dict.listening} onClick={send}>{push ? "Send reply" : "Send answer"}</button><button className="link" onClick={leave}>{push ? "Quit" : "Quit this interview"}</button></div>
           </section>}
     </div>
   </div>;

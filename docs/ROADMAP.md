@@ -1,14 +1,14 @@
 # Roadmap
 
-PM Tutor, as of 20 December 2026. The same 44 items, grouped two ways: by what a learner can do, and by technical area. Upcoming items have a rank; rank 1 is next. There are no dates, because none were agreed.
+PM Tutor, as of 20 December 2026. The same 45 items, grouped two ways: by what a learner can do, and by technical area. Upcoming items have a rank; rank 1 is next. There are no dates, because none were agreed.
 
 > **Why this order.** The real-model trial comes first, because every new case type is tested only against a scripted model and nothing after it is worth building on prompts nobody has read.
 
 ## At a glance
 
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜
 
-🟩 **Built** 22  ·  🟨 **Next** 5  ·  ⬜ **Later** 17  ·  each square is one item
+🟩 **Built** 23  ·  🟨 **Next** 5  ·  ⬜ **Later** 17  ·  each square is one item
 
 ## Upcoming, in priority order
 
@@ -65,10 +65,11 @@ What the learner does, sees and keeps.
 
 *Interview goal and mock interviews*
 
-🟩🟩⬜⬜  **2 of 4 built**
+🟩🟩🟩⬜⬜  **3 of 5 built**
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
+| 🟩 **BUILT** | **Voice answers and read-aloud** | Dictate answers in mock interviews and pushback, edit the text before sending, and have questions read aloud. Uses the browser's speech, so no new server or key |  |
 | 🟩 **BUILT** | **Goal and adaptive countdown plan** | Due skills first, strong skills drop out, each day says why |  |
 | 🟩 **BUILT** | **Mock interviews** | Four kinds, five questions with follow-ups |  |
 | ⬜ **LATER** | **Company-style mocks** | The goal stores a style; mocks only use role and level | 6 |
@@ -84,7 +85,7 @@ What the learner does, sees and keeps.
 | --- | --- | --- | ---: |
 | 🟩 **BUILT** | **Coach dock** | A collapsible coach beside cases, feedback and the interview plan: a nudge, then an explanation; locked until graded conversations are scored; 20 messages a day |  |
 | 🟩 **BUILT** | **Quote-backed grading** | Every score quotes the learner's own words |  |
-| 🟩 **BUILT** | **Automated tests** | 81 backend and 93 web, run against a scripted model |  |
+| 🟩 **BUILT** | **Automated tests** | 84 backend and 99 web, run against a scripted model; plus an evaluation set for the grader and verifier (not yet run on the real model) |  |
 | 🟩 **BUILT** | **Web tests in CI** | CI now runs the backend tests, the web tests and the web build on every push |  |
 | 🟨 **NEXT** | **Try the new work with the real model** | Run each new case type, the coach and a real sign-in; read the output; tune prompts | 1 |
 | 🟨 **NEXT** | **Challenge this score** | Disagree and the tutor re-grades with your argument | 3 |
@@ -172,11 +173,12 @@ What it runs on and how it is checked.
 
 *The React app and its screens*
 
-🟩🟩🟩🟩🟩🟨⬜⬜⬜  **5 of 9 built**
+🟩🟩🟩🟩🟩🟩🟨⬜⬜⬜  **6 of 10 built**
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
 | 🟩 **BUILT** | **Coach dock** | A collapsible coach beside cases, feedback and the interview plan: a nudge, then an explanation; locked until graded conversations are scored; 20 messages a day |  |
+| 🟩 **BUILT** | **Voice answers and read-aloud** | Dictate answers in mock interviews and pushback, edit the text before sending, and have questions read aloud. Uses the browser's speech, so no new server or key |  |
 | 🟩 **BUILT** | **Case-type switch and pausable timer** | Six types, each with its own draft. The timer shows a suggested time, pauses itself when you are away, stops at 30 minutes and can be turned off |  |
 | 🟩 **BUILT** | **Goal and adaptive countdown plan** | Due skills first, strong skills drop out, each day says why |  |
 | 🟩 **BUILT** | **Progress and History** | Mastery, due reviews, past answers with scores |  |
@@ -227,7 +229,7 @@ What it runs on and how it is checked.
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
-| 🟩 **BUILT** | **Automated tests** | 81 backend and 93 web, run against a scripted model |  |
+| 🟩 **BUILT** | **Automated tests** | 84 backend and 99 web, run against a scripted model; plus an evaluation set for the grader and verifier (not yet run on the real model) |  |
 | 🟩 **BUILT** | **Web tests in CI** | CI now runs the backend tests, the web tests and the web build on every push |  |
 | ⬜ **LATER** | **Test Firestore chat save and restore** | Tested on memory and Redis only | 7 |
 | ⬜ **LATER** | **Vertex AI evaluation** | Test the grader and verifier prompts | 17 |
