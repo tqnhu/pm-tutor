@@ -4,9 +4,11 @@ import History from "./screens/History";
 import Interview from "./screens/Interview";
 import Practice from "./screens/Practice";
 import Progress from "./screens/Progress";
-import { getGoal, getProgress, LEARNER, setLearner, type Kind } from "./api";
+import { getGoal, getProgress, LEARNER, setLearner, submitSample, type Kind, type Result } from "./api";
+import Feedback from "./screens/Feedback";
+import { keepSample, pendingSample, SAMPLE } from "./sample";
 import { authEnabled, signInWithGoogle, signOutNow, watchSession, type Session } from "./auth";
-import { Label, Logo, Squiggle } from "./components/ui";
+import { Bar, Label, Logo, Squiggle } from "./components/ui";
 
 const TABS = ["Practice", "Interview prep", "Progress", "History"] as const;
 type Tab = (typeof TABS)[number];
@@ -21,6 +23,10 @@ export default function App() {
 
 function SignIn() {
   const [err, setErr] = useState("");
+  const [answer, setAnswer] = useState(pendingSample);
+  const [open, setOpen] = useState(() => pendingSample() !== "");
+  const signIn = () => signInWithGoogle().catch((e) => setErr(String(e.message || e)));
+  const getFeedback = () => { keepSample(answer.trim()); void signIn(); };
   return <>
     <header className="topbar"><Logo /></header>
     <main className="app" style={{ gap: 56 }}>
@@ -29,10 +35,19 @@ function SignIn() {
         <div>
           <h1 id="h">Practise product management on <span className="wavy">real cases</span></h1>
           <p className="lead" style={{ marginBottom: 28, fontSize: 19 }}>Work a case, then get scored on your own words.</p>
-          <div className="actions"><button className="btn inline" onClick={() => signInWithGoogle().catch((e) => setErr(String(e.message || e)))}>Continue with Google</button></div>
+          <div className="actions"><button className="btn inline" onClick={signIn}>Continue with Google</button>{!open && <button className="btn2" onClick={() => setOpen(true)}>Try a sample case, 2 minutes</button>}</div>
           <p className="aside" style={{ fontSize: 15 }}>Your practice is saved to your Google account, nothing else.</p>
           {err && <p className="err" role="alert">{err}</p>}
         </div>
+        {open && <section className="sticker stack" style={{ flex: "1 1 380px", gap: 12 }} aria-labelledby="sc">
+          <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}><Label>Sample case</Label><span className="pill">Prioritization</span></div>
+          <h2 id="sc">{SAMPLE.title}</h2>
+          <p className="lead" style={{ fontSize: 16 }}>{SAMPLE.context}</p>
+          <label htmlFor="sa" className="serif" style={{ fontSize: 18 }}>{SAMPLE.ask}</label>
+          <textarea id="sa" rows={4} value={answer} onChange={(e) => { setAnswer(e.target.value); keepSample(e.target.value.trim()); }} placeholder="Say what you would do first, and what you would leave for later." />
+          <p className="aside" style={{ margin: 0, fontSize: 14 }}>Feedback needs a Google sign-in. Your answer is kept and graded as soon as you are in.</p>
+          <div className="actions"><button className="btn inline" disabled={answer.trim().length < 20} onClick={getFeedback}>Get feedback</button></div>
+        </section>}
       </section>
       <section aria-labelledby="how"><h2 id="how" style={{ marginBottom: 22, fontSize: 28 }}>How it works</h2>
         <ol className="how">
@@ -58,6 +73,25 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
     getGoal().then((g) => { if (!g.goal && !localStorage.getItem(skipKey)) setAskGoal(true); }).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const go = (t: Tab) => { setTab(t); refresh(); };
+  const [sample, setSample] = useState(pendingSample);
+  const [sampleResult, setSampleResult] = useState<Result | null>(null);
+  const [sampleErr, setSampleErr] = useState("");
+  const gradeSample = () => {
+    setSampleErr("");
+    submitSample(sample).then((r) => { keepSample(""); setSampleResult(r); refresh(); }).catch((e) => setSampleErr((e as Error).message));
+  };
+  useEffect(() => { if (sample) gradeSample(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const leaveSample = (t: Tab) => { keepSample(""); setSample(""); setSampleResult(null); setTab(t); };
+
+  if (sample) return <>
+    <header className="topbar"><Logo /></header>
+    <main className="app">
+      {sampleResult
+        ? <Feedback result={sampleResult} items={SAMPLE.items} onNext={() => leaveSample("Practice")} onDone={() => leaveSample("Progress")} />
+        : sampleErr
+          ? <><h1>Your sample answer</h1><p className="err" role="alert">{sampleErr}</p><div className="actions"><button className="btn inline" onClick={gradeSample}>Try again</button><button className="btn2" onClick={() => leaveSample("Practice")}>Skip to practice</button></div></>
+          : <><div><h1>Grading your sample answer</h1><p className="aside">Scoring it against the rubric, using your own words as evidence. About 15 seconds.</p></div><div className="sheet" aria-busy="true"><Bar pct={40} /></div></>}
+    </main></>;
 
   if (askGoal) return <>
     <header className="topbar"><Logo /></header>

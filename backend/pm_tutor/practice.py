@@ -8,6 +8,7 @@ import json
 
 from .llm import ask_json
 from .skills import MAX_MOCK_ANSWERS, MOCK_KINDS, RUBRICS, SKILLS
+from .store import now
 from .tools import ToolError, Tools
 
 MAX_ANSWER_CHARS = 4000
@@ -249,3 +250,35 @@ def mock_finish(tools: Tools, store, lid: str, scenario_id: str) -> dict:
                     "next_review_in_days": applied["next_review_in_days"][s["skill"]]}
                    for s in graded["scores"]],
     }
+
+
+# The sample case shown on the sign-in page. Fixed, so it needs no model call to write or verify.
+SAMPLE_PUBLIC = {
+    "title": "Two engineers, three requests",
+    "context": "You are the product manager at a 50-person B2B SaaS company with two engineers for the next quarter. "
+               "Rank the three requests and say what you do first, and why.",
+    "items": [
+        {"id": "a", "name": "Single sign-on", "detail": "Blocks two open deals and takes 3 weeks."},
+        {"id": "b", "name": "Mobile app", "detail": "Takes 12 weeks and has no data behind it."},
+        {"id": "c", "name": "CSV export", "detail": "Takes 1 week and has 11 tickets in 90 days."},
+    ],
+}
+SAMPLE_PRIVATE = {
+    "top3": ["c", "a", "b"],
+    "rationale": "CSV export is cheap and backed by 11 tickets, so it ships first. Single sign-on is next: it unblocks "
+                 "two deals for 3 weeks of work, once sales confirms the deals are real. The mobile app costs 12 weeks "
+                 "with no evidence, so it waits until there is data.",
+}
+
+
+def submit_sample(tools: Tools, store, lid: str, answer: str) -> dict:
+    """Grade an answer to the fixed sample case. It counts as a normal practice session for the learner."""
+    answer = answer.strip()
+    if not answer:
+        raise PracticeError(422, "Write your answer first.")
+    sid = store.create_scenario({
+        "type": "prioritization", "skills": list(RUBRICS["prioritization"]), "public": SAMPLE_PUBLIC,
+        "private": SAMPLE_PRIVATE, "verified": True, "verifier_notes": "fixed sample case",
+        "learner_id": lid, "created_at": now(), "transcript": [],
+    })
+    return submit(tools, store, lid, sid, answer)

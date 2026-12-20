@@ -282,3 +282,18 @@ def test_progress_and_history_are_empty_for_a_new_learner():
     assert c.get("/api/learners/a/history").json() == {"sessions": []}
     p = c.get("/api/learners/a/progress").json()
     assert p["sessions_30d"] == 0 and p["strongest"] is None and len(p["skills"]) == 12
+
+
+def test_sample_case_is_graded_once_signed_in_and_counts_as_a_session():
+    store = MemoryStore()
+    llm = FakeLLM([])
+    c = TestClient(create_app(store, lambda: llm))
+    assert c.post("/api/learners/a/practice/sample", json={"answer": "  "}).status_code == 422
+    llm.script = [grade(["prio.tradeoffs", "prio.evidence_weighting", "prio.effort_estimation", "prio.saying_no"],
+                        "I would ship CSV export first")]
+    r = c.post("/api/learners/a/practice/sample", json={"answer": "I would ship CSV export first because it is one week and has 11 tickets."})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["answer_key"]["top3"] == ["c", "a", "b"] and len(out["scores"]) == 4
+    assert store.get_learner("a")["skills"]["prio.tradeoffs"]["evidence_count"] == 1
+    assert c.get("/api/learners/a/history").json()["sessions"][0]["title"] == "Two engineers, three requests"

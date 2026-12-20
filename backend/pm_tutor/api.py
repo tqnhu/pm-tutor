@@ -16,7 +16,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
 from .analytics import maybe_wrap
-from .practice import PracticeError, ask, mock_answer, mock_finish, new_case, new_mock, submit
+from .practice import PracticeError, ask, mock_answer, mock_finish, new_case, new_mock, submit, submit_sample
 from .skills import CRUNCH_DAYS, IN_SCOPE, INTERVIEW_PREFIX, SKILLS
 from .tools import ToolError
 from .store import FirestoreStore, MemoryStore, RedisStore
@@ -178,6 +178,13 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
     def practice_case(lid: str, kind: str = "prioritization"):
         try:
             return new_case(tools_for(lid), llm(), kind)
+        except PracticeError as e:
+            raise HTTPException(e.status, e.message)
+
+    @app.post("/api/learners/{lid}/practice/sample", dependencies=[Depends(guard)])
+    def practice_sample(lid: str, body: AnswerIn):
+        try:
+            return submit_sample(tools_for(lid), app.state.store, lid, body.answer)
         except PracticeError as e:
             raise HTTPException(e.status, e.message)
 

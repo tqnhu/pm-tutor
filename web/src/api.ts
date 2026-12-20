@@ -71,3 +71,5 @@ export type MockResult = { kind: MockKind; feedback: string; transcript: { q: st
 export const startMock = (kind: MockKind) => post<MockStart>(`/api/learners/${LEARNER}/mock?kind=${kind}`);
 export const mockAnswer = (sid: string, answer: string) => post<MockStep>(`/api/learners/${LEARNER}/mock/${sid}/answer`, { answer });
 export const finishMock = (sid: string) => post<MockResult>(`/api/learners/${LEARNER}/mock/${sid}/finish`);
+
+export const submitSample = (answer: string) => post<Result>(`/api/learners/${LEARNER}/practice/sample`, { answer });
