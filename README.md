@@ -12,36 +12,46 @@ An adaptive tutor for adult learners who want to get better at product managemen
 # API
 cd backend && python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
-pytest                                   # 49 tests, no model calls
+pytest                                   # 76 tests, no model calls
 uvicorn pm_tutor.api:app --reload        # http://localhost:8000
 
 # Web (second terminal)
 cd web && npm install && npm run dev     # http://localhost:5173, proxies /api to :8000
+cd web && npm test                       # 71 tests
 ```
 
-The skill map and today's pick work without a model. "Start practice" calls the tutor and needs `LLM_BACKEND=gemini` with `GEMINI_API_KEY`, Vertex AI credentials (`GOOGLE_CLOUD_PROJECT`) or `ANTHROPIC_API_KEY`; without them the API answers 503 and the app says so.
+The skill map, progress, history and goal work without a model. Writing and grading cases calls the tutor and needs `LLM_BACKEND=gemini` with `GEMINI_API_KEY`, Vertex AI credentials (`GOOGLE_CLOUD_PROJECT`) or `ANTHROPIC_API_KEY`; without them the API answers 503 and the app says so.
 
 ## Status
 
 | Area | State |
 | --- | --- |
-| Agent loop, tools, learner model, interview prep | Built and tested (fake model) |
-| HTTP API: health, skills, today, chat, end | Built and tested |
-| Web: Today, Skills, tab bar, theme tokens | Built |
-| Web: Practice (prioritization case, timer, draft saved on device, submit) and Feedback (scores, quotes, mastery before and after, answer key) | Built; tested with a stub model only |
-| Web: Path, Interview week, Mock interview, Set a goal | Designed, not built |
-| Web: customer-discovery interview (ask the simulated customer, then summarise the underlying problem) | Built; stub model only |
-| API: `POST /practice/case?kind=`, `/practice/{id}/ask`, `/practice/{id}/submit` | Built, 15 tests |
-| Streak, level and points | Designed, not stored yet |
-| Google Cloud: Dockerfile, `deploy/setup.sh`, `deploy/deploy.sh` (Cloud Run, Firestore, Vertex AI, BigQuery event sink) | Written; not yet run against a real project |
+| Agent loop, tools, learner model, quote-validated grading | Built, tested with a fake model |
+| Sign-in (Firebase Google), Firestore and Redis stores, chat state kept in the store so Cloud Run can run 3 instances | Built; Firestore chat save/restore not yet run against a real Firestore |
+| Practice: prioritization, customer interview | Built and used live, with a pause/resume timer and drafts saved on the device |
+| Practice: strategy, write a PRD (four boxes), spot the flaw, stakeholder pushback | Built and tested with a fake model; not yet tried with the real model |
+| Interview prep: goal, adaptive countdown plan, four kinds of mock interview, readiness | Built; mock interviews used live |
+| Progress (mastery, due reviews), History (scores with the quoted words), sample case on the sign-in page | Built |
+| Web tests (Vitest) and backend tests | 71 and 76, all passing |
+| Deployed | Cloud Run (main home) and Vercel (demo), both on the latest code |
+| Streak, level and points | Designed, not stored |
 
-## Next
+## Roadmap (upcoming, in priority order)
 
-1. A private-notes box on cases, and a "hint" that costs points.
-2. Run one real case against Vertex AI or Anthropic and tune the case and grading prompts.
-3. Store streak, level and points, then show them on Today.
-4. Goal setup, then Interview week and Mock interview.
-5. Deploy to Cloud Run.
+Each item says why it sits where it does.
+
+1. **Try the new work with real learners and the real model.** Run one of each new case type, the sample case after a real Google sign-in, and a chat reload against Firestore. Tune the case-writing and grading prompts from what comes back. Nothing below is worth building on prompts nobody has read.
+2. **Billing budget alert, and move off the free Gemini key before real learners rely on it.** Free-tier inputs may be used by Google, and the key can run out without warning.
+3. **Challenge this score.** Disagree with a score and the tutor re-grades with your argument. Small to build, and it builds trust in every score.
+4. **Before/after answers.** Rewrite an answer and see the score change. This is where the learning loop shows.
+5. **Metrics and success cases.** The biggest gap in case types. Strategy cases exist, metrics only as a mock interview kind.
+6. **Company-style mocks.** The goal already stores a company style; mocks only use role and level.
+7. **Weekly review.** A short summary of what improved and what is due.
+8. **Experiment and data reading.** Needs fixed data sets so grading stays consistent, so it is larger.
+9. **Answer bank and timed mock.** Save your best answers per question type; optional time limit per mock answer.
+10. **Reminders and streaks, then export history.** Reminders need email or push, so they come late.
+
+Known limits worth fixing when they matter: two instances saving the same learner's chat at the same moment can overwrite each other, and the chat tutor only picks prioritization, discovery and interview skills (the newer case types have their own screens).
 
 ## Deploying to Vercel (demo)
 
