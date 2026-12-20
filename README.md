@@ -4,7 +4,7 @@ An adaptive tutor for adult learners who want to get better at product managemen
 
 - `backend/`: Python agent loop (nine tools, a learner model, quote-validated grading) and a FastAPI app. Storage is in memory or Firestore. The model is Gemini (free API key), or Claude via Vertex AI or the Anthropic API.
 - `web/`: mobile-first React app in the Butter Hatch style.
-- `design/tokens.json`: the one place theme values live. See `docs/DESIGN.md`. The roadmap is in `docs/ROADMAP.md`.
+- `design/tokens.json`: the one place theme values live. See `design/DESIGN.md`. The roadmap is in `docs/ROADMAP.md`.
 
 ## Run it
 

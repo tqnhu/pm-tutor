@@ -1,6 +1,7 @@
 # Documentation
 
 - [design.md](design.md): design doc exported from Claude Docs on 2026-12-20: skill map, rubrics, data model, mastery rule, tools, harness rules, the loop, web app and API, hosting, roadmap.
+- The UI style guide (Butter Hatch) is in [`../design/DESIGN.md`](../design/DESIGN.md), next to the tokens in `design/tokens.json`.
 - Architecture board (Whiteboard): https://claude.ai/artifact/KktVQ85ippNTU3rBsmocLj
 - Customer journey and pain points (Whiteboard): https://claude.ai/artifact/8XTQSK4tgePqoVhFaLTdJD
 - Desktop web mockups (Design canvas): https://claude.ai/artifact/EeW6jCtJmo1XmDNDpEiW4H
