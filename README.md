@@ -25,25 +25,25 @@ The skill map and today's pick work without a model. "Start practice" calls the 
 
 | Area | State |
 | --- | --- |
-| Agent loop, tools, learner model, interview prep | Built and tested (fake model) |
-| HTTP API: health, skills, today, chat, end | Built and tested |
-| Web: Today, Skills, tab bar, theme tokens | Built |
-| Web: Practice (prioritization case, timer, draft saved on device, submit) and Feedback (scores, quotes, mastery before and after, answer key) | Built; tested with a stub model only |
-| Web: Path, Interview week, Mock interview, Set a goal | Designed, not built |
-| Web: customer-discovery interview (ask the simulated customer, then summarise the underlying problem) | Built; stub model only |
-| API: `POST /practice/case?kind=`, `/practice/{id}/ask`, `/practice/{id}/submit` | Built, 15 tests |
-| Streak, level and points | Designed, not stored yet |
-| Google Cloud: Dockerfile, `deploy/setup.sh`, `deploy/deploy.sh` (Cloud Run, Firestore, Vertex AI, BigQuery event sink) | Written; not yet run against a real project |
+| Agent loop, tools, learner model, interview prep | Built; tested with a fake model (58 backend tests) |
+| HTTP API: skills, today, chat, practice case/ask/submit, history, progress, goal, mock interview (start, answer, finish), end | Built and tested |
+| Web (phone-width, Butter Hatch): Practice with pause/resume timer, Feedback, customer discovery, Interview prep, Mock interview, Progress, History, goal setup | Built |
+| Sign-in: Google through Firebase Authentication; the API checks the token and serves only that learner | Built; on only when `FIREBASE_PROJECT_ID` is set |
+| Model backends: Gemini API key, Gemini on Vertex AI, Claude on Vertex AI, Anthropic API | Built; default `gemini-3.5-flash` |
+| Google Cloud: Dockerfile, `deploy/setup.sh`, `deploy/deploy.sh` (Cloud Run, Firestore, BigQuery event copy) | Written and fixed in later commits after a real deploy attempt; not re-checked in this README pass |
+| Vercel demo | Static web app plus the API as one function; shared storage needs the Redis step below |
+| Streak, level and points | Not stored |
+| Desktop browser layout | Mockups only |
+
+Quality of the cases, interviewer follow-ups and grading against a real model has not been measured: the tests use a scripted fake model.
 
 ## Next
 
-1. Run one real case against Vertex AI or Anthropic and tune the case, interviewer and grading prompts. No real model call has been made yet.
-2. Shared storage on the Vercel demo (Upstash Redis, `PM_TUTOR_STORE=redis`) or Firestore on Cloud Run.
-3. Run `deploy/setup.sh` and `deploy/deploy.sh` against a real Google Cloud project.
-4. Desktop browser layout with a sidebar (six mockups exist; the web app is phone-width only).
-5. Sign-in, so each learner has their own profile.
-6. Store streak, level and points; goal setup, Interview week and Mock interview screens.
-7. A private-notes box on cases, and a "hint" that costs points.
+1. Judge real-model output: run a set of cases, read the cases, replies and scores, and tune the prompts and rubrics.
+2. Desktop browser layout with a sidebar.
+3. Store streak, level and points.
+4. A private-notes box on cases, and a "hint" that costs points.
+5. Course uploads (Cloud Storage with Vertex AI Search) if the tutor should teach from the learner's own material.
 
 ## Deploying to Vercel (demo)
 
