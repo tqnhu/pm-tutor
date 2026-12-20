@@ -1,20 +1,20 @@
 # Roadmap
 
-PM Tutor, as of 20 December 2026. The same 43 items, grouped two ways: by what a learner can do, and by technical area. Upcoming items have a rank; rank 1 is next. There are no dates, because none were agreed.
+PM Tutor, as of 20 December 2026. The same 44 items, grouped two ways: by what a learner can do, and by technical area. Upcoming items have a rank; rank 1 is next. There are no dates, because none were agreed.
 
 > **Why this order.** The real-model trial comes first, because every new case type is tested only against a scripted model and nothing after it is worth building on prompts nobody has read.
 
 ## At a glance
 
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜
 
-🟩 **Built** 21  ·  🟨 **Next** 5  ·  ⬜ **Later** 17  ·  each square is one item
+🟩 **Built** 22  ·  🟨 **Next** 5  ·  ⬜ **Later** 17  ·  each square is one item
 
 ## Upcoming, in priority order
 
 | Rank | | Item | What it is |
 | ---: | --- | --- | --- |
-| 1 | 🟨 | **Try the new work with the real model** | Run each new case type and a real sign-in; read the output; tune prompts |
+| 1 | 🟨 | **Try the new work with the real model** | Run each new case type, the coach and a real sign-in; read the output; tune prompts |
 | 2 | 🟨 | **Billing budget alert, and a billed key** | Free-tier inputs may be used by Google, and the key can run out |
 | 3 | 🟨 | **Challenge this score** | Disagree and the tutor re-grades with your argument |
 | 4 | 🟨 | **Before and after answers** | Rewrite an answer and see the score change |
@@ -78,14 +78,15 @@ What the learner does, sees and keeps.
 
 *Scores, comments and answer keys*
 
-🟩🟩🟩🟨🟨🟨⬜⬜⬜  **3 of 9 built**
+🟩🟩🟩🟩🟨🟨🟨⬜⬜⬜  **4 of 10 built**
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
+| 🟩 **BUILT** | **Coach dock** | A collapsible coach beside cases, feedback and the interview plan: a nudge, then an explanation; locked until graded conversations are scored; 20 messages a day |  |
 | 🟩 **BUILT** | **Quote-backed grading** | Every score quotes the learner's own words |  |
-| 🟩 **BUILT** | **Automated tests** | 76 backend and 71 web, run against a scripted model |  |
+| 🟩 **BUILT** | **Automated tests** | 81 backend and 79 web, run against a scripted model |  |
 | 🟩 **BUILT** | **Web tests in CI** | CI now runs the backend tests, the web tests and the web build on every push |  |
-| 🟨 **NEXT** | **Try the new work with the real model** | Run each new case type and a real sign-in; read the output; tune prompts | 1 |
+| 🟨 **NEXT** | **Try the new work with the real model** | Run each new case type, the coach and a real sign-in; read the output; tune prompts | 1 |
 | 🟨 **NEXT** | **Challenge this score** | Disagree and the tutor re-grades with your argument | 3 |
 | 🟨 **NEXT** | **Before and after answers** | Rewrite an answer and see the score change | 4 |
 | ⬜ **LATER** | **Test Firestore chat save and restore** | Tested on memory and Redis only | 7 |
@@ -159,7 +160,7 @@ What it runs on and how it is checked.
 | 🟩 **BUILT** | **Mock interviews** | Four kinds, five questions with follow-ups |  |
 | 🟩 **BUILT** | **Quote-backed grading** | Every score quotes the learner's own words |  |
 | 🟩 **BUILT** | **Readable model errors** | Quota and credit failures say so in plain words |  |
-| 🟨 **NEXT** | **Try the new work with the real model** | Run each new case type and a real sign-in; read the output; tune prompts | 1 |
+| 🟨 **NEXT** | **Try the new work with the real model** | Run each new case type, the coach and a real sign-in; read the output; tune prompts | 1 |
 | 🟨 **NEXT** | **Challenge this score** | Disagree and the tutor re-grades with your argument | 3 |
 | 🟨 **NEXT** | **Metrics and success cases** | Pick a metric, a guardrail and what would prove you wrong | 5 |
 | ⬜ **LATER** | **Company-style mocks** | The goal stores a style; mocks only use role and level | 6 |
@@ -171,10 +172,11 @@ What it runs on and how it is checked.
 
 *The React app and its screens*
 
-🟩🟩🟩🟩🟨⬜⬜⬜  **4 of 8 built**
+🟩🟩🟩🟩🟩🟨⬜⬜⬜  **5 of 9 built**
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
+| 🟩 **BUILT** | **Coach dock** | A collapsible coach beside cases, feedback and the interview plan: a nudge, then an explanation; locked until graded conversations are scored; 20 messages a day |  |
 | 🟩 **BUILT** | **Case-type switch and pausable timer** | Six types, each with its own draft and clock |  |
 | 🟩 **BUILT** | **Goal and adaptive countdown plan** | Due skills first, strong skills drop out, each day says why |  |
 | 🟩 **BUILT** | **Progress and History** | Mastery, due reviews, past answers with scores |  |
@@ -225,7 +227,7 @@ What it runs on and how it is checked.
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
-| 🟩 **BUILT** | **Automated tests** | 76 backend and 71 web, run against a scripted model |  |
+| 🟩 **BUILT** | **Automated tests** | 81 backend and 79 web, run against a scripted model |  |
 | 🟩 **BUILT** | **Web tests in CI** | CI now runs the backend tests, the web tests and the web build on every push |  |
 | ⬜ **LATER** | **Test Firestore chat save and restore** | Tested on memory and Redis only | 7 |
 | ⬜ **LATER** | **Vertex AI evaluation** | Test the grader and verifier prompts | 17 |
