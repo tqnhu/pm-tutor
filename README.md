@@ -12,35 +12,38 @@ An adaptive tutor for adult learners who want to get better at product managemen
 # API
 cd backend && python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
-pytest                                   # 76 tests, no model calls
+pytest                                   # 49 tests, no model calls
 uvicorn pm_tutor.api:app --reload        # http://localhost:8000
 
 # Web (second terminal)
 cd web && npm install && npm run dev     # http://localhost:5173, proxies /api to :8000
-cd web && npm test                       # 71 tests
 ```
 
-The skill map, progress, history and goal work without a model. Writing and grading cases calls the tutor and needs `LLM_BACKEND=gemini` with `GEMINI_API_KEY`, Vertex AI credentials (`GOOGLE_CLOUD_PROJECT`) or `ANTHROPIC_API_KEY`; without them the API answers 503 and the app says so.
+The skill map and today's pick work without a model. "Start practice" calls the tutor and needs `LLM_BACKEND=gemini` with `GEMINI_API_KEY`, Vertex AI credentials (`GOOGLE_CLOUD_PROJECT`) or `ANTHROPIC_API_KEY`; without them the API answers 503 and the app says so.
 
 ## Status
 
 | Area | State |
 | --- | --- |
-| Agent loop, tools, learner model, quote-validated grading | Built, tested with a fake model |
-| Sign-in (Firebase Google), Firestore and Redis stores, chat state kept in the store so Cloud Run can run 3 instances | Built; Firestore chat save/restore not yet run against a real Firestore |
-| Practice: prioritization, customer interview | Built and used live, with a pause/resume timer and drafts saved on the device |
-| Practice: strategy, write a PRD (four boxes), spot the flaw, stakeholder pushback | Built and tested with a fake model; not yet tried with the real model |
-| Interview prep: goal, adaptive countdown plan, four kinds of mock interview, readiness | Built; mock interviews used live |
-| Progress (mastery, due reviews), History (scores with the quoted words), sample case on the sign-in page | Built |
-| Web tests (Vitest) and backend tests | 71 and 76, all passing |
-| Deployed | Cloud Run (main home) and Vercel (demo), both on the latest code |
-| Streak, level and points | Designed, not stored |
+| Agent loop, tools, learner model, interview prep | Built; tested with a fake model (58 backend tests) |
+| HTTP API: skills, today, chat, practice case/ask/submit, history, progress, goal, mock interview (start, answer, finish), end | Built and tested |
+| Web (phone-width, Butter Hatch): Practice with pause/resume timer, Feedback, customer discovery, Interview prep, Mock interview, Progress, History, goal setup | Built |
+| Sign-in: Google through Firebase Authentication; the API checks the token and serves only that learner | Built; on only when `FIREBASE_PROJECT_ID` is set |
+| Model backends: Gemini API key, Gemini on Vertex AI, Claude on Vertex AI, Anthropic API | Built; default `gemini-3.5-flash` |
+| Google Cloud: Dockerfile, `deploy/setup.sh`, `deploy/deploy.sh` (Cloud Run, Firestore, BigQuery event copy) | Written and fixed in later commits after a real deploy attempt; not re-checked in this README pass |
+| Vercel demo | Static web app plus the API as one function; shared storage needs the Redis step below |
+| Streak, level and points | Not stored |
+| Desktop browser layout | Mockups only |
 
-## Roadmap
+Quality of the cases, interviewer follow-ups and grading against a real model has not been measured: the tests use a scripted fake model.
 
-The upcoming work lives in [`docs/roadmap/`](docs/roadmap/README.md), one priority order across two lists:
-[functional](docs/roadmap/functional.md) (what a learner can do) and [technical](docs/roadmap/technical.md) (verification, cost, data, tests, delivery).
-Next up: try the new case types with the real model (T1), set a billing budget alert (T2), then "challenge this score" (F1).
+## Next
+
+1. Judge real-model output: run a set of cases, read the cases, replies and scores, and tune the prompts and rubrics.
+2. Desktop browser layout with a sidebar.
+3. Store streak, level and points.
+4. A private-notes box on cases, and a "hint" that costs points.
+5. Course uploads (Cloud Storage with Vertex AI Search) if the tutor should teach from the learner's own material.
 
 ## Deploying to Vercel (demo)
 
