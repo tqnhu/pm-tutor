@@ -218,7 +218,7 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
     applied = tools.call("update_learner_state", {"grade_id": graded["grade_id"]})
     if "error" in applied:
         raise PracticeError(500, applied["error"])
-    store.update_scenario(scenario_id, graded=True)
+    store.update_scenario(scenario_id, graded=True, answer=answer)
     key = sc["private"]
     if sc["type"] == "interview":
         answer_key = {"underlying_problem": key["underlying_problem"], "stated_request": key.get("stated_request", "")}
@@ -235,6 +235,7 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
                     "next_review_in_days": applied["next_review_in_days"][s["skill"]]}
                    for s in graded["scores"]],
         "answer_key": answer_key,
+        "coach_asks": sc.get("coach_asks", 0),
     }
 
 

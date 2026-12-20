@@ -36,7 +36,7 @@ export type Case = { scenario_id: string; type: Kind; focus_skill: string; diffi
 export type Score = { skill: string; name: string; score: number; quote: string; reason: string; before: number; after: number; next_review_in_days: number };
 export type Result = { type: Kind; feedback: string; scores: Score[];
   answer_key: { top3?: string[]; rationale?: string; underlying_problem?: string; stated_request?: string;
-    strong_points?: string[]; pitfalls?: string[]; flaws?: { flaw: string; why: string }[]; fix_ideas?: string[] } };
+    strong_points?: string[]; pitfalls?: string[]; flaws?: { flaw: string; why: string }[]; fix_ideas?: string[] }; coach_asks?: number };
 async function post<T>(path: string, body?: unknown): Promise<T> {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!r.ok) {
@@ -52,7 +52,7 @@ export const submitAnswer = (sid: string, answer: string) => post<Result>(`/api/
 
 export type Progress = { skills: Skill[]; mocks: Record<string, number>; sessions_week: number; sessions_30d: number; due: Skill[]; strongest: Skill | null };
 export type HistoryScore = { skill: string; name: string; score: number; quote: string; reason: string };
-export type HistoryItem = { id: string; at: string | null; type: string; title: string; feedback: string; scores: HistoryScore[] };
+export type HistoryItem = { id: string; at: string | null; type: string; title: string; feedback: string; scores: HistoryScore[]; coach_asks?: number };
 export type Goal = { role: string; level: string; company_style: string; interview_date: string };
 export type GoalState = { goal: Goal | null; days_left: number | null; crunch_days: number };
 export const getProgress = () => get<Progress>(`/api/learners/${LEARNER}/progress`);
@@ -85,3 +85,10 @@ export type PushStart = { scenario_id: string; answers_left: number;
 export const startPushback = () => post<PushStart>(`/api/learners/${LEARNER}/pushback`);
 
 export const submitSample = (answer: string) => post<Result>(`/api/learners/${LEARNER}/practice/sample`, { answer });
+
+export type CoachPhase = "case" | "feedback" | "plan";
+export type CoachMsg = { role: "user" | "assistant"; content: string };
+export type CoachThread = { messages: CoachMsg[]; asks: number; left_today: number; locked: string | null; phase: CoachPhase };
+export type CoachAnswer = { reply: string; hint: 1 | 2 | null; asks: number; left_today: number; phase: CoachPhase };
+export const getCoach = (sid?: string) => get<CoachThread>(`/api/learners/${LEARNER}/coach${sid ? `?sid=${encodeURIComponent(sid)}` : ""}`);
+export const askCoach = (b: { text: string; sid?: string; draft?: string; plan?: string }) => post<CoachAnswer>(`/api/learners/${LEARNER}/coach`, b);

@@ -4,6 +4,7 @@ import { Bar, Doodle, Label, Link, Pill, Steps, Title } from "../components/ui";
 import Discovery from "./Discovery";
 import Feedback from "./Feedback";
 import Written, { KIND_NAME, LABELS, prdAnswer } from "./Written";
+import { useCoach } from "../coach/Coach";
 
 let slot = ""; // each case type keeps its own draft and clock
 const key = () => `pm-tutor.practice.${LEARNER}${slot}`; // per learner, so a shared device keeps drafts apart
@@ -11,6 +12,12 @@ export type Saved = { case: Case; picks: string[]; why: string; parts?: string[]
 const load = (): Saved | null => { try { return JSON.parse(localStorage.getItem(key()) || "null"); } catch { return null; } };
 const save = (s: Saved | null) => { try { s ? localStorage.setItem(key(), JSON.stringify(s)) : localStorage.removeItem(key()); } catch { /* storage unavailable */ } };
 const PRD_BLANK = ["", "", "", ""];
+const LOCK = "The coach opens again after your score, so the exercise stays fair.";
+const draftOf = (s: Saved): string => {
+  const t = s.case.type, items = s.case.public.items ?? [];
+  if (t === "prioritization") return `${s.picks.map((p, i) => `${i + 1}. ${items.find((x) => x.id === p)?.name ?? p}`).join("\n")}\n${s.why}`.trim();
+  return t === "prd" ? prdAnswer(s.parts ?? []) : t === "interview" ? "" : s.why;
+};
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 export default function Practice({ goProgress, kind }: { goProgress: () => void; kind: Kind }) {
@@ -24,6 +31,8 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
   const seconds = (s: Saved | null) => (s ? (s.elapsed ?? 0) + (s.paused ? 0 : Math.floor((Date.now() - s.startedAt) / 1000)) : 0);
   const [secs, setSecs] = useState(() => seconds(state));
   const started = useRef(false);
+  useCoach(state ? { sid: state.case.scenario_id, phase: result ? "feedback" : "case", label: state.case.public.title ?? KIND_NAME[state.case.type],
+    draft: draftOf(state), locked: !result && state.case.type === "interview" ? LOCK : null } : null);
 
   const begin = async () => {
     setBusy("case"); setErr(""); setResult(null);

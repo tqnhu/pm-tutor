@@ -16,6 +16,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
 from .analytics import maybe_wrap
+from .coach import CoachError, ask_coach, thread as coach_thread
 from .practice import PracticeError, ask, mock_answer, mock_finish, new_case, new_mock, new_pushback, submit, submit_sample
 from .skills import CRUNCH_DAYS, IN_SCOPE, INTERVIEW_PREFIX, SKILLS
 from .tools import ToolError
@@ -77,6 +78,13 @@ def skill_rows(learner: dict, now=None) -> list[dict]:
 
 class ChatIn(BaseModel):
     text: str
+
+
+class CoachIn(BaseModel):
+    text: str
+    sid: str | None = None
+    draft: str = ""
+    plan: str = ""
 
 
 class QuestionIn(BaseModel):
@@ -177,6 +185,20 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
     def chat(lid: str, body: ChatIn):
         return {"reply": tutor_for(lid).turn(body.text)}
 
+    @app.get("/api/learners/{lid}/coach", dependencies=[Depends(guard)])
+    def coach_get(lid: str, sid: str | None = None):
+        try:
+            return coach_thread(app.state.store, lid, sid)
+        except CoachError as e:
+            raise HTTPException(e.status, e.message)
+
+    @app.post("/api/learners/{lid}/coach", dependencies=[Depends(guard)])
+    def coach_post(lid: str, body: CoachIn):
+        try:
+            return ask_coach(app.state.store, llm(), lid, body.text, body.sid, body.draft, body.plan)
+        except CoachError as e:
+            raise HTTPException(e.status, e.message)
+
     @app.post("/api/learners/{lid}/practice/case", dependencies=[Depends(guard)])
     def practice_case(lid: str, kind: str = "prioritization"):
         try:
@@ -214,7 +236,7 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
             kind = sc.get("type", "")
             title = pub.get("title") or (f"Mock interview: {pub.get('kind', '').replace('_', ' ')}" if kind == "mock_interview" else "Practice session")
             out.append({"id": gid, "at": _iso(g.get("created_at")), "type": kind, "title": title, "mock_kind": pub.get("kind") if kind == "mock_interview" else None,
-                        "feedback": g.get("feedback", ""),
+                        "feedback": g.get("feedback", ""), "coach_asks": sc.get("coach_asks", 0),
                         "scores": [{"skill": x["skill"], "name": _cap(SKILLS[x["skill"]].split(": ", 1)[1]),
                                     "score": x["score"], "quote": x.get("quote", ""), "reason": x.get("reason", "")}
                                    for x in g.get("scores", []) if x["skill"] in SKILLS]})

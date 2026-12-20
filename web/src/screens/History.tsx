@@ -25,6 +25,7 @@ export default function History() {
           </button>
           {isOpen && <div className="stack" style={{ gap: 14, marginTop: 14 }}>
             <p className="lead" style={{ whiteSpace: "pre-wrap", fontSize: 16 }}>{h.feedback}</p>
+            {!!h.coach_asks && <p className="aside" style={{ margin: 0, fontSize: 14 }}>You asked the coach {h.coach_asks} time{h.coach_asks === 1 ? "" : "s"} on this one.</p>}
             {h.scores.map((s) => <div key={s.skill} className="row"><div style={{ display: "flex", justifyContent: "space-between" }}><span className="serif" style={{ fontSize: 17 }}>{s.name}</span><b className="serif">{s.score} of 5</b></div>
               <span style={{ fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</span><q className="quote">{s.quote}</q></div>)}
           </div>}

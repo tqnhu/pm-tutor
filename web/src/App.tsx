@@ -10,6 +10,7 @@ import Feedback from "./screens/Feedback";
 import { keepSample, pendingSample, SAMPLE } from "./sample";
 import { authEnabled, signInWithGoogle, signOutNow, watchSession, type Session } from "./auth";
 import { Bar, Label, Logo, Squiggle } from "./components/ui";
+import { CoachProvider } from "./coach/Coach";
 
 const TABS = ["Practice", "Interview prep", "Progress", "History"] as const;
 type Tab = (typeof TABS)[number];
@@ -19,7 +20,7 @@ export default function App() {
   useEffect(() => watchSession((s) => { if (s) setLearner(s.uid); setSession(s); }), []);
   if (session === undefined) return <main className="app"><p className="aside">Loading…</p></main>;
   if (session === null) return <SignIn />;
-  return <Signed name={session.name} out={authEnabled ? signOutNow : null} />;
+  return <CoachProvider><Signed name={session.name} out={authEnabled ? signOutNow : null} /></CoachProvider>;
 }
 
 function SignIn() {

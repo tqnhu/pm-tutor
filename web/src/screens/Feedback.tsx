@@ -16,6 +16,7 @@ export default function Feedback({ result, items, onNext, onDone }: { result: Re
           <Label>Your feedback</Label>
           <h1 id="fb" style={{ fontSize: 26, lineHeight: 1.3 }}>Scored against a rubric, with your own words as evidence.</h1>
           <p className="lead" style={{ whiteSpace: "pre-wrap" }}>{result.feedback}</p>
+          {!!result.coach_asks && <p className="aside" style={{ margin: 0, fontSize: 14 }}>You asked the coach {result.coach_asks} time{result.coach_asks === 1 ? "" : "s"} on this case.</p>}
         </section>
         <section className="sheet stack" aria-label="The answer key">
           <Label>The answer key</Label>

@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getGoal, getProgress, GoalState, MOCK_KINDS, MockKind, Skill } from "../api";
 import { Bar, Label } from "../components/ui";
 import GoalForm from "../components/GoalForm";
 import { buildPlan, fmtDate, parseDay } from "../lib";
 import Mock, { hasSavedMock } from "./Mock";
+import { useCoach } from "../coach/Coach";
 
 export default function Interview({ onChange }: { onChange: () => void }) {
   const [skills, setSkills] = useState<Skill[] | null>(null);
@@ -16,6 +17,12 @@ export default function Interview({ onChange }: { onChange: () => void }) {
   const load = () => { getGoal().then(setGs).catch((e) => setErr(String(e.message))); };
   const loadSkills = () => getProgress().then((p) => { setSkills(p.skills.filter((x) => x.interview_only)); setMocks(p.mocks ?? {}); }).catch((e) => setErr(String(e.message)));
   useEffect(() => { void loadSkills(); load(); }, []);
+  const planText = useMemo(() => {
+    const goal = gs?.goal, d = gs?.days_left;
+    if (!skills || !goal?.interview_date || d === null || d === undefined || d < 0) return null;
+    return buildPlan(goal.interview_date, skills, mocks).slice(0, 14).map((x) => `${fmtDate(x.date)}${x.today ? " (today)" : ""}: ${x.label}${x.note ? ` (${x.note})` : ""}`).join("\n");
+  }, [gs, skills, mocks]);
+  useCoach(planText !== null && !mock ? { phase: "plan", label: "Your interview plan", plan: planText } : null);
   if (err) return <p className="err">Could not load interview prep: {err}</p>;
   if (!skills || !gs) return <p className="aside">Loading…</p>;
   if (mock) return <Mock kind={kind} onExit={() => { setMock(false); onChange(); void loadSkills(); }} />;

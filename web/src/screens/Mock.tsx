@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useCoach } from "../coach/Coach";
 import { finishMock, LEARNER, mockAnswer, MockKind, MockResult, MOCK_KINDS, startMock, startPushback } from "../api";
 import { Bar, Label, Pill } from "../components/ui";
 
@@ -20,6 +21,8 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
   const [err, setErr] = useState("");
   const [result, setResult] = useState<MockResult | null>(null);
   const began = useRef(false);
+  useCoach(s ? { sid: s.sid, phase: result ? "feedback" : "case", label: s.title ?? kindLabel(kind),
+    locked: result ? null : "The coach opens again after your score, so the exercise stays fair." } : null);
   const end = useRef<HTMLDivElement>(null);
 
   const begin = async () => {

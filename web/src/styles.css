@@ -167,3 +167,34 @@ mark sup { display: inline-flex; align-items: center; justify-content: center; m
 .switch button:focus-visible { outline: 2px solid var(--color-green); outline-offset: 2px; }
 .day .dnote { display: block; font-size: 12px; color: var(--color-secondary); margin-top: 2px; }
 .day .dstart { margin-top: 6px; font-size: 13px; }
+
+/* Coach dock: a side panel on desktop, a bottom sheet on a phone */
+.coach-fab { position: fixed; right: 24px; bottom: 24px; z-index: 20; display: inline-flex; align-items: center; gap: 8px; border: 0; cursor: pointer; background: var(--color-ink); color: var(--color-sticker); font-family: var(--font-serif); font-weight: 700; font-size: 16px; min-height: var(--control-touch-min); padding: 0 20px; border-radius: 999px; box-shadow: var(--shadow-sticker); }
+.coach-fab .n { background: var(--color-butter); color: var(--color-ink); border-radius: 999px; font: 700 12px var(--font-sans); padding: 2px 7px; }
+.coach-fab:focus-visible, .coach .x:focus-visible { outline: 2px solid var(--color-green); outline-offset: 2px; }
+.coach { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; height: 62%; display: flex; flex-direction: column; background: var(--color-sticker); border-top: 1.5px solid var(--color-ink); border-radius: 20px 20px 0 0; box-shadow: 0 -8px 20px rgba(56,51,44,.18); }
+.coach-scrim { position: fixed; inset: 0; z-index: 25; background: rgba(34,35,34,.28); }
+.coach .grab { width: 44px; height: 5px; border-radius: 3px; background: var(--color-faint); margin: 8px auto 0; }
+.coach-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 16px; }
+.coach-head b { font-family: var(--font-serif); font-size: 18px; }
+.coach .x { background: none; border: 0; cursor: pointer; font-size: 26px; line-height: 1; color: var(--color-ink); min-width: 44px; min-height: 44px; }
+.coach-ctx { font-size: 12px; color: var(--color-secondary); padding: 6px 16px; background: var(--color-sheet); border-block: 1px solid var(--color-hairline); }
+.coach-body { flex: 1; overflow: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.coach .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.coach .chips .btn2 { min-height: 40px; font-size: 15px; padding: 0 14px; }
+.dm { font-size: 15px; line-height: 1.5; padding: 9px 13px; max-width: 92%; white-space: pre-wrap; }
+.dm.me { align-self: flex-end; background: var(--color-butter); border-radius: 14px; }
+.dm.c { align-self: flex-start; background: var(--color-sheet); border-left: 3px solid var(--color-green); border-radius: 0 12px 12px 0; }
+.dm .hl { font-size: 11px; letter-spacing: .13em; text-transform: uppercase; color: var(--color-green); font-weight: 700; margin-bottom: 2px; }
+.coach-lock { margin: 0; background: var(--color-sheet); border: 1.5px dashed var(--color-secondary); border-radius: 12px; padding: 10px 14px; font-size: 14px; color: var(--color-secondary); }
+.coach-foot { padding: 10px 14px 18px; border-top: 1px solid var(--color-hairline); display: flex; flex-direction: column; gap: 8px; }
+.coach-row { display: flex; gap: 8px; align-items: center; }
+.coach-row input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 10px 14px; border: 1px solid var(--color-hairline); border-radius: 999px; background: var(--color-sheet); color: var(--color-ink); }
+.coach-row .btn2 { flex: none; min-height: 44px; padding: 0 18px; font-size: 15px; }
+.coach-meta { font-size: 12px; color: var(--color-secondary); }
+@media (max-width: 899px) { .coach-fab { bottom: 96px; right: 16px; } }
+@media (min-width: 900px) {
+  .coach { left: auto; right: 20px; top: 92px; bottom: 20px; width: 360px; height: auto; border: 1.5px solid var(--color-ink); border-radius: 18px; box-shadow: var(--shadow-sticker); }
+  .coach .grab, .coach-scrim { display: none; }
+  body.coach-open .app { margin-right: 400px; margin-left: auto; }
+}
