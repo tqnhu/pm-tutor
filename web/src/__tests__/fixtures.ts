@@ -2,7 +2,7 @@ import type { Skill } from "../api";
 
 const iso = (d: number) => new Date(Date.now() + d * 86400000).toISOString();
 export const sk = (id: string, name: string, group: string, mastery: number, o: Partial<Skill> = {}): Skill =>
-  ({ id, name, group, mastery, due: false, interview_only: false, evidence: 2, last_practiced: iso(-2), next_review: iso(5), ...o });
+  ({ id, name, group, mastery, due: false, interview_only: false, kind: ({ prio: "prioritization", disc: "interview", int: "mock", str: "strategy", prd: "prd", crit: "critique", stk: "pushback" } as const)[id.split(".")[0] as "prio"], evidence: 2, last_practiced: iso(-2), next_review: iso(5), ...o });
 
 export const skills: Skill[] = [
   sk("prio.tradeoffs", "Trade-offs", "Prioritization", 65, { next_review: iso(9) }),
@@ -12,7 +12,7 @@ export const skills: Skill[] = [
   sk("int.story_structure", "Answer structure", "Interview preparation", 53, { interview_only: true }),
   sk("int.specifics", "Concrete specifics", "Interview preparation", 28, { interview_only: true }),
 ];
-export const progress = { skills, sessions_week: 4, sessions_30d: 9, due: skills.filter((s) => s.due), strongest: skills[0] };
+export const progress = { skills, mocks: {} as Record<string, number>, sessions_week: 4, sessions_30d: 9, due: skills.filter((s) => s.due), strongest: skills[0] };
 
 export const mockScores = [
   { skill: "int.story_structure", name: "Answer structure", score: 4, quote: "so I cut it and offered a lighter CSV export instead", reason: "A clear decision.", before: 30, after: 53, next_review_in_days: 8 },

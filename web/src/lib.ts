@@ -1,4 +1,4 @@
-import type { Skill } from "./api";
+import { MOCK_KINDS, type MockKind, type Skill } from "./api";
 
 const DAY = 86400000;
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -21,25 +21,38 @@ export function nextReview(s: Skill, now = new Date()): string {
   return n <= 0 ? "" : `Next review in ${n} day${n === 1 ? "" : "s"}.`;
 }
 
-export type PlanDay = { date: Date; label: string; kind: "mock" | "skill" | "rest" | "review" | "day"; today: boolean };
+export type PlanDay = { date: Date; label: string; note: string; kind: "mock" | "skill" | "rest" | "review" | "day"; today: boolean; mock?: MockKind };
 
-/** A suggested countdown: a mock interview every few days, the weakest interview skills in between,
- * a rest day after every three, a light review the day before and the interview itself last.
- * Deterministic from the date and the skill order, so it is the same on every visit. */
-export function buildPlan(interviewDate: string, weakestFirst: string[], now = new Date()): PlanDay[] {
+/** Interview skills with a better home than a behavioral mock. */
+const MOCK_FOR: Record<string, MockKind> = { "int.product_sense": "product_sense" };
+const SKILL_DROPS_AT = 80; // above this a skill is strong enough to leave out of the plan
+
+/** A countdown that follows the learner's scores. Due skills come first, then the weakest; skills already above
+ * 80% drop out. Every third working day is a mock, rotating through the kinds tried least. A rest day follows
+ * every three days, then a light review the day before and the interview itself. Each day says why it is there.
+ * Deterministic from its inputs, and nothing is stored: it moves as the scores move. */
+export function buildPlan(interviewDate: string, skills: Skill[], mocks: Record<string, number>, now = new Date()): PlanDay[] {
   const today = startOfDay(now), end = parseDay(interviewDate);
   const total = Math.round((end.getTime() - today.getTime()) / DAY);
-  const cycle = ["Mock interview", ...weakestFirst.slice(0, 2), "Mock interview", ...weakestFirst.slice(2, 4)];
+  const need = skills.filter((s) => s.mastery < SKILL_DROPS_AT);
+  const order = [...(need.length ? need : skills)].sort((a, b) => Number(b.due) - Number(a.due) || a.mastery - b.mastery);
+  const kinds = [...MOCK_KINDS].sort((a, b) => (mocks[a.id] ?? 0) - (mocks[b.id] ?? 0));
+  const weakest = order[0];
   const out: PlanDay[] = [];
-  let n = 0;
+  let work = 0, nextSkill = 0, nextMock = 0;
   for (let i = 0; i <= total; i++) {
-    const date = new Date(today.getTime() + i * DAY);
-    let label: string, kind: PlanDay["kind"];
-    if (i === total) { label = "Interview day"; kind = "day"; }
-    else if (i === total - 1 && total > 1) { label = "Light review"; kind = "review"; }
-    else if (i % 4 === 3) { label = "Rest"; kind = "rest"; }
-    else { label = cycle[n++ % cycle.length]; kind = label === "Mock interview" ? "mock" : "skill"; }
-    out.push({ date, label, kind, today: i === 0 });
+    const date = new Date(today.getTime() + i * DAY), t = i === 0;
+    if (i === total) { out.push({ date, label: "Interview day", note: "", kind: "day", today: t }); continue; }
+    if (i === total - 1 && total > 1) { out.push({ date, label: "Light review", note: "no new material", kind: "review", today: t }); continue; }
+    if (i % 4 === 3) { out.push({ date, label: "Rest", note: "", kind: "rest", today: t }); continue; }
+    if (work++ % 3 === 1 || !order.length) {
+      const k = kinds[nextMock++ % kinds.length], tried = mocks[k.id] ?? 0;
+      out.push({ date, label: `Mock: ${k.label}`, note: tried === 0 ? "not tried yet" : weakest ? `weakest area: ${weakest.name.toLowerCase()}` : `tried ${tried} time${tried === 1 ? "" : "s"}`, kind: "mock", today: t, mock: k.id });
+    } else {
+      const s = order[nextSkill % order.length], pass = Math.floor(nextSkill++ / order.length);
+      const why = s.due ? "due now" : s.evidence === 0 ? "not practised yet" : "weakest first";
+      out.push({ date, label: s.name, note: pass > 0 ? `second pass · ${s.mastery}%` : `${s.mastery}% · ${why}`, kind: "skill", today: t, mock: MOCK_FOR[s.id] ?? "behavioral" });
+    }
   }
   return out;
 }

@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import GoalForm from "./components/GoalForm";
 import History from "./screens/History";
 import Interview from "./screens/Interview";
+import Mock from "./screens/Mock";
 import Practice from "./screens/Practice";
 import Progress from "./screens/Progress";
-import { getGoal, getProgress, LEARNER, setLearner, submitSample, type Kind, type Result } from "./api";
+import { getGoal, getProgress, LEARNER, PRACTICE_KINDS, setLearner, submitSample, type PracticeKind, type Result } from "./api";
 import Feedback from "./screens/Feedback";
 import { keepSample, pendingSample, SAMPLE } from "./sample";
 import { authEnabled, signInWithGoogle, signOutNow, watchSession, type Session } from "./auth";
@@ -62,7 +63,8 @@ function SignIn() {
 
 function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null }) {
   const [tab, setTab] = useState<Tab>("Practice");
-  const [kind, setKind] = useState<Kind>("prioritization");
+  const [kind, setKind] = useState<PracticeKind>("prioritization");
+  const [pushRun, setPushRun] = useState(0); // bumping it starts a fresh pushback exercise
   const [week, setWeek] = useState<number | null>(null);
   const [askGoal, setAskGoal] = useState(false);
   const initial = (name.trim()[0] || "S").toUpperCase();
@@ -113,10 +115,12 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
     <main className="app">
       {tab === "Practice" && <>
         <div className="switch" role="group" aria-label="Case type">
-          {([["prioritization", "Prioritization"], ["interview", "Customer interview"]] as const).map(([k, label]) =>
-            <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{label}</button>)}
+          {PRACTICE_KINDS.map(({ id, label }) =>
+            <button key={id} aria-pressed={kind === id} onClick={() => setKind(id)}>{label}</button>)}
         </div>
-        <Practice key={kind} kind={kind} goProgress={() => go("Progress")} />
+        {kind === "pushback"
+          ? <Mock key={`push${pushRun}`} kind="pushback" onExit={() => go("Progress")} onAgain={() => setPushRun((n) => n + 1)} />
+          : <Practice key={kind} kind={kind} goProgress={() => go("Progress")} />}
       </>}
       {tab === "Interview prep" && <Interview onChange={refresh} />}
       {tab === "Progress" && <Progress goPractice={(k) => { setKind(k); go("Practice"); }} goInterview={() => go("Interview prep")} />}

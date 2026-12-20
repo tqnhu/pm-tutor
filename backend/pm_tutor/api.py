@@ -16,12 +16,16 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
 from .analytics import maybe_wrap
-from .practice import PracticeError, ask, mock_answer, mock_finish, new_case, new_mock, submit, submit_sample
+from .practice import PracticeError, ask, mock_answer, mock_finish, new_case, new_mock, new_pushback, submit, submit_sample
 from .skills import CRUNCH_DAYS, IN_SCOPE, INTERVIEW_PREFIX, SKILLS
 from .tools import ToolError
 from .store import FirestoreStore, MemoryStore, RedisStore
 
-GROUPS = {"prio": "Prioritization", "disc": "Customer discovery", "int": "Interview preparation"}
+GROUPS = {"prio": "Prioritization", "disc": "Customer discovery", "int": "Interview preparation",
+          "str": "Strategy", "prd": "Writing a PRD", "crit": "Spot the flaw", "stk": "Stakeholders"}
+# Which Practice case type trains each skill group ("mock" skills are trained in Interview prep).
+KIND_BY_PREFIX = {"prio": "prioritization", "disc": "interview", "int": "mock", "str": "strategy",
+                  "prd": "prd", "crit": "critique", "stk": "pushback"}
 
 
 def make_store():
@@ -63,6 +67,7 @@ def skill_rows(learner: dict, now=None) -> list[dict]:
             "mastery": round(s["mastery"] * 100),
             "due": bool(nr and nr <= now and s.get("evidence_count", 0) > 0),
             "interview_only": sid.startswith(INTERVIEW_PREFIX),
+            "kind": KIND_BY_PREFIX[sid.split(".")[0]],
             "evidence": s.get("evidence_count", 0),
             "last_practiced": _iso(s.get("last_practiced")),
             "next_review": _iso(nr) if s.get("evidence_count", 0) > 0 else None,
@@ -208,7 +213,7 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
             pub = sc.get("public", {})
             kind = sc.get("type", "")
             title = pub.get("title") or (f"Mock interview: {pub.get('kind', '').replace('_', ' ')}" if kind == "mock_interview" else "Practice session")
-            out.append({"id": gid, "at": _iso(g.get("created_at")), "type": kind, "title": title,
+            out.append({"id": gid, "at": _iso(g.get("created_at")), "type": kind, "title": title, "mock_kind": pub.get("kind") if kind == "mock_interview" else None,
                         "feedback": g.get("feedback", ""),
                         "scores": [{"skill": x["skill"], "name": _cap(SKILLS[x["skill"]].split(": ", 1)[1]),
                                     "score": x["score"], "quote": x.get("quote", ""), "reason": x.get("reason", "")}
@@ -226,7 +231,11 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
         now_ = datetime.now(timezone.utc)
         at = [datetime.fromisoformat(r["at"]) for r in graded_sessions(lid) if r["at"]]
         practised = [r for r in rows if r["evidence"] > 0]
-        return {"skills": rows,
+        mocks: dict[str, int] = {}
+        for r in graded_sessions(lid):
+            if r["mock_kind"]:
+                mocks[r["mock_kind"]] = mocks.get(r["mock_kind"], 0) + 1
+        return {"skills": rows, "mocks": mocks,
                 "sessions_week": sum(1 for t in at if now_ - t <= timedelta(days=7)),
                 "sessions_30d": sum(1 for t in at if now_ - t <= timedelta(days=30)),
                 "due": [r for r in rows if r["due"]],
@@ -272,6 +281,13 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
     def mock_end(lid: str, sid: str):
         try:
             return mock_finish(tools_for(lid), app.state.store, lid, sid)
+        except PracticeError as e:
+            raise HTTPException(e.status, e.message)
+
+    @app.post("/api/learners/{lid}/pushback", dependencies=[Depends(guard)])
+    def pushback_start(lid: str):
+        try:
+            return new_pushback(tools_for(lid), llm())
         except PracticeError as e:
             raise HTTPException(e.status, e.message)
 

@@ -108,3 +108,35 @@ describe("signed in", () => {
     expect(screen.queryByRole("button", { name: /skip/i })).toBeNull();
   });
 });
+
+describe("the case-type switch", () => {
+  beforeEach(() => { localStorage.clear(); auth.session = { uid: "u1", name: "Quynh" }; });
+  const routes = () => ({
+    "GET /progress": progress, "GET /today": { pick: progress.skills[3], due: [], has_goal: true },
+    "GET /goal": { goal: { role: "PM", level: "Senior", company_style: "", interview_date: "" }, days_left: null, crunch_days: 14 },
+  });
+
+  it("offers all six, with the first selected", async () => {
+    stubApi({ ...routes(), "POST /practice/case": new Response("{}", { status: 502 }) });
+    render(<App />);
+    const group = await screen.findByRole("group", { name: "Case type" });
+    const names = Array.from(group.querySelectorAll("button")).map((b) => b.textContent);
+    expect(names).toEqual(["Prioritization", "Customer interview", "Strategy", "Write a PRD", "Spot the flaw", "Stakeholder pushback"]);
+    expect(group.querySelector('[aria-pressed="true"]')!.textContent).toBe("Prioritization");
+  });
+
+  it("asks for the chosen type, and the pushback option opens the conversation", async () => {
+    const calls = stubApi({
+      ...routes(),
+      "POST /practice/case": { scenario_id: "c1", type: "strategy", focus_skill: "x", difficulty: "easy", public: { title: "A free tier from a rival", context: "c", question: "q?" } },
+      "POST /pushback": { scenario_id: "p1", answers_left: 4, public: { title: "You cut bulk import", stakeholder_name: "Priya", stakeholder_role: "Head of Sales", situation: "s", opening_message: "Why was I not asked?" } },
+    });
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "Strategy" }));
+    expect(await screen.findByRole("heading", { name: "A free tier from a rival" })).toBeTruthy();
+    expect(calls.some((c) => c.path.includes("kind=strategy"))).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Stakeholder pushback" }));
+    expect(await screen.findByText("Why was I not asked?")).toBeTruthy();
+    expect(calls.some((c) => c.path.endsWith("/pushback"))).toBe(true);
+  });
+});

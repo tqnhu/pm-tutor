@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { getProgress, getToday, Kind, Progress as Data, Today } from "../api";
+import { getProgress, getToday, PracticeKind, Progress as Data, Today } from "../api";
 import { Bar, Label, Link } from "../components/ui";
 import { ago, nextReview } from "../lib";
 
-export default function Progress({ goPractice, goInterview }: { goPractice: (kind: Kind) => void; goInterview: () => void }) {
+export default function Progress({ goPractice, goInterview }: { goPractice: (kind: PracticeKind) => void; goInterview: () => void }) {
   const [data, setData] = useState<Data | null>(null);
   const [today, setToday] = useState<Today | null>(null);
   const [err, setErr] = useState("");
@@ -28,7 +28,7 @@ export default function Progress({ goPractice, goInterview }: { goPractice: (kin
         <Label>Today&#8217;s 10 minutes</Label>
         <h2>{pick.name}</h2>
         <p className="aside" style={{ margin: 0, fontSize: 15 }}>{pick.due ? "Due now, and your" : "Your"} lowest skill at {pick.mastery}%. One short case.</p>
-        <div className="actions"><button className="btn inline" onClick={() => (pick.interview_only ? goInterview() : goPractice(pick.id.startsWith("disc.") ? "interview" : "prioritization"))}>Start</button></div>
+        <div className="actions"><button className="btn inline" onClick={() => (pick.kind === "mock" ? goInterview() : goPractice(pick.kind))}>Start</button></div>
       </section>}
     </div>
     <div className="groups">
