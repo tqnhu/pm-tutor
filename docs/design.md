@@ -168,7 +168,7 @@ Two hosting targets exist in the repo. The text here comes from the repo’s REA
 | Target | What it uses |
 | --- | --- |
 | Vercel demo | The web app as static files, plus the same FastAPI app as one Python function under `/api`. A push to `main` redeploys. Serverless instances do not share memory, so shared storage needs the Upstash Redis integration and `PM_TUTOR_STORE=redis`. |
-| Google Cloud | `Dockerfile` (web app and API in one image), `deploy/setup.sh` and `deploy/deploy.sh`. Cloud Run hosts it, Firestore holds learner state, BigQuery receives tutor events with learner ids hashed, Firebase Authentication handles sign-in, and Gemini or Claude on Vertex AI is the model. A service account with only the roles it needs replaces keys, except that the Gemini API-key option keeps its key in Secret Manager. Later commits fixed Cloud Run problems found on a real deploy. |
+| Google Cloud | `Dockerfile` (web app and API in one image), `deploy/setup.sh` and `deploy/deploy.sh`. Cloud Run hosts it, Firestore holds learner state, BigQuery receives tutor events with learner ids hashed, Firebase Authentication handles sign-in, and Gemini is the model. A service account with only the roles it needs replaces keys, except that the Gemini API-key option keeps its key in Secret Manager. Later commits fixed Cloud Run problems found on a real deploy. |
 
 Not built: course uploads (Cloud Storage with Vertex AI Search), background jobs (Cloud Tasks or Pub/Sub), and a code sandbox, which PM cases do not need. Free-tier Gemini inputs may be used by Google to improve its products, so use a billed key before real learners rely on it. Set a billing budget alert.
 
