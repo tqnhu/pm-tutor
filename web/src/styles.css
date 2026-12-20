@@ -198,3 +198,24 @@ mark sup { display: inline-flex; align-items: center; justify-content: center; m
   .coach .grab, .coach-scrim { display: none; }
   body.coach-open .app { margin-right: 400px; margin-left: auto; }
 }
+
+/* Case timer */
+.trow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.tmr { display: inline-flex; align-items: center; gap: 8px; border: 1.5px solid var(--color-ink); background: var(--color-sticker); border-radius: 999px; padding: 4px 6px 14px 14px; font: 600 15px var(--font-sans); font-variant-numeric: tabular-nums; }
+.tmr.warn { border-color: var(--color-brick); background: #fbeee9; }
+.tdot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-green); align-self: center; margin-top: 8px; }
+.tmr.warn .tdot { background: var(--color-brick); }
+.tmr.paused .tdot { background: var(--color-secondary); }
+.ttime { min-width: 46px; margin-top: 8px; align-self: center; }
+.tbar { position: relative; width: 200px; height: 8px; border-radius: 4px; background: var(--color-hairline); margin-top: 8px; }
+.tbar i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--color-green); }
+.tmr.warn .tbar i { background: var(--color-brick); }
+.tbar em { position: absolute; top: 12px; font: 600 10px var(--font-sans); font-style: normal; color: var(--color-secondary); }
+.tbar .t0 { left: 0; } .tbar .t1 { right: 0; }
+.ibtn { width: 36px; height: 36px; border-radius: 50%; border: 0; background: transparent; color: var(--color-ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; margin-top: 8px; }
+.ibtn:hover { background: var(--color-butter); }
+.ibtn:focus-visible { outline: 2px solid var(--color-green); outline-offset: 2px; }
+.ibtn.solo { margin-top: 0; width: 44px; height: 44px; border: 1.5px solid var(--color-ink); background: var(--color-sticker); }
+@media (max-width: 700px) { .tbar { width: 100px; } .ibtn { width: 44px; height: 44px; margin-top: 4px; } }
+.timeline { margin: 0; font-size: 15px; color: var(--color-warm-ink); }
+.timeline.over { color: var(--color-brick); }

@@ -17,6 +17,7 @@ const open = () => render(<Practice kind="prioritization" goProgress={() => {}} 
 describe("Practice timer", () => {
   beforeEach(() => { localStorage.clear(); vi.useFakeTimers({ shouldAdvanceTime: false }); vi.setSystemTime(new Date("2026-12-20T10:00:00Z")); });
   afterEach(() => vi.useRealTimers());
+  const group = (re: RegExp) => screen.getByRole("group", { name: re });
 
   it("counts up, stops on Pause, and carries on from where it stopped on Resume", async () => {
     seed();
@@ -25,12 +26,12 @@ describe("Practice timer", () => {
     act(() => { vi.advanceTimersByTime(65_000); });
     expect(screen.getByText("1:05")).toBeTruthy();
 
-    act(() => { screen.getByText("Pause timer").click(); });
-    expect(screen.getByText("1:05 · paused")).toBeTruthy();
+    act(() => { screen.getByRole("button", { name: "Pause timer" }).click(); });
+    expect(group(/1:05 of 15 minutes suggested, paused$/)).toBeTruthy();
     act(() => { vi.advanceTimersByTime(10 * 60_000); }); // ten minutes away
-    expect(screen.getByText("1:05 · paused")).toBeTruthy();
+    expect(screen.getByText("1:05")).toBeTruthy();
 
-    act(() => { screen.getByText("Resume timer").click(); });
+    act(() => { screen.getByRole("button", { name: "Resume timer" }).click(); });
     act(() => { vi.advanceTimersByTime(5_000); });
     expect(screen.getByText("1:10")).toBeTruthy();
   });
@@ -38,8 +39,8 @@ describe("Practice timer", () => {
   it("restores a paused clock after a reload", () => {
     seed({ paused: true, elapsed: 125, startedAt: Date.now() - 3_600_000 });
     open();
-    expect(screen.getByText("2:05 · paused")).toBeTruthy();
-    expect(screen.getByText("Resume timer")).toBeTruthy();
+    expect(screen.getByText("2:05")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Resume timer" })).toBeTruthy();
   });
 });
 

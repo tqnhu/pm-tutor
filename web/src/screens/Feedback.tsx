@@ -1,8 +1,17 @@
 import { Item, Result } from "../api";
 import { Bar, Label, Steps } from "../components/ui";
+import { clockText } from "../timer";
 import { LABELS } from "./Written";
 
-export default function Feedback({ result, items, onNext, onDone }: { result: Result; items: Item[]; onNext: () => void; onDone: () => void }) {
+export type TimeUsed = { secs: number; suggestedMin: number; stopped: boolean };
+const timeLine = (t: TimeUsed) => {
+  const over = t.secs - t.suggestedMin * 60;
+  return t.stopped ? { over: true, text: <>Time <b>{clockText(t.secs)}+</b> · the timer stopped at 30 min</> }
+    : over > 0 ? { over: true, text: <>Time <b>{clockText(t.secs)}</b> · {clockText(over)} over the {t.suggestedMin} min suggested</> }
+    : { over: false, text: <>Time <b>{clockText(t.secs)}</b> of {t.suggestedMin} min suggested</> };
+};
+
+export default function Feedback({ result, items, time, onNext, onDone }: { result: Result; items: Item[]; time?: TimeUsed | null; onNext: () => void; onDone: () => void }) {
   const name = (id: string) => items.find((i) => i.id === id)?.name ?? id;
   const labels = LABELS[result.type];
   const k = result.answer_key;
@@ -15,6 +24,7 @@ export default function Feedback({ result, items, onNext, onDone }: { result: Re
         <section className="sticker hero stack" aria-labelledby="fb">
           <Label>Your feedback</Label>
           <h1 id="fb" style={{ fontSize: 26, lineHeight: 1.3 }}>Scored against a rubric, with your own words as evidence.</h1>
+          {time && <p className={`timeline${timeLine(time).over ? " over" : ""}`}>{timeLine(time).text}</p>}
           <p className="lead" style={{ whiteSpace: "pre-wrap" }}>{result.feedback}</p>
           {!!result.coach_asks && <p className="aside" style={{ margin: 0, fontSize: 14 }}>You asked the coach {result.coach_asks} time{result.coach_asks === 1 ? "" : "s"} on this case.</p>}
         </section>

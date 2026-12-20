@@ -55,7 +55,7 @@ What the learner does, sees and keeps.
 | 🟩 **BUILT** | **Write a PRD** | Four boxes: problem, goal, non-goals, solution |  |
 | 🟩 **BUILT** | **Spot the flaw** | Find what is wrong in flawed material, say why, and fix it |  |
 | 🟩 **BUILT** | **Stakeholder pushback** | A four-reply chat with someone who disagrees |  |
-| 🟩 **BUILT** | **Case-type switch and pausable timer** | Six types, each with its own draft and clock |  |
+| 🟩 **BUILT** | **Case-type switch and pausable timer** | Six types, each with its own draft. The timer shows a suggested time, pauses itself when you are away, stops at 30 minutes and can be turned off |  |
 | 🟨 **NEXT** | **Metrics and success cases** | Pick a metric, a guardrail and what would prove you wrong | 5 |
 | ⬜ **LATER** | **Experiment and data reading** | Decide whether to ship from a small data table; needs fixed data sets | 9 |
 | ⬜ **LATER** | **Chat tutor runs the newer case types** | It only picks prioritization, discovery and interview skills | 12 |
@@ -84,7 +84,7 @@ What the learner does, sees and keeps.
 | --- | --- | --- | ---: |
 | 🟩 **BUILT** | **Coach dock** | A collapsible coach beside cases, feedback and the interview plan: a nudge, then an explanation; locked until graded conversations are scored; 20 messages a day |  |
 | 🟩 **BUILT** | **Quote-backed grading** | Every score quotes the learner's own words |  |
-| 🟩 **BUILT** | **Automated tests** | 81 backend and 79 web, run against a scripted model |  |
+| 🟩 **BUILT** | **Automated tests** | 81 backend and 93 web, run against a scripted model |  |
 | 🟩 **BUILT** | **Web tests in CI** | CI now runs the backend tests, the web tests and the web build on every push |  |
 | 🟨 **NEXT** | **Try the new work with the real model** | Run each new case type, the coach and a real sign-in; read the output; tune prompts | 1 |
 | 🟨 **NEXT** | **Challenge this score** | Disagree and the tutor re-grades with your argument | 3 |
@@ -177,7 +177,7 @@ What it runs on and how it is checked.
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
 | 🟩 **BUILT** | **Coach dock** | A collapsible coach beside cases, feedback and the interview plan: a nudge, then an explanation; locked until graded conversations are scored; 20 messages a day |  |
-| 🟩 **BUILT** | **Case-type switch and pausable timer** | Six types, each with its own draft and clock |  |
+| 🟩 **BUILT** | **Case-type switch and pausable timer** | Six types, each with its own draft. The timer shows a suggested time, pauses itself when you are away, stops at 30 minutes and can be turned off |  |
 | 🟩 **BUILT** | **Goal and adaptive countdown plan** | Due skills first, strong skills drop out, each day says why |  |
 | 🟩 **BUILT** | **Progress and History** | Mastery, due reviews, past answers with scores |  |
 | 🟩 **BUILT** | **Sample case on the sign-in page** | Written before sign-in, graded after |  |
@@ -227,7 +227,7 @@ What it runs on and how it is checked.
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
-| 🟩 **BUILT** | **Automated tests** | 81 backend and 79 web, run against a scripted model |  |
+| 🟩 **BUILT** | **Automated tests** | 81 backend and 93 web, run against a scripted model |  |
 | 🟩 **BUILT** | **Web tests in CI** | CI now runs the backend tests, the web tests and the web build on every push |  |
 | ⬜ **LATER** | **Test Firestore chat save and restore** | Tested on memory and Redis only | 7 |
 | ⬜ **LATER** | **Vertex AI evaluation** | Test the grader and verifier prompts | 17 |

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Case, Kind, LEARNER, newCase, Result, submitAnswer } from "../api";
-import { Bar, Doodle, Label, Link, Pill, Steps, Title } from "../components/ui";
+import { Bar, Doodle, Label, Steps, Title } from "../components/ui";
+import Timer from "../components/Timer";
+import { suggestedFor, useClock } from "../timer";
 import Discovery from "./Discovery";
 import Feedback from "./Feedback";
 import Written, { KIND_NAME, LABELS, prdAnswer } from "./Written";
@@ -8,7 +10,7 @@ import { useCoach } from "../coach/Coach";
 
 let slot = ""; // each case type keeps its own draft and clock
 const key = () => `pm-tutor.practice.${LEARNER}${slot}`; // per learner, so a shared device keeps drafts apart
-export type Saved = { case: Case; picks: string[]; why: string; parts?: string[]; startedAt: number; elapsed?: number; paused?: boolean; chat: { q: string; a: string }[]; left: number; summarising: boolean };
+export type Saved = { case: Case; picks: string[]; why: string; parts?: string[]; startedAt: number; elapsed?: number; paused?: boolean; auto?: boolean; chat: { q: string; a: string }[]; left: number; summarising: boolean };
 const load = (): Saved | null => { try { return JSON.parse(localStorage.getItem(key()) || "null"); } catch { return null; } };
 const save = (s: Saved | null) => { try { s ? localStorage.setItem(key(), JSON.stringify(s)) : localStorage.removeItem(key()); } catch { /* storage unavailable */ } };
 const PRD_BLANK = ["", "", "", ""];
@@ -18,7 +20,6 @@ const draftOf = (s: Saved): string => {
   if (t === "prioritization") return `${s.picks.map((p, i) => `${i + 1}. ${items.find((x) => x.id === p)?.name ?? p}`).join("\n")}\n${s.why}`.trim();
   return t === "prd" ? prdAnswer(s.parts ?? []) : t === "interview" ? "" : s.why;
 };
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 export default function Practice({ goProgress, kind }: { goProgress: () => void; kind: Kind }) {
   slot = kind === "prioritization" ? "" : `.${kind}`;
@@ -26,10 +27,8 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
   const [busy, setBusy] = useState<"" | "case" | "submit">("");
   const [err, setErr] = useState("");
   const [result, setResult] = useState<Result | null>(null);
-  const [showTimer, setShowTimer] = useState(true);
-  // startedAt is when the clock last started; elapsed holds the seconds before a pause.
-  const seconds = (s: Saved | null) => (s ? (s.elapsed ?? 0) + (s.paused ? 0 : Math.floor((Date.now() - s.startedAt) / 1000)) : 0);
-  const [secs, setSecs] = useState(() => seconds(state));
+  const seenKey = `pm-tutor.seen.${LEARNER}${slot}`;
+  const timer = useClock(state, (c) => update({ startedAt: c.startedAt, elapsed: c.elapsed, paused: c.paused, auto: c.auto }), !result, LEARNER, seenKey);
   const started = useRef(false);
   useCoach(state ? { sid: state.case.scenario_id, phase: result ? "feedback" : "case", label: state.case.public.title ?? KIND_NAME[state.case.type],
     draft: draftOf(state), locked: !result && state.case.type === "interview" ? LOCK : null } : null);
@@ -39,20 +38,13 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
     try {
       const c = await newCase(kind);
       const s: Saved = { case: c, picks: [], why: "", startedAt: Date.now(), chat: [], left: 10, summarising: false };
-      save(s); setState(s); setSecs(0);
+      save(s); setState(s);
     } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
   };
   useEffect(() => { if (!state && !started.current) { started.current = true; void begin(); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!state || result) return; setSecs(seconds(state)); if (state.paused) return; const t = setInterval(() => setSecs(seconds(state)), 1000); return () => clearInterval(t); }, [state, result]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const togglePause = () => setState((s) => {
-    if (!s) return s;
-    const n: Saved = s.paused ? { ...s, paused: false, startedAt: Date.now() } : { ...s, paused: true, elapsed: seconds(s) };
-    save(n); return n;
-  });
   const update = (patch: Partial<Saved>) => setState((s) => { if (!s) return s; const n = { ...s, ...patch }; save(n); return n; });
 
-  if (result && state) return <Feedback result={result} items={state.case.public.items ?? []} onNext={() => { save(null); setState(null); setResult(null); started.current = true; void begin(); }} onDone={() => { save(null); setState(null); setResult(null); goProgress(); }} />;
+  if (result && state) return <Feedback result={result} items={state.case.public.items ?? []} time={timer.off ? null : { secs: timer.secs, suggestedMin: suggestedFor(state.case.type), stopped: timer.stopped }} onNext={() => { save(null); setState(null); setResult(null); started.current = true; void begin(); }} onDone={() => { save(null); setState(null); setResult(null); goProgress(); }} />;
   if (busy === "case" || (!state && !err)) return <><Title title="Writing your case" sub="Checking it reads fairly before you see it. About 20 seconds." /><div className="sheet" aria-busy="true"><Bar pct={35} /></div></>;
   if (!state) return <><Title title="Practice" /><p className="err" role="alert">{err}</p><button className="btn" onClick={begin}>Try again</button></>;
 
@@ -67,20 +59,16 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
   };
   const submit = () => send(`My top three, in order:\n${picks.map((p, i) => `${i + 1}. ${name(p)}`).join("\n")}\n\nWhy: ${why.trim()}`);
 
-  const timer = <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 20px", alignItems: "center" }}>
-      <Label>{KIND_NAME[state.case.type]} &middot; {state.case.difficulty}</Label>
-      {showTimer ? <Pill live={!state.paused}>{clock(secs)}{state.paused ? " · paused" : ""}</Pill> : <span />}
-      <Link onClick={togglePause}>{state.paused ? "Resume timer" : "Pause timer"}</Link>
-      <Link onClick={() => setShowTimer(!showTimer)}>{showTimer ? "Hide timer" : "Show timer"}</Link>
-    </div>;
+  const timerRow = <Timer label={`${KIND_NAME[state.case.type]} · ${state.case.difficulty}`} secs={timer.secs} suggestedMin={suggestedFor(state.case.type)}
+    paused={timer.paused} auto={timer.auto} stopped={timer.stopped} off={timer.off} onToggle={timer.toggle} onOff={timer.setOff} />;
   if (state.case.type === "interview") return <>
-    <Steps at={2} labels={["Read the case", "Ask the customer", "Get feedback"]} />{timer}
+    <Steps at={2} labels={["Read the case", "Ask the customer", "Get feedback"]} />{timerRow}
     <Discovery state={state} update={update} busy={busy === "submit"} err={err} setErr={setErr} send={send} /></>;
 
   if (state.case.type === "strategy" || state.case.type === "prd" || state.case.type === "critique") {
     const t = state.case.type, parts = state.parts ?? [];
     return <>
-      <Steps at={2} labels={LABELS[t]} />{timer}
+      <Steps at={2} labels={LABELS[t]} />{timerRow}
       <Written kind={t} c={state.case} text={why} parts={parts} busy={busy === "submit"} err={err}
         setText={(v) => update({ why: v })}
         setPart={(i, v) => update({ parts: PRD_BLANK.map((_, j) => (j === i ? v : parts[j] ?? "")) })}
@@ -91,7 +79,7 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
   const slots = [0, 1, 2].map((i) => picks[i]);
   return <>
     <Steps at={2} labels={["Read the case", "Rank and explain", "Get feedback"]} />
-    {timer}
+    {timerRow}
     <div className="split">
       <section className="sheet main" aria-labelledby="case-title">
         <div className="stack" style={{ gap: 10 }}>
