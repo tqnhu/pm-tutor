@@ -113,7 +113,10 @@ class GeminiLLM:
                                "input": dict(part.function_call.args or {}), "sig": sig})
             elif part.text and not part.thought:
                 blocks.append({"type": "text", "text": part.text})
-        return {"stop_reason": "tool_use" if calls else "end_turn", "content": blocks}
+        um = getattr(resp, "usage_metadata", None)
+        usage = {"input": getattr(um, "prompt_token_count", 0) or 0,
+                 "output": (getattr(um, "candidates_token_count", 0) or 0) + (getattr(um, "thoughts_token_count", 0) or 0)}
+        return {"stop_reason": "tool_use" if calls else "end_turn", "content": blocks, "usage": usage}
 
 
 def make_llm():

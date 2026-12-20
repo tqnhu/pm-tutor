@@ -95,3 +95,15 @@ If a type fails, tune its prompt and rerun only that type, so you do not spend t
 | 8 | | | | | | |
 
 **Result:** cases usable ___ of ___ · grading checks passed ___ of ___ · coach leaks ___ · prompts to change: ___
+
+## 5. Automated check of the grader and verifier
+
+Section 2 is a manual spot check. For a repeatable one, run the evaluation set against the real model from `backend/`:
+
+```bash
+GEMINI_API_KEY=... LLM_BACKEND=gemini TUTOR_MODEL=gemini-3.5-flash-lite python -m evals.run --repeat 3
+```
+
+It grades 9 made-up answers (strong, weak and off-topic) and checks 4 cases (2 sound, 2 flawed), `--repeat` times each, then prints PASS or FAIL against fixed thresholds, plus calls, seconds and tokens. The detail is saved to `backend/evals/last_report.json`. With `--repeat 3` it makes roughly 100 calls, so mind the free-tier quota. Run it again after changing a prompt or the model and compare the numbers.
+
+The golden set is small and was written by me, not by a human grader. Read the failures yourself before trusting a FAIL or a PASS.

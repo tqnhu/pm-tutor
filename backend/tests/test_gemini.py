@@ -34,7 +34,8 @@ def test_text_reply_and_thoughts_dropped():
              NS(function_call=None, text="Hello", thought=False, thought_signature=None)]
     g, _ = llm(parts)
     r = g.create(system="s", messages=[{"role": "user", "content": "hi"}])
-    assert r == {"stop_reason": "end_turn", "content": [{"type": "text", "text": "Hello"}]}
+    assert r["stop_reason"] == "end_turn" and r["content"] == [{"type": "text", "text": "Hello"}]
+    assert r["usage"] == {"input": 0, "output": 0}  # a response without usage data counts as zero
 
 
 def test_history_round_trip_maps_tool_results_to_function_names():

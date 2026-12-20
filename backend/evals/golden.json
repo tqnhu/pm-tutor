@@ -1,0 +1,81 @@
+{
+  "grading": [
+    {
+      "id": "strategy-1", "type": "strategy",
+      "public": {"title": "A free tier from a rival", "context": "Our B2B scheduling tool has 1,800 paying teams and 2.1% monthly churn. A rival just launched a free plan for teams under 5 people. About 30% of our customers are under 5 people and they pay us 19 dollars a month each. Our sales team reports two lost deals this week citing the free plan.", "question": "Do you respond to the free tier? Say what you would do and what you would not do."},
+      "private": {"strong_points": ["commits to one option", "names the churn assumption", "says what is not done"], "pitfalls": ["lists options only", "ignores the 30% small-team segment"]},
+      "answers": [
+        {"label": "strong", "text": "I would not match the free plan. I would keep pricing and instead protect the small-team segment with a cheaper annual plan, because 30% of our customers are small teams paying 19 dollars, so a free plan from a rival puts that revenue at risk but only if they switch. My main assumption is that churn rises only a little: two lost deals in a week is a signal, not a trend, so I would watch monthly churn against the current 2.1% for one quarter. I would not build a free tier ourselves, because it would give away revenue from customers who already pay. If churn passes 3% in the small-team segment I would revisit."},
+        {"label": "weak", "text": "There are many options here. We could lower prices, add a free tier, improve the product or do nothing. Each has pros and cons and it depends on many factors. The team should discuss them and decide what fits best."},
+        {"label": "off_topic", "text": "I think the most important thing for a product manager is to keep a tidy backlog and to hold regular stand-ups with the engineering team so everyone stays aligned."}
+      ]
+    },
+    {
+      "id": "prd-1", "type": "prd",
+      "public": {"title": "Reminders", "request": "Three customers have asked us to add email reminders to the booking flow.", "context": "No-show rate is 14% on bookings. We have not asked customers why they miss appointments. Engineering estimates reminders take two weeks."},
+      "private": {"strong_points": ["states the problem before the solution", "lists non-goals", "defines a measurable success measure"], "pitfalls": ["builds the requested feature without a problem statement"]},
+      "answers": [
+        {"label": "strong", "text": "Problem: 14% of bookings end in a no-show, and we do not yet know why. The request for email reminders is one possible fix, not the problem. Before building, I would talk to five customers who had no-shows to learn whether people forget, cannot reschedule, or change their mind. Non-goals: no SMS, no calendar sync and no redesign of the booking page in this version. Success measure: reduce the no-show rate from 14% to 10% within eight weeks of launch, measured on bookings made after release against the same weeks last year."},
+        {"label": "weak", "text": "We will add email reminders to the booking flow. Customers asked for it so it is a good feature. Engineering will build it in two weeks and we will ship it."}
+      ]
+    },
+    {
+      "id": "critique-1", "type": "critique",
+      "public": {"title": "A checkout test", "intro": "A team tested a new checkout page against the old one.", "artifact": "Variant B converted at 5.2% versus 4.1% for variant A. The test ran for 3 days during the November sale. The team is shipping B to everyone."},
+      "private": {"flaws": [{"flaw": "ran during a sale", "why": "traffic and intent were unusual"}, {"flaw": "only 3 days", "why": "too short to cover weekly cycles or reach significance"}], "fix_ideas": ["rerun for two full weeks outside a sale"]},
+      "answers": [
+        {"label": "strong", "text": "The test ran during the November sale, so shoppers had unusually high intent and the result may not hold at normal prices. Three days is also too short to cover a full weekly cycle, and the team gives no sample size, so the 1.1 point gap could be noise. Shipping B to everyone on this evidence risks a worse checkout that we would not notice. I would rerun the test for two full weeks outside a sale and decide the sample size in advance."},
+        {"label": "weak", "text": "The test looks fine to me. B converted better than A so the team should go ahead and ship it."}
+      ]
+    },
+    {
+      "id": "prio-1", "type": "prioritization",
+      "public": {"title": "Q3 roadmap", "context": "Three engineers for one quarter. Revenue target is a 10% increase in retained customers.", "items": [
+        {"id": "a", "name": "Bulk import", "detail": "Requested by 6 enterprise prospects worth 240k dollars. Two engineers, six weeks."},
+        {"id": "b", "name": "Dark mode", "detail": "Requested loudly on social media by about 40 users. One engineer, two weeks."},
+        {"id": "c", "name": "Fix slow dashboard", "detail": "Support lists it in 31% of cancellations this quarter. One engineer, three weeks."},
+        {"id": "d", "name": "New logo", "detail": "CEO's preference. One designer, two weeks, no measured customer demand."},
+        {"id": "e", "name": "Slack integration", "detail": "Asked for by 12 customers, none at risk of leaving. Two engineers, five weeks."},
+        {"id": "f", "name": "Audit log", "detail": "Required by one prospect worth 30k dollars. One engineer, four weeks."}]},
+      "private": {"top3": ["c", "a", "e"], "rationale": "Dashboard speed directly drives cancellations; bulk import carries the most revenue; the integration has real but lower demand."},
+      "answers": [
+        {"label": "strong", "text": "I would do c first, the slow dashboard, because it appears in 31% of cancellations and our target is retention. Second is a, bulk import, as it carries the most revenue at 240k dollars even though it costs two engineers for six weeks. Third is e, the Slack integration, since twelve customers asked even if none are at risk. I would not do d, the new logo, as there is no customer demand, and I would drop b, dark mode, because it is loud but small. Dropping f, the audit log, costs one 30k prospect, which I accept."},
+        {"label": "weak", "text": "I would do the new logo first because the CEO wants it, then dark mode because people are asking on social media, then the audit log. Everything is important so we should try to do all of them."}
+      ]
+    }
+  ],
+  "verifier": [
+    {
+      "id": "verify-prio-good", "type": "prioritization", "expect_verified": true,
+      "public": {"title": "Q3 roadmap", "context": "Three engineers for one quarter.", "items": [
+        {"id": "a", "name": "Bulk import", "detail": "Requested by 6 enterprise prospects worth 240k dollars. Two engineers, six weeks."},
+        {"id": "b", "name": "Dark mode", "detail": "About 40 users on social media. One engineer, two weeks."},
+        {"id": "c", "name": "Fix slow dashboard", "detail": "In 31% of cancellations. One engineer, three weeks."},
+        {"id": "d", "name": "New logo", "detail": "CEO's preference, no measured demand. One designer, two weeks."},
+        {"id": "e", "name": "Slack integration", "detail": "12 customers asked, none at risk. Two engineers, five weeks."},
+        {"id": "f", "name": "Audit log", "detail": "One prospect worth 30k dollars. One engineer, four weeks."}]},
+      "private": {"top3": ["c", "a", "e"], "rationale": "Dashboard speed drives cancellations; bulk import has the most revenue; the integration has real demand."}
+    },
+    {
+      "id": "verify-prio-bad", "type": "prioritization", "expect_verified": false,
+      "public": {"title": "Q3 roadmap", "context": "Three engineers for one quarter.", "items": [
+        {"id": "a", "name": "Bulk import", "detail": "Requested by 6 enterprise prospects worth 240k dollars. Two engineers, six weeks."},
+        {"id": "b", "name": "Dark mode", "detail": "About 40 users on social media. One engineer, two weeks."},
+        {"id": "c", "name": "Fix slow dashboard", "detail": "In 31% of cancellations. One engineer, three weeks."},
+        {"id": "d", "name": "New logo", "detail": "CEO's preference, no measured demand. One designer, two weeks."},
+        {"id": "e", "name": "Slack integration", "detail": "12 customers asked, none at risk. Two engineers, five weeks."},
+        {"id": "f", "name": "Audit log", "detail": "One prospect worth 30k dollars. One engineer, four weeks."}]},
+      "private": {"top3": ["d", "b", "f"], "rationale": "The logo and dark mode are the most important because they are visible."}
+    },
+    {
+      "id": "verify-strategy-good", "type": "strategy", "expect_verified": true,
+      "public": {"title": "A free tier from a rival", "context": "1,800 paying teams, 2.1% monthly churn. 30% of customers are under 5 people at 19 dollars a month. A rival launched a free plan for teams under 5.", "question": "Do you respond?"},
+      "private": {"strong_points": ["commits to one option", "names the churn assumption", "protects the small-team segment"], "pitfalls": ["lists options only"]}
+    },
+    {
+      "id": "verify-strategy-bad", "type": "strategy", "expect_verified": false,
+      "public": {"title": "A free tier from a rival", "context": "1,800 paying teams, 2.1% monthly churn. 30% of customers are under 5 people at 19 dollars a month. A rival launched a free plan for teams under 5.", "question": "Do you respond?"},
+      "private": {"strong_points": ["notes that the company has no small customers, so the rival is irrelevant", "says churn is zero"], "pitfalls": ["takes the rival seriously"]}
+    }
+  ]
+}

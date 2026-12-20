@@ -4,3 +4,4 @@ __pycache__/
 .venv/
 .env
 web/src/theme.css
+backend/evals/last_report.json
