@@ -356,3 +356,30 @@ def test_mock_scenarios_need_verification_and_empty_answers_are_errors():
     assert "empty" in tools.call("interviewer_reply", {"scenario_id": ok, "answer": "  "})["error"]
     p = make_scenario(store)
     assert "mock interview" in tools.call("interviewer_reply", {"scenario_id": p, "answer": "x"})["error"]
+
+
+# ---- saved chat size ---------------------------------------------------------
+def test_fit_drops_whole_old_turns_and_never_orphans_a_tool_result():
+    from pm_tutor.loop import fit
+    big = "x" * 4000
+    turn = lambda n: [
+        {"role": "user", "content": f"learner {n}"},
+        {"role": "assistant", "content": [{"type": "tool_use", "id": f"t{n}", "name": "get_learner_state", "input": {}}]},
+        {"role": "user", "content": [{"type": "tool_result", "tool_use_id": f"t{n}", "content": big, "is_error": False}]},
+        {"role": "assistant", "content": [{"type": "text", "text": f"reply {n}"}]}]
+    msgs = sum((turn(n) for n in range(10)), [])
+    out = fit(msgs, limit=9000)
+    assert out[0]["role"] == "user" and isinstance(out[0]["content"], str)   # starts at a learner message
+    assert out[-1] == msgs[-1]                                                 # newest turn kept
+    assert len(out) < len(msgs) and len(out) % 4 == 0                          # only whole turns removed
+    assert fit(msgs[:4], limit=10) == msgs[:4]                                 # the last turn is never dropped
+
+
+def test_tutor_restore_keeps_session_and_history():
+    store = MemoryStore()
+    t1 = Tutor(FakeLLM([text("one")]), store, "me")
+    t1.turn("hello")
+    t2 = Tutor.restore(FakeLLM([text("two")]), store, "me")
+    assert t2.session_id == t1.session_id and t2.turns == 1
+    assert [m["content"] for m in t2.messages if isinstance(m["content"], str)] == ["hello"]
+    assert Tutor.restore(FakeLLM([]), MemoryStore(), "me").turns == 0          # nothing saved: a new chat

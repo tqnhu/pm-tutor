@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getGoal, getSkills, GoalState, MOCK_KINDS, MockKind, Skill } from "../api";
+import { getGoal, getProgress, GoalState, MOCK_KINDS, MockKind, Skill } from "../api";
 import { Bar, Label } from "../components/ui";
 import GoalForm from "../components/GoalForm";
 import { buildPlan, fmtDate, parseDay } from "../lib";
@@ -7,20 +7,22 @@ import Mock, { hasSavedMock } from "./Mock";
 
 export default function Interview({ onChange }: { onChange: () => void }) {
   const [skills, setSkills] = useState<Skill[] | null>(null);
+  const [mocks, setMocks] = useState<Record<string, number>>({});
   const [gs, setGs] = useState<GoalState | null>(null);
   const [editing, setEditing] = useState(false);
   const [kind, setKind] = useState<MockKind>("behavioral");
   const [mock, setMock] = useState(hasSavedMock);
   const [err, setErr] = useState("");
   const load = () => { getGoal().then(setGs).catch((e) => setErr(String(e.message))); };
-  useEffect(() => { getSkills().then((s) => setSkills(s.filter((x) => x.interview_only))).catch((e) => setErr(String(e.message))); load(); }, []);
+  const loadSkills = () => getProgress().then((p) => { setSkills(p.skills.filter((x) => x.interview_only)); setMocks(p.mocks ?? {}); }).catch((e) => setErr(String(e.message)));
+  useEffect(() => { void loadSkills(); load(); }, []);
   if (err) return <p className="err">Could not load interview prep: {err}</p>;
   if (!skills || !gs) return <p className="aside">Loading…</p>;
-  if (mock) return <Mock kind={kind} onExit={() => { setMock(false); onChange(); getSkills().then((s) => setSkills(s.filter((x) => x.interview_only))); }} />;
+  if (mock) return <Mock kind={kind} onExit={() => { setMock(false); onChange(); void loadSkills(); }} />;
 
   const weakest = [...skills].sort((a, b) => a.mastery - b.mastery);
   const { goal, days_left: days, crunch_days: crunch } = gs;
-  const plan = goal?.interview_date && days !== null && days >= 0 ? buildPlan(goal.interview_date, weakest.map((s) => s.name)) : null;
+  const plan = goal?.interview_date && days !== null && days >= 0 ? buildPlan(goal.interview_date, skills, mocks) : null;
   const crunchFrom = goal?.interview_date ? new Date(parseDay(goal.interview_date).getTime() - crunch * 86400000) : null;
   const shown = plan ? plan.slice(0, 28) : [];
   const lead = shown.length ? shown[0].date.getDay() : 0; // Sunday = 0; the grid starts on Monday
@@ -49,11 +51,11 @@ export default function Interview({ onChange }: { onChange: () => void }) {
       <div className="calwrap"><div className="cal" role="list">
         {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="label calhead" aria-hidden="true">{d}</div>)}
         {Array.from({ length: pad }, (_, i) => <div key={`p${i}`} className="pad" aria-hidden="true" />)}
-        {shown.map((d) => <div key={d.date.toISOString()} role="listitem" className={`day ${d.kind}${d.today ? " today" : ""}`}>
-          <span className="dn">{fmtDate(d.date)}{d.today ? " · today" : ""}</span><span className="dl">{d.label}</span></div>)}
+        {shown.map((d) => <div key={d.date.toISOString()} role="listitem" className={`day ${d.kind === "day" ? "final" : d.kind}${d.today ? " today" : ""}`}>
+          <span className="dn">{fmtDate(d.date)}{d.today ? " · today" : ""}</span><span className="dl">{d.label}</span>{d.note && <span className="dnote">{d.note}</span>}{d.today && d.mock && <button className="link dstart" onClick={() => { setKind(d.mock!); setMock(true); }}>Start</button>}</div>)}
       </div></div>
       {plan.length > shown.length && <p className="aside" style={{ fontSize: 15 }}>{plan.length - shown.length} more days until the interview.</p>}
-      <p className="aside" style={{ fontSize: 15 }}>Suggested plan, built from your date and your weakest interview skills. It is not saved, so it adjusts as your scores change.</p>
+      <p className="aside" style={{ fontSize: 15 }}>Built from your date and your scores: due skills first, then the weakest, and skills above 80% drop out. Mocks rotate through the kinds you have tried least. It is not saved, so it moves as your scores change.</p>
     </section>}
 
     <div className="split" style={{ alignItems: "flex-start", gap: 28 }}>

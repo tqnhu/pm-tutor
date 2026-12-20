@@ -14,7 +14,8 @@ gcloud run deploy pm-tutor --project "$PROJECT" --region "$REGION" --image "$IMA
   --service-account "pm-tutor-run@${PROJECT}.iam.gserviceaccount.com" \
   --set-env-vars "GOOGLE_CLOUD_PROJECT=${PROJECT},LLM_BACKEND=${LLM_BACKEND:-gemini},VERTEX_LOCATION=${VERTEX_LOCATION:-global},TUTOR_MODEL=${TUTOR_MODEL:-gemini-3.5-flash},PM_TUTOR_STORE=firestore,FIREBASE_PROJECT_ID=${FIREBASE_PROJECT},PM_TUTOR_BQ_TABLE=${PROJECT}.pm_tutor.events" \
   ${SECRETS_ARG} \
-  --max-instances 1 --memory 512Mi --allow-unauthenticated
+  --max-instances "${MAX_INSTANCES:-3}" --memory 512Mi --allow-unauthenticated
 # The Gemini key lives in Secret Manager (secret gemini-api-key); Firestore and BigQuery use the service account's identity.
-# --max-instances 1: chat conversations are held in instance memory, so keep one instance until they move to the store.
+# --max-instances caps cost. Chats, cases and interviews are all kept in Firestore, so any instance can serve any request.
+# Two requests for the same learner at the same instant can overwrite each other's chat save; fine for one person at a time.
 # --allow-unauthenticated is for a demo. Add Identity Platform / IAP before real learners use it.

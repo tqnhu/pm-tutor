@@ -1,4 +1,11 @@
-export type Skill = { id: string; name: string; group: string; mastery: number; due: boolean; interview_only: boolean;
+/** Case types that are one written answer. Stakeholder pushback is a conversation, so it is listed apart. */
+export type Kind = "prioritization" | "interview" | "strategy" | "prd" | "critique";
+export type PracticeKind = Kind | "pushback";
+export const PRACTICE_KINDS: { id: PracticeKind; label: string }[] = [
+  { id: "prioritization", label: "Prioritization" }, { id: "interview", label: "Customer interview" },
+  { id: "strategy", label: "Strategy" }, { id: "prd", label: "Write a PRD" },
+  { id: "critique", label: "Spot the flaw" }, { id: "pushback", label: "Stakeholder pushback" }];
+export type Skill = { id: string; name: string; group: string; mastery: number; due: boolean; interview_only: boolean; kind: PracticeKind | "mock";
   evidence: number; last_practiced: string | null; next_review: string | null };
 export type Today = { pick: Skill; due: Skill[]; has_goal: boolean };
 import { idToken } from "./auth";
@@ -23,18 +30,19 @@ export async function chat(text: string): Promise<string> {
 }
 
 export type Item = { id: string; name: string; detail: string };
-export type Kind = "prioritization" | "interview";
 export type Case = { scenario_id: string; type: Kind; focus_skill: string; difficulty: string;
-  public: { title: string; context?: string; items?: Item[]; situation?: string; persona_intro?: string } };
+  public: { title: string; context?: string; items?: Item[]; situation?: string; persona_intro?: string;
+    question?: string; request?: string; intro?: string; artifact?: string } };
 export type Score = { skill: string; name: string; score: number; quote: string; reason: string; before: number; after: number; next_review_in_days: number };
 export type Result = { type: Kind; feedback: string; scores: Score[];
-  answer_key: { top3?: string[]; rationale?: string; underlying_problem?: string; stated_request?: string } };
+  answer_key: { top3?: string[]; rationale?: string; underlying_problem?: string; stated_request?: string;
+    strong_points?: string[]; pitfalls?: string[]; flaws?: { flaw: string; why: string }[]; fix_ideas?: string[] } };
 async function post<T>(path: string, body?: unknown): Promise<T> {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!r.ok) {
     let detail = "";
     try { detail = (await r.json()).detail; } catch { /* not json */ }
-    throw new Error(r.status === 503 ? "The tutor model is not configured on the server yet." : detail || `${r.status} ${r.statusText}`);
+    throw new Error(detail || (r.status === 503 ? "The tutor model is not configured on the server yet." : `${r.status} ${r.statusText}`));
   }
   return r.json();
 }
@@ -42,7 +50,7 @@ export const newCase = (kind: Kind) => post<Case>(`/api/learners/${LEARNER}/prac
 export const askCustomer = (sid: string, question: string) => post<{ answer: string; questions_left: number }>(`/api/learners/${LEARNER}/practice/${sid}/ask`, { question });
 export const submitAnswer = (sid: string, answer: string) => post<Result>(`/api/learners/${LEARNER}/practice/${sid}/submit`, { answer });
 
-export type Progress = { skills: Skill[]; sessions_week: number; sessions_30d: number; due: Skill[]; strongest: Skill | null };
+export type Progress = { skills: Skill[]; mocks: Record<string, number>; sessions_week: number; sessions_30d: number; due: Skill[]; strongest: Skill | null };
 export type HistoryScore = { skill: string; name: string; score: number; quote: string; reason: string };
 export type HistoryItem = { id: string; at: string | null; type: string; title: string; feedback: string; scores: HistoryScore[] };
 export type Goal = { role: string; level: string; company_style: string; interview_date: string };
@@ -67,7 +75,13 @@ export const MOCK_KINDS: { id: MockKind; label: string }[] = [
   { id: "metrics", label: "Metrics" }, { id: "strategy", label: "Strategy" }];
 export type MockStart = { scenario_id: string; public: { kind: MockKind; role: string; level: string; setting: string; opening_question: string }; answers_left: number };
 export type MockStep = { done: boolean; interviewer: string; answers_left: number };
-export type MockResult = { kind: MockKind; feedback: string; transcript: { q: string; a: string }[]; scores: Score[] };
+export type MockResult = { kind: MockKind | "pushback"; feedback: string; transcript: { q: string; a: string }[]; scores: Score[] };
 export const startMock = (kind: MockKind) => post<MockStart>(`/api/learners/${LEARNER}/mock?kind=${kind}`);
 export const mockAnswer = (sid: string, answer: string) => post<MockStep>(`/api/learners/${LEARNER}/mock/${sid}/answer`, { answer });
 export const finishMock = (sid: string) => post<MockResult>(`/api/learners/${LEARNER}/mock/${sid}/finish`);
+
+export type PushStart = { scenario_id: string; answers_left: number;
+  public: { title: string; stakeholder_name: string; stakeholder_role: string; situation: string; opening_message: string } };
+export const startPushback = () => post<PushStart>(`/api/learners/${LEARNER}/pushback`);
+
+export const submitSample = (answer: string) => post<Result>(`/api/learners/${LEARNER}/practice/sample`, { answer });

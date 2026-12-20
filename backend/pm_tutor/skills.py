@@ -17,12 +17,29 @@ SKILLS = {
     "int.specifics": "Interview: concrete specifics",
     "int.product_sense": "Interview: product sense",
     "int.holding_under_pushback": "Interview: handling follow-ups",
+    "str.recommendation": "Strategy: clear recommendation",
+    "str.assumptions": "Strategy: naming assumptions",
+    "str.what_not": "Strategy: what you would not do",
+    "prd.problem_first": "PRD: problem first",
+    "prd.non_goals": "PRD: non-goals",
+    "prd.success_measure": "PRD: success measure",
+    "crit.finds_flaws": "Critique: finding the real flaws",
+    "crit.explains_impact": "Critique: explaining why it matters",
+    "crit.proposes_fix": "Critique: proposing a fix",
+    "stk.listens_first": "Stakeholders: listening first",
+    "stk.holds_with_evidence": "Stakeholders: holding a position with evidence",
+    "stk.explicit_tradeoff": "Stakeholders: making the trade-off explicit",
 }
 IN_SCOPE = list(SKILLS)
 INITIAL_MASTERY = 0.3
 
-SCENARIO_TYPES = ("prioritization", "interview", "mock_interview")
-TYPE_BY_PREFIX = {"prio": "prioritization", "disc": "interview", "int": "mock_interview"}
+SCENARIO_TYPES = ("prioritization", "interview", "mock_interview", "strategy", "prd", "critique", "pushback")
+TYPE_BY_PREFIX = {"prio": "prioritization", "disc": "interview", "int": "mock_interview",
+                  "str": "strategy", "prd": "prd", "crit": "critique", "stk": "pushback"}
+# The chat tutor only knows how to run these three; the others have their own screens in the web app.
+CHAT_PREFIXES = ("prio", "disc", "int")
+CHAT_TYPES = ("mock_interview", "pushback")  # scenarios that are a back-and-forth recorded in the transcript
+MAX_PUSHBACK_REPLIES = 4
 INTERVIEW_PREFIX = "int."
 MOCK_KINDS = ("behavioral", "product_sense", "metrics", "strategy")
 CRUNCH_DAYS = 14  # this close to the interview date, practise only interview skills
@@ -83,6 +100,63 @@ RUBRICS["mock_interview"] = {
     "int.holding_under_pushback": (
         "Answers each follow-up directly; updates the view with a reason or defends it with evidence",
         "Ignores the follow-up, repeats the first answer, or drops the position with no reason",
+    ),
+}
+
+RUBRICS["strategy"] = {
+    "str.recommendation": (
+        "Opens with one clear recommendation and a reason, and commits to it",
+        "Lists considerations and never says what to do",
+    ),
+    "str.assumptions": (
+        "Names the assumptions the recommendation rests on and how each could be checked or could be wrong",
+        "States conclusions as fact with no assumptions visible",
+    ),
+    "str.what_not": (
+        "Says what it would deliberately not do and what that costs",
+        "Does everything, or never mentions what is given up",
+    ),
+}
+RUBRICS["prd"] = {
+    "prd.problem_first": (
+        "States who has the problem, what happens today and how we know, before any solution",
+        "Starts from the requested feature and never describes the problem",
+    ),
+    "prd.non_goals": (
+        "Lists specific things this version will not do, with a reason",
+        "No non-goals, or vague ones such as 'anything else'",
+    ),
+    "prd.success_measure": (
+        "A measurable result with a baseline or target and a date to check it",
+        "No measure, or a vanity measure such as 'users like it'",
+    ),
+}
+RUBRICS["critique"] = {
+    "crit.finds_flaws": (
+        "Finds most of the real flaws in the material and is not distracted by minor points",
+        "Misses the main flaws or lists only surface issues",
+    ),
+    "crit.explains_impact": (
+        "For each flaw explains how it would lead to a wrong decision",
+        "Names problems without saying why they matter",
+    ),
+    "crit.proposes_fix": (
+        "Suggests a concrete change or check that would resolve the flaw",
+        "No fix, or 'do more research'",
+    ),
+}
+RUBRICS["pushback"] = {
+    "stk.listens_first": (
+        "Asks about or restates the other person's concern before defending the plan",
+        "Defends immediately or dismisses the concern",
+    ),
+    "stk.holds_with_evidence": (
+        "Keeps its position with specific evidence, or changes it for a stated reason",
+        "Caves with no reason or repeats the position with no evidence",
+    ),
+    "stk.explicit_tradeoff": (
+        "Says plainly what is gained and given up, and offers an alternative or next step",
+        "Never states the cost to the other person",
     ),
 }
 

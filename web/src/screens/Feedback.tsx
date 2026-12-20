@@ -1,9 +1,13 @@
 import { Item, Result } from "../api";
 import { Bar, Label, Steps } from "../components/ui";
+import { LABELS } from "./Written";
 
 export default function Feedback({ result, items, onNext, onDone }: { result: Result; items: Item[]; onNext: () => void; onDone: () => void }) {
   const name = (id: string) => items.find((i) => i.id === id)?.name ?? id;
-  const labels: [string, string, string] = result.type === "interview" ? ["Read the case", "Ask the customer", "Get feedback"] : ["Read the case", "Rank and explain", "Get feedback"];
+  const labels = LABELS[result.type];
+  const k = result.answer_key;
+  const list = (title: string, xs?: string[]) => xs && xs.length > 0 && <div className="stack" style={{ gap: 4 }}><b style={{ fontSize: 14 }}>{title}</b>
+    <ul style={{ margin: 0, paddingLeft: 20, fontSize: 15, color: "var(--color-secondary)" }}>{xs.map((x) => <li key={x}>{x}</li>)}</ul></div>;
   return <>
     <Steps at={3} labels={labels} />
     <div className="split">
@@ -15,11 +19,17 @@ export default function Feedback({ result, items, onNext, onDone }: { result: Re
         </section>
         <section className="sheet stack" aria-label="The answer key">
           <Label>The answer key</Label>
-          {result.answer_key.top3
-            ? <><div className="serif" style={{ fontSize: 20 }}>{result.answer_key.top3.map((id, i) => `${i + 1}. ${name(id)}`).join("  ·  ")}</div>
-                <p style={{ margin: 0, fontSize: 15, color: "var(--color-secondary)" }}>{result.answer_key.rationale}</p></>
-            : <><div className="serif" style={{ fontSize: 20 }}>{result.answer_key.underlying_problem}</div>
-                <p style={{ margin: 0, fontSize: 15, color: "var(--color-secondary)" }}>They asked for: {result.answer_key.stated_request}</p></>}
+          {k.top3
+            ? <><div className="serif" style={{ fontSize: 20 }}>{k.top3.map((id, i) => `${i + 1}. ${name(id)}`).join("  ·  ")}</div>
+                <p style={{ margin: 0, fontSize: 15, color: "var(--color-secondary)" }}>{k.rationale}</p></>
+            : k.underlying_problem
+              ? <><div className="serif" style={{ fontSize: 20 }}>{k.underlying_problem}</div>
+                  <p style={{ margin: 0, fontSize: 15, color: "var(--color-secondary)" }}>They asked for: {k.stated_request}</p></>
+              : k.flaws
+                ? <>{k.flaws.map((f) => <div key={f.flaw} className="stack" style={{ gap: 2 }}><div className="serif" style={{ fontSize: 18 }}>{f.flaw}</div>
+                      <p style={{ margin: 0, fontSize: 15, color: "var(--color-secondary)" }}>{f.why}</p></div>)}
+                    {list("Ways to fix it", k.fix_ideas)}</>
+                : <>{list("What a strong answer contains", k.strong_points)}{list("Common weak answers", k.pitfalls)}</>}
         </section>
       </div>
       <div className="side" style={{ gap: 18 }}>

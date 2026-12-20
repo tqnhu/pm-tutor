@@ -1,0 +1,62 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import History from "../screens/History";
+import { fail, stubApi } from "../test-utils";
+
+const sessions = [
+  { id: "g1", at: "2026-12-20T10:00:00Z", type: "mock_interview", title: "Mock interview: behavioral", feedback: "Clear decision. Add the result.",
+    scores: [{ skill: "int.specifics", name: "Concrete specifics", score: 2, quote: "the usage data and the cost", reason: "Data without a result." },
+             { skill: "int.story_structure", name: "Answer structure", score: 4, quote: "so I cut it", reason: "Clear." }] },
+  { id: "g2", at: "2026-12-18T10:00:00Z", type: "prioritization", title: "Q3 backlog at Ledgerly", feedback: "Defensible order.", scores: [{ skill: "prio.tradeoffs", name: "Trade-offs", score: 4, quote: "I left SSO out", reason: "Named." }] },
+];
+
+describe("History", () => {
+  it("lists sessions newest first with their average score", async () => {
+    stubApi({ "GET /history": { sessions } });
+    render(<History />);
+    const rows = await screen.findAllByRole("button", { expanded: false });
+    expect(rows).toHaveLength(2);
+    expect(rows[0].textContent).toContain("Mock interview: behavioral");
+    expect(rows[0].textContent).toContain("3.0 of 5");
+    expect(rows[1].textContent).toContain("4.0 of 5");
+    expect(rows[0].textContent).toContain("Mock interview");
+  });
+
+  it("opens one session to show feedback, scores and the quoted words, and closes it again", async () => {
+    stubApi({ "GET /history": { sessions } });
+    render(<History />);
+    const first = (await screen.findAllByRole("button"))[0];
+    expect(screen.queryByText("Clear decision. Add the result.")).toBeNull();
+    await userEvent.click(first);
+    expect(first.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByText("Clear decision. Add the result.")).toBeTruthy();
+    expect(screen.getByText("2 of 5")).toBeTruthy();
+    expect(screen.getByText("the usage data and the cost").tagName).toBe("Q");
+    await userEvent.click(first);
+    expect(screen.queryByText("Clear decision. Add the result.")).toBeNull();
+  });
+
+  it("only one session is open at a time", async () => {
+    stubApi({ "GET /history": { sessions } });
+    render(<History />);
+    const [a, b] = await screen.findAllByRole("button");
+    await userEvent.click(a);
+    await userEvent.click(b);
+    expect(a.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByText("Defensible order.")).toBeTruthy();
+    expect(screen.queryByText("Clear decision. Add the result.")).toBeNull();
+  });
+
+  it("has an empty state", async () => {
+    stubApi({ "GET /history": { sessions: [] } });
+    render(<History />);
+    expect(await screen.findByText("Nothing here yet")).toBeTruthy();
+  });
+
+  it("shows the error when history cannot be loaded", async () => {
+    stubApi({ "GET /history": fail(500, "boom") });
+    render(<History />);
+    expect((await screen.findByText(/Could not load history/)).textContent).toContain("500");
+  });
+});

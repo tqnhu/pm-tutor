@@ -8,8 +8,8 @@ import re
 from datetime import date, timedelta
 
 from .llm import ask_json
-from .skills import (CRUNCH_DAYS, IN_SCOPE, INTERVIEW_PREFIX, MAX_INTERVIEW_QUESTIONS,
-                     MAX_MOCK_ANSWERS, MOCK_KINDS, RUBRICS, SCENARIO_TYPES, SKILLS,
+from .skills import (CHAT_PREFIXES, CHAT_TYPES, CRUNCH_DAYS, IN_SCOPE, INTERVIEW_PREFIX, MAX_INTERVIEW_QUESTIONS,
+                     MAX_MOCK_ANSWERS, MAX_PUSHBACK_REPLIES, MOCK_KINDS, RUBRICS, SCENARIO_TYPES, SKILLS,
                      TYPE_BY_PREFIX, difficulty_for, review_days, update_mastery)
 from .store import now
 
@@ -50,6 +50,26 @@ MOCK_CHECK_SYSTEM = (
     "(c) the follow-ups probe deeper or challenge the answer rather than repeat the opening question, and "
     "(d) the public part does not leak the private notes. "
     'JSON: {"verified": bool, "notes": str}'
+)
+REVIEW_SYSTEM = (
+    "You check a teaching case before a learner sees it. Set verified to true only if (a) the public part has "
+    "everything needed to answer and no contradictions, (b) the private notes are concrete and defensible given "
+    "the public part, and (c) the public part does not give the private notes away. "
+    'JSON: {"verified": bool, "notes": str}'
+)
+PUSHBACK_CHECK_SYSTEM = (
+    "You check a stakeholder-pushback exercise before a learner sees it. Set verified to true only if (a) the "
+    "opening message is a realistic objection from this stakeholder to a decision the learner made, (b) the "
+    "stakeholder has a real, specific concern in the private notes that a good reply could address, (c) the "
+    "private notes describe what a strong reply does, and (d) the public part does not leak the private notes. "
+    'JSON: {"verified": bool, "notes": str}'
+)
+STAKEHOLDER_SYSTEM = (
+    "You role-play a stakeholder at a software company who disagrees with a product manager's decision. You have just "
+    "read the manager's latest reply. Respond in character in at most three sentences. Stay firm but fair: if the "
+    "manager listened and gave real evidence, soften a little; if they dodged or gave nothing specific, push on "
+    "that. Never give feedback, hints or praise, never mention that this is practice, and never reveal the private "
+    "notes.\n\nStakeholder: {who}\n\nPrivate notes:\n{private}"
 )
 INTERVIEWER_SYSTEM = (
     "You are a product management interviewer in a mock interview. You have just heard the candidate's answer. "
@@ -293,6 +313,8 @@ class Tools:
         items = [(k, v) for k, v in learner["skills"].items() if k in IN_SCOPE]
         days = self._days_left(learner)
         is_int = lambda k: k.startswith(INTERVIEW_PREFIX)
+        if focus_type is None:
+            items = [kv for kv in items if kv[0].split(".")[0] in CHAT_PREFIXES]
         if focus_type is not None:
             if focus_type not in SCENARIO_TYPES:
                 raise ToolError(f"focus_type must be one of {SCENARIO_TYPES}")
@@ -323,6 +345,10 @@ class Tools:
             if not str(public.get("opening_question", "")).strip():
                 raise ToolError("public.opening_question is required")
             extra["pending_question"] = public["opening_question"]
+        if type == "pushback":
+            if not str(public.get("opening_message", "")).strip():
+                raise ToolError("public.opening_message is required")
+            extra["pending_question"] = public["opening_message"]
         sid = self.store.create_scenario({
             **extra,
             "type": type, "skills": skills, "public": public, "private": private,
@@ -343,6 +369,12 @@ class Tools:
         elif sc["type"] == "mock_interview":
             verdict = ask_json(self.llm, MOCK_CHECK_SYSTEM, json.dumps(
                 {"public": sc["public"], "private": sc["private"]}))
+        elif sc["type"] == "pushback":
+            verdict = ask_json(self.llm, PUSHBACK_CHECK_SYSTEM, json.dumps(
+                {"public": sc["public"], "private": sc["private"]}))
+        elif sc["type"] in ("strategy", "prd", "critique"):
+            verdict = ask_json(self.llm, REVIEW_SYSTEM, json.dumps(
+                {"kind": sc["type"], "public": sc["public"], "private": sc["private"]}))
         else:
             verdict = ask_json(self.llm, CONSISTENCY_SYSTEM, json.dumps(
                 {"public": sc["public"], "private": sc["private"]}))
@@ -372,29 +404,35 @@ class Tools:
 
     def _t_interviewer_reply(self, scenario_id, answer):
         sc = self._scenario(scenario_id, need_verified=True)
-        if sc["type"] != "mock_interview":
-            raise ToolError("interviewer_reply only works for mock interview scenarios")
+        if sc["type"] not in CHAT_TYPES:
+            raise ToolError("interviewer_reply only works for mock interview and pushback scenarios")
         if not answer.strip():
             raise ToolError("answer is empty")
+        push = sc["type"] == "pushback"
+        limit = MAX_PUSHBACK_REPLIES if push else MAX_MOCK_ANSWERS
         transcript = sc["transcript"]
-        if len(transcript) >= MAX_MOCK_ANSWERS:
-            raise ToolError("the mock interview is over; call grade_answer")
+        if len(transcript) >= limit:
+            raise ToolError("the conversation is over; call grade_answer")
         transcript.append({"q": sc["pending_question"], "a": answer})
-        if len(transcript) >= MAX_MOCK_ANSWERS:
+        if len(transcript) >= limit:
             self.store.update_scenario(scenario_id, transcript=transcript)
-            return {"done": True, "interviewer": "Thank you, that is all my questions.", "answers_left": 0}
-        messages = [{"role": "user", "content": json.dumps({
-            "role": sc["public"].get("role"), "level": sc["public"].get("level"),
-            "kind": sc["public"].get("kind"),
-            "exchange_so_far": [{"interviewer": e["q"], "candidate": e["a"]} for e in transcript]})}]
-        resp = self.llm.create(
-            system=INTERVIEWER_SYSTEM.format(private=json.dumps(sc["private"])),
-            messages=messages, max_tokens=200)
+            closing = "Okay, let us leave it there for now." if push else "Thank you, that is all my questions."
+            return {"done": True, "interviewer": closing, "answers_left": 0}
+        pub = sc["public"]
+        if push:
+            system = STAKEHOLDER_SYSTEM.format(who=f"{pub.get('stakeholder_name')}, {pub.get('stakeholder_role')}. {pub.get('situation')}",
+                                               private=json.dumps(sc["private"]))
+            payload = {"exchange_so_far": [{"stakeholder": e["q"], "product_manager": e["a"]} for e in transcript]}
+        else:
+            system = INTERVIEWER_SYSTEM.format(private=json.dumps(sc["private"]))
+            payload = {"role": pub.get("role"), "level": pub.get("level"), "kind": pub.get("kind"),
+                       "exchange_so_far": [{"interviewer": e["q"], "candidate": e["a"]} for e in transcript]}
+        resp = self.llm.create(system=system, messages=[{"role": "user", "content": json.dumps(payload)}], max_tokens=200)
         follow = "".join(b["text"] for b in resp["content"] if b["type"] == "text").strip()
         if not follow:
-            raise ToolError("interviewer produced no question; call interviewer_reply again with the same answer")
+            raise ToolError("no reply was produced; call interviewer_reply again with the same answer")
         self.store.update_scenario(scenario_id, transcript=transcript, pending_question=follow)
-        return {"done": False, "interviewer": follow, "answers_left": MAX_MOCK_ANSWERS - len(transcript)}
+        return {"done": False, "interviewer": follow, "answers_left": limit - len(transcript)}
 
     def _t_grade_answer(self, scenario_id, learner_answer=""):
         sc = self._scenario(scenario_id, need_verified=True)
@@ -402,11 +440,11 @@ class Tools:
         payload = {"scenario_public": sc["public"], "answer_key": sc["private"],
                    "learner_answer": learner_answer}
         allowed = learner_answer
-        if sc["type"] == "mock_interview":
+        if sc["type"] in CHAT_TYPES:
             if not sc["transcript"]:
-                raise ToolError("no interview answers have been recorded yet")
-            payload["interview_transcript"] = [
-                {"interviewer": e["q"], "candidate": e["a"]} for e in sc["transcript"]]
+                raise ToolError("no replies have been recorded yet" if sc["type"] == "pushback" else "no interview answers have been recorded yet")
+            who = ("stakeholder", "product_manager") if sc["type"] == "pushback" else ("interviewer", "candidate")
+            payload["interview_transcript"] = [{who[0]: e["q"], who[1]: e["a"]} for e in sc["transcript"]]
             allowed += "\n" + "\n".join(e["a"] for e in sc["transcript"])
         elif not learner_answer.strip():
             raise ToolError("learner_answer is required for this scenario type")

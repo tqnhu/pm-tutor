@@ -7,7 +7,8 @@ the mastery update."""
 import json
 
 from .llm import ask_json
-from .skills import MAX_MOCK_ANSWERS, MOCK_KINDS, RUBRICS, SKILLS
+from .skills import CHAT_TYPES, MAX_MOCK_ANSWERS, MAX_PUSHBACK_REPLIES, MOCK_KINDS, RUBRICS, SKILLS
+from .store import now
 from .tools import ToolError, Tools
 
 MAX_ANSWER_CHARS = 4000
@@ -35,7 +36,44 @@ INTERVIEW_SYSTEM = (
     'JSON: {{"title": str, "situation": str, "persona_intro": str, "persona_facts": str, '
     '"stated_request": str, "underlying_problem": str}}'
 )
-KINDS = {"prioritization": "prioritization", "interview": "interview"}
+STRATEGY_SYSTEM = (
+    "You write one product-strategy case for a product manager learning on the job. A realistic company, a market "
+    "move (a competitor, a new segment, a pricing or platform decision) and concrete numbers. The learner writes a "
+    "short recommendation, so the case must have enough facts to reason from but no single right answer. "
+    "'question' asks what to do. 'strong_points' (3 to 5) are the things a strong answer contains, 'pitfalls' (2 to 4) "
+    "are common weak answers. Do not hint at the recommendation in the public part. Difficulty: {difficulty}. "
+    "Skills being practised: {skills}.\n"
+    'JSON: {{"title": str, "context": str, "question": str, "strong_points": [str], "pitfalls": [str]}}'
+)
+PRD_SYSTEM = (
+    "You write one 'write a PRD' exercise for a product manager learning on the job. The learner receives a vague "
+    "feature request from a colleague plus a few known facts, and must write a one-page PRD: problem, goal and "
+    "success measure, non-goals, proposed solution. 'request' is the colleague's message in their own words and "
+    "names a solution, not a problem. 'context' lists what is known (and a little of what is not). 'strong_points' "
+    "(3 to 5) say what a strong PRD for this case contains, 'pitfalls' (2 to 4) are traps in the request. "
+    "Difficulty: {difficulty}. Skills being practised: {skills}.\n"
+    'JSON: {{"title": str, "request": str, "context": str, "strong_points": [str], "pitfalls": [str]}}'
+)
+CRITIQUE_SYSTEM = (
+    "You write one 'spot the flaw' exercise for a product manager learning on the job. Write a short piece of "
+    "flawed product material (an A/B test write-up, a roadmap, a survey question set, a metrics summary or a launch "
+    "plan) of 80 to 160 words, with 3 to 5 real flaws that would lead to a wrong decision, plus at most one harmless "
+    "oddity. The flaws must be discoverable from the text itself. 'intro' is one or two sentences of setting. "
+    "'artifact' is the material itself. 'flaws' lists each flaw and why it matters. Do not label the flaws in the "
+    "public part. Difficulty: {difficulty}. Skills being practised: {skills}.\n"
+    'JSON: {{"title": str, "intro": str, "artifact": str, "flaws": [{{"flaw": str, "why": str}}], "fix_ideas": [str]}}'
+)
+PUSHBACK_SYSTEM = (
+    "You write one stakeholder-pushback exercise for a product manager learning on the job. A stakeholder (sales, "
+    "engineering, support, an executive) objects to a decision the learner made. 'situation' is one or two sentences "
+    "on what was decided. 'opening_message' is the stakeholder's first objection, in their own voice, at most three "
+    "sentences. 'private' is for the stakeholder only: the real concern behind the objection, one fact they will share "
+    "if asked, and what would persuade them. Difficulty: {difficulty}.\n"
+    'JSON: {{"title": str, "stakeholder_name": str, "stakeholder_role": str, "situation": str, '
+    '"opening_message": str, "private": str}}'
+)
+KINDS = {"prioritization": "prioritization", "interview": "interview", "strategy": "strategy", "prd": "prd",
+         "critique": "critique"}
 
 
 class PracticeError(Exception):
@@ -78,6 +116,30 @@ def _clean_interview(raw: dict) -> tuple[dict, dict]:
     return public, private
 
 
+def _clean_text_case(public_fields: tuple, lists: tuple):
+    """A cleaner for cases that are a text brief plus private lists of points."""
+    def clean(raw: dict) -> tuple[dict, dict]:
+        if not all(str(raw.get(f, "")).strip() for f in public_fields):
+            raise ValueError("every field is required: " + ", ".join(public_fields))
+        private = {}
+        for f in lists:
+            v = raw.get(f)
+            if not isinstance(v, list) or not v or not all(str(x).strip() if not isinstance(x, dict) else all(str(y).strip() for y in x.values()) for x in v):
+                raise ValueError(f"{f} must be a non-empty list")
+            private[f] = v
+        return {f: str(raw[f]).strip() for f in public_fields}, private
+    return clean
+
+
+_CASES = {
+    "prioritization": (None, _clean_case),
+    "interview": (None, _clean_interview),
+    "strategy": (STRATEGY_SYSTEM, _clean_text_case(("title", "context", "question"), ("strong_points", "pitfalls"))),
+    "prd": (PRD_SYSTEM, _clean_text_case(("title", "request", "context"), ("strong_points", "pitfalls"))),
+    "critique": (CRITIQUE_SYSTEM, _clean_text_case(("title", "intro", "artifact"), ("flaws", "fix_ideas"))),
+}
+
+
 def new_case(tools: Tools, llm, kind: str = "prioritization") -> dict:
     """Pick a prioritization activity, have the model write it, and return only the public part
     once it has passed verification. Two attempts, then a 502."""
@@ -89,8 +151,9 @@ def new_case(tools: Tools, llm, kind: str = "prioritization") -> dict:
         raise PracticeError(409, str(e))
     skills = [SKILLS[s].split(": ", 1)[1] for s in act["target_skills"]]
     fmt = dict(difficulty=act["difficulty"], skills="; ".join(skills))
-    system = (CASE_SYSTEM.format(n=ITEMS, **fmt) if kind == "prioritization" else INTERVIEW_SYSTEM.format(**fmt))
-    clean = _clean_case if kind == "prioritization" else _clean_interview
+    template, clean = _CASES[kind]
+    system = (CASE_SYSTEM.format(n=ITEMS, **fmt) if kind == "prioritization"
+              else INTERVIEW_SYSTEM.format(**fmt) if kind == "interview" else template.format(**fmt))
     notes = ""
     for _ in range(2):
         prompt = "Write the case." + (f" Your previous case failed review: {notes}. Fix that." if notes else "")
@@ -117,8 +180,8 @@ def _owned(store, lid, scenario_id, kind=None) -> dict:
         raise PracticeError(404, "That case was not found.")
     if sc.get("graded"):
         raise PracticeError(409, "That case was already submitted.")
-    if kind and sc["type"] != kind:
-        raise PracticeError(422, "That is not an interview case.")
+    if kind and sc["type"] not in ((kind,) if isinstance(kind, str) else kind):
+        raise PracticeError(422, "That is not the right kind of case for this step.")
     return sc
 
 
@@ -144,6 +207,8 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
     if len(answer) > MAX_ANSWER_CHARS:
         raise PracticeError(422, f"Keep the answer under {MAX_ANSWER_CHARS} characters.")
     sc = _owned(store, lid, scenario_id)
+    if sc["type"] in CHAT_TYPES:
+        raise PracticeError(422, "That case is a conversation. Use its own steps to finish it.")
     if sc["type"] == "interview" and not sc["transcript"]:
         raise PracticeError(422, "Ask the customer at least one question first.")
     before = {k: round(v["mastery"] * 100) for k, v in store.get_learner(lid)["skills"].items()}
@@ -155,8 +220,12 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
         raise PracticeError(500, applied["error"])
     store.update_scenario(scenario_id, graded=True)
     key = sc["private"]
-    answer_key = ({"underlying_problem": key["underlying_problem"], "stated_request": key.get("stated_request", "")}
-                  if sc["type"] == "interview" else {"top3": key["top3"], "rationale": key.get("rationale", "")})
+    if sc["type"] == "interview":
+        answer_key = {"underlying_problem": key["underlying_problem"], "stated_request": key.get("stated_request", "")}
+    elif sc["type"] == "prioritization":
+        answer_key = {"top3": key["top3"], "rationale": key.get("rationale", "")}
+    else:  # strategy, prd, critique: the private lists, shown once the answer is graded
+        answer_key = dict(key)
     return {
         "type": sc["type"],
         "feedback": graded["feedback"],
@@ -220,7 +289,7 @@ def mock_answer(tools: Tools, store, lid: str, scenario_id: str, answer: str) ->
         raise PracticeError(422, "Write your answer first.")
     if len(answer) > MAX_ANSWER_CHARS:
         raise PracticeError(422, f"Keep the answer under {MAX_ANSWER_CHARS} characters.")
-    _owned(store, lid, scenario_id, "mock_interview")
+    _owned(store, lid, scenario_id, CHAT_TYPES)
     out = tools.call("interviewer_reply", {"scenario_id": scenario_id, "answer": answer})
     if "error" in out:
         raise PracticeError(409 if "over" in out["error"] else 502, out["error"])
@@ -229,9 +298,10 @@ def mock_answer(tools: Tools, store, lid: str, scenario_id: str, answer: str) ->
 
 def mock_finish(tools: Tools, store, lid: str, scenario_id: str) -> dict:
     """Grade the whole interview, apply it to the learner model, and return scores plus the transcript."""
-    sc = _owned(store, lid, scenario_id, "mock_interview")
-    if len(sc["transcript"]) < MAX_MOCK_ANSWERS:
-        raise PracticeError(409, f"Answer all {MAX_MOCK_ANSWERS} questions first.")
+    sc = _owned(store, lid, scenario_id, CHAT_TYPES)
+    need = MAX_PUSHBACK_REPLIES if sc["type"] == "pushback" else MAX_MOCK_ANSWERS
+    if len(sc["transcript"]) < need:
+        raise PracticeError(409, f"Answer all {need} messages first.")
     before = {k: round(v["mastery"] * 100) for k, v in store.get_learner(lid)["skills"].items()}
     graded = tools.call("grade_answer", {"scenario_id": scenario_id, "learner_answer": ""})
     if "error" in graded:
@@ -241,7 +311,7 @@ def mock_finish(tools: Tools, store, lid: str, scenario_id: str) -> dict:
         raise PracticeError(500, applied["error"])
     store.update_scenario(scenario_id, graded=True)
     return {
-        "type": "mock_interview", "kind": sc["public"]["kind"], "feedback": graded["feedback"],
+        "type": sc["type"], "kind": sc["public"]["kind"], "feedback": graded["feedback"],
         "transcript": [{"q": e["q"], "a": e["a"]} for e in sc["transcript"]],
         "scores": [{"skill": s["skill"], "name": _name(s["skill"]), "score": s["score"],
                     "quote": s["quote"], "reason": s["reason"], "before": before[s["skill"]],
@@ -249,3 +319,63 @@ def mock_finish(tools: Tools, store, lid: str, scenario_id: str) -> dict:
                     "next_review_in_days": applied["next_review_in_days"][s["skill"]]}
                    for s in graded["scores"]],
     }
+
+
+def new_pushback(tools: Tools, llm) -> dict:
+    """Start a stakeholder-pushback exercise. Returns the stakeholder's opening message only."""
+    mastery = min(tools.store.get_learner(tools.learner_id)["skills"][k]["mastery"] for k in RUBRICS["pushback"])
+    difficulty = "easy" if mastery < 0.4 else "medium" if mastery < 0.7 else "hard"
+    need = ("title", "stakeholder_name", "stakeholder_role", "situation", "opening_message", "private")
+    notes = ""
+    for _ in range(2):
+        prompt = "Write the exercise." + (f" Your previous attempt failed review: {notes}. Fix that." if notes else "")
+        try:
+            raw = ask_json(llm, PUSHBACK_SYSTEM.format(difficulty=difficulty), prompt, max_tokens=1500)
+            if not all(str(raw.get(f, "")).strip() for f in need):
+                raise ValueError("every field is required: " + ", ".join(need))
+            public = {f: str(raw[f]).strip() for f in need if f != "private"}
+            public["kind"] = "pushback"
+            made = tools.call("create_scenario", {"type": "pushback", "skills": list(RUBRICS["pushback"]),
+                                                  "public": public, "private": {"notes": str(raw["private"]).strip()}})
+            if "error" in made:
+                raise ValueError(made["error"])
+        except ValueError as e:
+            notes = str(e)
+            continue
+        verdict = tools.call("verify_scenario", {"scenario_id": made["scenario_id"]})
+        if verdict.get("verified"):
+            return {"scenario_id": made["scenario_id"], "public": public, "answers_left": MAX_PUSHBACK_REPLIES}
+        notes = verdict.get("notes") or verdict.get("error") or "not verified"
+    raise PracticeError(502, "Could not write a sound exercise just now. Try again in a moment.")
+
+
+# The sample case shown on the sign-in page. Fixed, so it needs no model call to write or verify.
+SAMPLE_PUBLIC = {
+    "title": "Two engineers, three requests",
+    "context": "You are the product manager at a 50-person B2B SaaS company with two engineers for the next quarter. "
+               "Rank the three requests and say what you do first, and why.",
+    "items": [
+        {"id": "a", "name": "Single sign-on", "detail": "Blocks two open deals and takes 3 weeks."},
+        {"id": "b", "name": "Mobile app", "detail": "Takes 12 weeks and has no data behind it."},
+        {"id": "c", "name": "CSV export", "detail": "Takes 1 week and has 11 tickets in 90 days."},
+    ],
+}
+SAMPLE_PRIVATE = {
+    "top3": ["c", "a", "b"],
+    "rationale": "CSV export is cheap and backed by 11 tickets, so it ships first. Single sign-on is next: it unblocks "
+                 "two deals for 3 weeks of work, once sales confirms the deals are real. The mobile app costs 12 weeks "
+                 "with no evidence, so it waits until there is data.",
+}
+
+
+def submit_sample(tools: Tools, store, lid: str, answer: str) -> dict:
+    """Grade an answer to the fixed sample case. It counts as a normal practice session for the learner."""
+    answer = answer.strip()
+    if not answer:
+        raise PracticeError(422, "Write your answer first.")
+    sid = store.create_scenario({
+        "type": "prioritization", "skills": list(RUBRICS["prioritization"]), "public": SAMPLE_PUBLIC,
+        "private": SAMPLE_PRIVATE, "verified": True, "verifier_notes": "fixed sample case",
+        "learner_id": lid, "created_at": now(), "transcript": [],
+    })
+    return submit(tools, store, lid, sid, answer)

@@ -25,6 +25,11 @@ class FakeRedis:
         if op == "EXPIRE":
             self.ttl[key] = int(rest[0])
             return 1
+        if op == "DEL":
+            return 1 if self.kv.pop(key, None) is not None else 0
+        if op == "KEYS":
+            import fnmatch
+            return [k for k in self.kv if fnmatch.fnmatch(k, key)]
         raise AssertionError(f"unexpected command {cmd}")
 
 
@@ -82,3 +87,20 @@ def test_upstash_client_needs_credentials(monkeypatch):
     monkeypatch.setenv("KV_REST_API_URL", "https://x.upstash.io/")
     monkeypatch.setenv("KV_REST_API_TOKEN", "t")
     assert UpstashClient().url == "https://x.upstash.io"
+
+
+def test_chat_roundtrip_and_delete(store):
+    assert store.load_chat("a") is None
+    store.save_chat("a", {"session_id": "s1", "turns": 2, "messages": "[]"})
+    assert store.load_chat("a") == {"session_id": "s1", "turns": 2, "messages": "[]"}
+    assert store.load_chat("b") is None  # another learner has no chat
+    store.delete_chat("a")
+    assert store.load_chat("a") is None
+    store.delete_chat("a")  # deleting twice is fine
+
+
+def test_list_grades_returns_only_that_learners(store):
+    g1 = store.create_grade("a", {"scenario_id": "x", "scores": [], "feedback": "f", "applied": False, "created_at": now()})
+    store.create_grade("b", {"scenario_id": "y", "scores": [], "feedback": "g", "applied": False, "created_at": now()})
+    got = dict(store.list_grades("a"))
+    assert list(got) == [g1] and got[g1]["feedback"] == "f"

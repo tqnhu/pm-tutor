@@ -1,0 +1,142 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const auth = vi.hoisted(() => ({ session: null as null | { uid: string; name: string }, signIn: vi.fn(() => Promise.resolve()) }));
+vi.mock("../auth", () => ({
+  authEnabled: true,
+  watchSession: (cb: (s: unknown) => void) => { cb(auth.session); return () => {}; },
+  signInWithGoogle: auth.signIn,
+  signOutNow: () => Promise.resolve(),
+  idToken: () => Promise.resolve("t"),
+}));
+
+import App from "../App";
+import { stubApi } from "../test-utils";
+import { progress } from "./fixtures";
+
+const long = "I would do CSV export first because it is one week, then single sign-on for the two deals.";
+
+describe("sign-in page", () => {
+  beforeEach(() => { localStorage.clear(); auth.session = null; auth.signIn.mockClear(); });
+
+  it("opens the sample case and only enables Get feedback once the answer has some substance", async () => {
+    render(<App />);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Try a sample case/ }));
+    const feedback = screen.getByRole("button", { name: "Get feedback" }) as HTMLButtonElement;
+    expect(feedback.disabled).toBe(true);
+    await userEvent.type(screen.getByRole("textbox"), "too short");
+    expect(feedback.disabled).toBe(true);
+    await userEvent.type(screen.getByRole("textbox"), " now it is long enough to count");
+    expect(feedback.disabled).toBe(false);
+  });
+
+  it("keeps the answer and asks for Google sign-in", async () => {
+    render(<App />);
+    await userEvent.click(screen.getByRole("button", { name: /Try a sample case/ }));
+    await userEvent.type(screen.getByRole("textbox"), long);
+    await userEvent.click(screen.getByRole("button", { name: "Get feedback" }));
+    expect(auth.signIn).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem("pm-tutor.sample")).toBe(long);
+  });
+
+  it("brings back a kept answer, with the sample already open", () => {
+    localStorage.setItem("pm-tutor.sample", long);
+    render(<App />);
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe(long);
+  });
+
+  it("shows why sign-in failed", async () => {
+    auth.signIn.mockRejectedValueOnce(new Error("Popup closed"));
+    render(<App />);
+    await userEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Popup closed");
+  });
+});
+
+describe("signed in", () => {
+  beforeEach(() => { localStorage.clear(); auth.session = { uid: "u1", name: "Quynh" }; });
+  const base = () => ({
+    "GET /progress": progress,
+    "GET /goal": { goal: { role: "PM", level: "Senior", company_style: "", interview_date: "" }, days_left: null, crunch_days: 14 },
+  });
+
+  it("grades a sample answer written before sign-in, shows the feedback and clears it", async () => {
+    localStorage.setItem("pm-tutor.sample", long);
+    const calls = stubApi({
+      ...base(),
+      "POST /practice/sample": { type: "prioritization", feedback: "A clear first move.", scores: [{ skill: "prio.tradeoffs", name: "Trade-offs", score: 4, quote: "CSV export first", reason: "Named.", before: 30, after: 45, next_review_in_days: 6 }], answer_key: { top3: ["c", "a", "b"], rationale: "CSV is cheapest." } },
+    });
+    render(<App />);
+    expect(await screen.findByText("A clear first move.")).toBeTruthy();
+    const post = calls.find((c) => c.path.endsWith("/practice/sample"))!;
+    expect(post.path).toContain("/learners/u1/");
+    expect(JSON.stringify(post.body)).toContain(long);
+    expect(localStorage.getItem("pm-tutor.sample")).toBeNull();
+  });
+
+  it("lets the learner retry or skip when grading fails", async () => {
+    localStorage.setItem("pm-tutor.sample", long);
+    stubApi({ ...base(), "POST /practice/sample": new Response(JSON.stringify({ detail: "The tutor is busy" }), { status: 503 }) });
+    render(<App />);
+    expect((await screen.findByRole("alert")).textContent).toContain("The tutor is busy");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Skip to practice" })).toBeTruthy();
+    expect(localStorage.getItem("pm-tutor.sample")).toBe(long); // not lost
+  });
+
+  it("shows the four tabs and neither Today nor Skills", async () => {
+    stubApi({ ...base(), "GET /today": { pick: progress.skills[2], due: [], has_goal: true } });
+    render(<App />);
+    const names = (await screen.findAllByRole("button")).map((b) => b.textContent);
+    for (const t of ["Practice", "Interview prep", "Progress", "History"]) expect(names).toContain(t);
+    expect(names).not.toContain("Today");
+    expect(names).not.toContain("Skills");
+  });
+
+  it("asks for a goal once, and not again after it is skipped", async () => {
+    stubApi({ ...base(), "GET /goal": { goal: null, days_left: null, crunch_days: 14 } });
+    const { unmount } = render(<App />);
+    const skip = await screen.findByRole("button", { name: /skip/i });
+    await userEvent.click(skip);
+    expect(localStorage.getItem("pm-tutor.goalskip.u1")).not.toBeNull();
+    unmount();
+    stubApi({ ...base(), "GET /goal": { goal: null, days_left: null, crunch_days: 14 } });
+    render(<App />);
+    await screen.findByText(/Session \d+ this week/);
+    expect(screen.queryByRole("button", { name: /skip/i })).toBeNull();
+  });
+});
+
+describe("the case-type switch", () => {
+  beforeEach(() => { localStorage.clear(); auth.session = { uid: "u1", name: "Quynh" }; });
+  const routes = () => ({
+    "GET /progress": progress, "GET /today": { pick: progress.skills[3], due: [], has_goal: true },
+    "GET /goal": { goal: { role: "PM", level: "Senior", company_style: "", interview_date: "" }, days_left: null, crunch_days: 14 },
+  });
+
+  it("offers all six, with the first selected", async () => {
+    stubApi({ ...routes(), "POST /practice/case": new Response("{}", { status: 502 }) });
+    render(<App />);
+    const group = await screen.findByRole("group", { name: "Case type" });
+    const names = Array.from(group.querySelectorAll("button")).map((b) => b.textContent);
+    expect(names).toEqual(["Prioritization", "Customer interview", "Strategy", "Write a PRD", "Spot the flaw", "Stakeholder pushback"]);
+    expect(group.querySelector('[aria-pressed="true"]')!.textContent).toBe("Prioritization");
+  });
+
+  it("asks for the chosen type, and the pushback option opens the conversation", async () => {
+    const calls = stubApi({
+      ...routes(),
+      "POST /practice/case": { scenario_id: "c1", type: "strategy", focus_skill: "x", difficulty: "easy", public: { title: "A free tier from a rival", context: "c", question: "q?" } },
+      "POST /pushback": { scenario_id: "p1", answers_left: 4, public: { title: "You cut bulk import", stakeholder_name: "Priya", stakeholder_role: "Head of Sales", situation: "s", opening_message: "Why was I not asked?" } },
+    });
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "Strategy" }));
+    expect(await screen.findByRole("heading", { name: "A free tier from a rival" })).toBeTruthy();
+    expect(calls.some((c) => c.path.includes("kind=strategy"))).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Stakeholder pushback" }));
+    expect(await screen.findByText("Why was I not asked?")).toBeTruthy();
+    expect(calls.some((c) => c.path.endsWith("/pushback"))).toBe(true);
+  });
+});

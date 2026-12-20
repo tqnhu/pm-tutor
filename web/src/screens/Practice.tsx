@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import { askCustomer, Case, Kind, LEARNER, newCase, Result, submitAnswer } from "../api";
+import { Case, Kind, LEARNER, newCase, Result, submitAnswer } from "../api";
 import { Bar, Doodle, Label, Link, Pill, Steps, Title } from "../components/ui";
 import Discovery from "./Discovery";
 import Feedback from "./Feedback";
+import Written, { KIND_NAME, LABELS, prdAnswer } from "./Written";
 
-const key = () => `pm-tutor.practice.${LEARNER}`; // per learner, so a shared device keeps drafts apart
-export type Saved = { case: Case; picks: string[]; why: string; startedAt: number; elapsed?: number; paused?: boolean; chat: { q: string; a: string }[]; left: number; summarising: boolean };
+let slot = ""; // each case type keeps its own draft and clock
+const key = () => `pm-tutor.practice.${LEARNER}${slot}`; // per learner, so a shared device keeps drafts apart
+export type Saved = { case: Case; picks: string[]; why: string; parts?: string[]; startedAt: number; elapsed?: number; paused?: boolean; chat: { q: string; a: string }[]; left: number; summarising: boolean };
 const load = (): Saved | null => { try { return JSON.parse(localStorage.getItem(key()) || "null"); } catch { return null; } };
 const save = (s: Saved | null) => { try { s ? localStorage.setItem(key(), JSON.stringify(s)) : localStorage.removeItem(key()); } catch { /* storage unavailable */ } };
+const PRD_BLANK = ["", "", "", ""];
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 export default function Practice({ goProgress, kind }: { goProgress: () => void; kind: Kind }) {
+  slot = kind === "prioritization" ? "" : `.${kind}`;
   const [state, setState] = useState<Saved | null>(load);
   const [busy, setBusy] = useState<"" | "case" | "submit">("");
   const [err, setErr] = useState("");
@@ -55,7 +59,7 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
   const submit = () => send(`My top three, in order:\n${picks.map((p, i) => `${i + 1}. ${name(p)}`).join("\n")}\n\nWhy: ${why.trim()}`);
 
   const timer = <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 20px", alignItems: "center" }}>
-      <Label>{state.case.type === "interview" ? "Customer interview" : "Prioritization"} &middot; {state.case.difficulty}</Label>
+      <Label>{KIND_NAME[state.case.type]} &middot; {state.case.difficulty}</Label>
       {showTimer ? <Pill live={!state.paused}>{clock(secs)}{state.paused ? " · paused" : ""}</Pill> : <span />}
       <Link onClick={togglePause}>{state.paused ? "Resume timer" : "Pause timer"}</Link>
       <Link onClick={() => setShowTimer(!showTimer)}>{showTimer ? "Hide timer" : "Show timer"}</Link>
@@ -63,6 +67,17 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
   if (state.case.type === "interview") return <>
     <Steps at={2} labels={["Read the case", "Ask the customer", "Get feedback"]} />{timer}
     <Discovery state={state} update={update} busy={busy === "submit"} err={err} setErr={setErr} send={send} /></>;
+
+  if (state.case.type === "strategy" || state.case.type === "prd" || state.case.type === "critique") {
+    const t = state.case.type, parts = state.parts ?? [];
+    return <>
+      <Steps at={2} labels={LABELS[t]} />{timer}
+      <Written kind={t} c={state.case} text={why} parts={parts} busy={busy === "submit"} err={err}
+        setText={(v) => update({ why: v })}
+        setPart={(i, v) => update({ parts: PRD_BLANK.map((_, j) => (j === i ? v : parts[j] ?? "")) })}
+        submit={() => send(t === "prd" ? prdAnswer(parts) : why.trim())} />
+    </>;
+  }
 
   const slots = [0, 1, 2].map((i) => picks[i]);
   return <>
