@@ -103,8 +103,19 @@ describe("signed in", () => {
     unmount();
     stubApi({ ...base(), "GET /goal": { goal: null, days_left: null, crunch_days: 14 } });
     render(<App />);
-    await screen.findByText("4 sessions this week");
+    await screen.findAllByRole("button", { name: "Account menu" });
     expect(screen.queryByRole("button", { name: /skip/i })).toBeNull();
+  });
+
+  it("puts the sessions this week and Sign out behind the account icon", async () => {
+    stubApi(base());
+    render(<App />);
+    expect(screen.queryByRole("menuitem", { name: "Sign out" })).toBeNull();
+    await userEvent.click((await screen.findAllByRole("button", { name: "Account menu" }))[0]);
+    expect(await screen.findByText("4 sessions this week")).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("menuitem", { name: "Sign out" })).toBeNull();
   });
 });
 

@@ -50,7 +50,7 @@ describe("Practice submit", () => {
   it("needs three picks and a written reason before it can be submitted", async () => {
     seed();
     open();
-    const submit = screen.getByRole("button", { name: "Submit for feedback" }) as HTMLButtonElement;
+    const submit = screen.getByRole("button", { name: "Submit answer" }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
     for (const n of ["CSV export", "Single sign-on", "Mobile app"]) await userEvent.click(screen.getByText(n).closest("button")!);
     expect(submit.disabled).toBe(true); // still no reason
@@ -78,7 +78,7 @@ describe("Practice submit", () => {
     open();
     for (const n of ["CSV export", "Single sign-on", "Mobile app"]) await userEvent.click(screen.getByText(n).closest("button")!);
     await userEvent.type(screen.getByPlaceholderText(/Name the trade-off/), "CSV is a week and ships first.");
-    await userEvent.click(screen.getByRole("button", { name: "Submit for feedback" }));
+    await userEvent.click(screen.getByRole("button", { name: "Submit answer" }));
     expect(await screen.findByText("Defensible order.")).toBeTruthy();
     const body = (calls.find((c) => c.path.endsWith("/submit"))!.body as { answer: string }).answer;
     expect(body).toBe("My top three, in order:\n1. CSV export\n2. Single sign-on\n3. Mobile app\n\nWhy: CSV is a week and ships first.");

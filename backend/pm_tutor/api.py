@@ -19,7 +19,7 @@ from .analytics import maybe_wrap
 from .coach import CoachError, ask_coach, thread as coach_thread
 from .practice import KINDS, MAX_ATTEMPTS, PracticeError, ask, mock_answer, mock_finish, new_case, new_mock, new_pushback, retake, submit, submit_sample
 from .skills import CRUNCH_DAYS, IN_SCOPE, INTERVIEW_PREFIX, SKILLS
-from .tools import ToolError
+from .tools import ToolError, wants_interview
 from .store import FirestoreStore, MemoryStore, RedisStore
 
 GROUPS = {"prio": "Prioritization", "disc": "Customer discovery", "int": "Interview preparation",
@@ -100,6 +100,9 @@ class GoalIn(BaseModel):
     level: str = ""
     interview_date: str = ""
     company_style: str = ""
+    focus: str = "interview"          # "interview" or "general"
+    days: list[int] = [0, 1, 2, 3, 4]  # practice weekdays, Monday = 0
+    minutes: int = 20                  # minutes a day: 10, 20 or 30
 
 
 def firebase_verifier(project_id: str):
@@ -176,7 +179,7 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
     def today(lid: str):
         learner = app.state.store.get_learner(lid)
         rows = skill_rows(learner)
-        has_goal = bool(learner.get("goal"))
+        has_goal = wants_interview(learner.get("goal"))
         pool = [r for r in rows if has_goal or not r["interview_only"]]
         pick = min(pool, key=lambda r: r["mastery"])
         return {"pick": pick, "due": [r for r in rows if r["due"]], "has_goal": has_goal}
@@ -320,7 +323,8 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
     @app.put("/api/learners/{lid}/goal", dependencies=[Depends(guard)])
     def put_goal(lid: str, body: GoalIn):
         try:
-            goal_tools(lid)._t_set_goal(body.role, body.interview_date, body.level, body.company_style)
+            goal_tools(lid)._t_set_goal(body.role, body.interview_date, body.level, body.company_style,
+                                        focus=body.focus, days=body.days, minutes=body.minutes)
         except ToolError as e:
             raise HTTPException(422, str(e))
         return get_goal(lid)

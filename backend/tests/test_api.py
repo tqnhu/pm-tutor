@@ -243,6 +243,24 @@ def test_goal_roundtrip_and_validation():
     assert c.delete("/api/learners/a/goal").json()["goal"] is None
 
 
+def test_goal_keeps_practice_days_minutes_and_general_focus():
+    c = client()
+    g = c.put("/api/learners/a/goal", json={"role": "Senior PM"}).json()["goal"]
+    assert g["focus"] == "interview" and g["days"] == [0, 1, 2, 3, 4] and g["minutes"] == 20
+    g = c.put("/api/learners/a/goal", json={"role": "Senior PM", "days": [6, 2, 2], "minutes": 30}).json()["goal"]
+    assert g["days"] == [2, 6] and g["minutes"] == 30
+    assert c.put("/api/learners/a/goal", json={"role": "PM", "days": []}).status_code == 422
+    assert c.put("/api/learners/a/goal", json={"role": "PM", "days": [7]}).status_code == 422
+    assert c.put("/api/learners/a/goal", json={"role": "PM", "minutes": 15}).status_code == 422
+    assert c.put("/api/learners/a/goal", json={"role": "PM", "focus": "other"}).status_code == 422
+    # general skills: no role needed, no interview date kept, and interview skills stay hidden
+    future = (now() + timedelta(days=21)).date().isoformat()
+    out = c.put("/api/learners/a/goal", json={"role": "", "focus": "general", "interview_date": future}).json()
+    assert out["goal"]["role"] == "General skills" and out["goal"]["interview_date"] == "" and out["days_left"] is None
+    today = c.get("/api/learners/a/today").json()
+    assert today["has_goal"] is False and not today["pick"]["interview_only"]
+
+
 def test_mock_interview_runs_five_answers_then_grades_and_lands_in_history():
     store = MemoryStore()
     llm = FakeLLM([text(json.dumps(MOCK)), text(json.dumps({"verified": True, "notes": "ok"}))])

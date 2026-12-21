@@ -59,7 +59,9 @@ export type HistoryScore = { skill: string; name: string; score: number; quote: 
 export type Attempt = { no: number; id: string; at: string | null; avg: number; scores: Record<string, number>; detail: boolean };
 export type HistoryItem = { id: string; at: string | null; type: string; title: string; feedback: string; scores: HistoryScore[]; coach_asks?: number;
   attempt_no?: number; attempts?: Attempt[]; full?: (HistoryItem & { no: number })[]; first_avg?: number; can_retake?: boolean; max_attempts?: number };
-export type Goal = { role: string; level: string; company_style: string; interview_date: string };
+export type Goal = { role: string; level: string; company_style: string; interview_date: string;
+  focus?: "interview" | "general"; days?: number[]; minutes?: number };
+export const DEFAULT_DAYS = [0, 1, 2, 3, 4]; // Monday = 0
 export type GoalState = { goal: Goal | null; days_left: number | null; crunch_days: number };
 export const getProgress = () => get<Progress>(`/api/learners/${LEARNER}/progress`);
 export const getHistory = () => get<{ sessions: HistoryItem[] }>(`/api/learners/${LEARNER}/history`).then((d) => d.sessions);
@@ -73,7 +75,7 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
   }
   return r.json();
 }
-export const putGoal = (g: { role: string; level: string; interview_date: string }) => send<GoalState>("PUT", `/api/learners/${LEARNER}/goal`, g);
+export const putGoal = (g: { role: string; level: string; interview_date: string; focus: "interview" | "general"; days: number[]; minutes: number }) => send<GoalState>("PUT", `/api/learners/${LEARNER}/goal`, g);
 
 export type MockKind = "behavioral" | "product_sense" | "metrics" | "strategy";
 export const MOCK_KINDS: { id: MockKind; label: string }[] = [
