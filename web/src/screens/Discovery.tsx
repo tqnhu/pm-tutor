@@ -25,8 +25,10 @@ export default function Discovery({ state, update, busy, err, setErr, send }: Pr
     <section className="sheet main" aria-label="The interview">
       <div className="stack" style={{ gap: 10 }}>
         <h1>{pub.title}</h1>
-        <p className="lead">{pub.situation}</p>
-        <p className="aside" style={{ margin: 0 }}>{pub.persona_intro}</p>
+        <div className="intro stack" style={{ gap: 10 }}>
+          <p className="lead">{pub.situation}</p>
+          <p className="aside" style={{ margin: 0 }}>{pub.persona_intro}</p>
+        </div>
       </div>
       <div className="rule"><Label>The conversation</Label></div>
       <div className="stack" aria-live="polite">
@@ -39,20 +41,31 @@ export default function Discovery({ state, update, busy, err, setErr, send }: Pr
     </section>
     <div className="side">
       {!summarising && <section className="sheet stack">
-        {!done && <label className="field"><span className="label">Your question &middot; {left} left</span>
-          <textarea rows={3} value={q} maxLength={500} onChange={(e) => setQ(e.target.value)} placeholder="One question at a time." />
-        </label>}
-        {err && <p className="err" role="alert">{err}</p>}
-        {!done && <button className="btn" disabled={!q.trim() || asking} onClick={ask}>{asking ? "Customer is replying…" : "Ask"}</button>}
-        <button className={done ? "btn" : "btn2"} disabled={!canSummarise} onClick={() => update({ summarising: true })}>{done ? "Out of questions: write your summary" : "I have heard enough"}</button>
+        <div className="submitbar stack" style={{ gap: 10 }}>
+          {!done && <label className="field"><span className="label">Your question &middot; {left} left</span>
+            <textarea rows={2} value={q} maxLength={500} onChange={(e) => setQ(e.target.value)} placeholder="One question at a time." />
+          </label>}
+          {err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}
+          <div className="subrow">
+            <button className={done ? "btn" : "btn2"} disabled={!canSummarise} onClick={() => update({ summarising: true })}>{done ? "Write your summary" : "I have heard enough"}</button>
+            {!done && <button className="btn" disabled={!q.trim() || asking} onClick={ask}>{asking ? "Replying…" : "Ask"}</button>}
+          </div>
+        </div>
       </section>}
       {summarising && <section className="sheet stack">
+        <h2 className="sumhead">What is really going wrong?</h2>
+        <p className="aside sumhint" style={{ margin: 0 }}>Two sentences. Say what the problem is and what the customer said that shows it.</p>
         <label className="field"><span className="label">The underlying problem, in two sentences</span>
-          <textarea rows={4} value={why} maxLength={1000} onChange={(e) => update({ why: e.target.value })} placeholder="What is really going wrong for them, and what did they say that shows it?" />
+          <textarea rows={5} value={why} maxLength={1000} onChange={(e) => update({ why: e.target.value })} placeholder="What is really going wrong for them, and what did they say that shows it?" />
         </label>
-        {err && <p className="err" role="alert">{err}</p>}
-        <button className="btn" disabled={why.trim().length < 20 || busy} onClick={() => send(why.trim())}>{busy ? "Grading…" : "Submit summary"}</button>
-        <button className="btn2" onClick={() => update({ summarising: false })}>Back to the interview</button>
+        {why.trim().length < 20 && <p className="aside" style={{ margin: 0, fontSize: 14 }}>At least 20 characters.</p>}
+        <div className="submitbar stack" style={{ gap: 10 }}>
+          {err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}
+          <div className="subrow">
+            <button className="btn2" onClick={() => update({ summarising: false })}>Back</button>
+            <button className="btn" disabled={why.trim().length < 20 || busy} onClick={() => send(why.trim())}>{busy ? "Grading…" : "Submit summary"}</button>
+          </div>
+        </div>
       </section>}
     </div>
   </div>;

@@ -80,7 +80,7 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
     <Timer label={`${KIND_NAME[state.case.type]} · ${state.case.difficulty}`} secs={timer.secs} suggestedMin={suggestedFor(state.case.type)}
       paused={timer.paused} auto={timer.auto} stopped={timer.stopped} off={timer.off} onToggle={timer.toggle} onOff={timer.setOff} /></>;
   if (state.case.type === "interview") return <>
-    <Steps at={2} labels={["Read the case", "Ask the customer", "Get feedback"]} />{timerRow}
+    <Steps at={2} labels={LABELS.interview} />{timerRow}
     <Discovery state={state} update={update} busy={busy === "submit"} err={err} setErr={setErr} send={send} /></>;
 
   if (state.case.type === "strategy" || state.case.type === "prd" || state.case.type === "critique") {

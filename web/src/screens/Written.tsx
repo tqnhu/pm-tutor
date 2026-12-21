@@ -23,7 +23,7 @@ const SCORED: Record<"strategy" | "prd" | "critique", string[]> = {
 };
 export const LABELS: Record<Kind, [string, string, string]> = {
   prioritization: ["Read", "Answer", "Feedback"],
-  interview: ["Read the case", "Ask the customer", "Get feedback"],
+  interview: ["Read", "Ask", "Feedback"],
   strategy: ["Read the case", "Write your recommendation", "Get feedback"],
   prd: ["Read the request", "Write the one-pager", "Get feedback"],
   critique: ["Read the material", "Find the flaws", "Get feedback"],
