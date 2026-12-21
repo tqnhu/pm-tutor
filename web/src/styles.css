@@ -259,3 +259,38 @@ mark sup { display: inline-flex; align-items: center; justify-content: center; m
   .t3pill.empty { border-style: dashed; border-color: var(--color-secondary); color: var(--color-secondary); }
   .t3strip .link { margin-left: auto; }
 }
+
+/* Retakes: attempt chips, trend, and the note that retakes never move mastery. */
+.chips2 { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.att { display: inline-flex; gap: 4px; align-items: center; border: 1px solid var(--color-ink); border-radius: 999px; padding: 2px 10px; font-size: 13px; background: transparent; color: inherit; font-family: inherit; }
+button.att { cursor: pointer; min-height: 32px; }
+button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--color-paper); }
+.dl2 { font-weight: 700; font-size: 14px; }
+.up { color: var(--color-green); }
+.same { color: var(--color-secondary); }
+.note3 { background: var(--color-sticker); border: 1px dashed var(--color-secondary); border-radius: 10px; padding: 10px 14px; font-size: 14px; margin: 0; }
+.retake { border: 1px solid var(--color-ink); border-radius: 999px; background: transparent; padding: 8px 18px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; color: inherit; }
+.retake:disabled, .btn2:disabled { opacity: .6; cursor: default; }
+.barsrow { display: flex; gap: 16px; align-items: flex-end; margin-top: 12px; }
+.bars { display: flex; gap: 3px; align-items: flex-end; height: 34px; }
+.bars i { width: 9px; background: #ABA38C; border-radius: 2px 2px 0 0; display: block; }
+.bars i.k { background: var(--color-green); }
+.bars i.l { background: var(--color-ink); }
+.dots { display: flex; gap: 4px; align-items: center; }
+.dots i { width: 9px; height: 9px; border-radius: 50%; background: #ABA38C; display: block; }
+.dots i.k { background: var(--color-green); }
+.dots i.l { background: var(--color-ink); }
+.trend { display: grid; grid-template-columns: 150px 1fr 56px; gap: 10px 14px; align-items: center; margin-top: 8px; font-size: 15px; }
+.cmp { display: grid; grid-template-columns: 1fr 70px 70px 64px; gap: 6px 10px; align-items: baseline; font-size: 15px; }
+.cmp .hd { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--color-secondary); white-space: nowrap; }
+.cmp b { font-family: var(--font-serif); white-space: nowrap; }
+.kept { font-size: 13px; color: var(--color-secondary); display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
+.kept span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+.kept .a::before { background: var(--color-green); } .kept .b::before { background: #ABA38C; } .kept .c::before { background: var(--color-ink); }
+.gain { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--color-hairline); }
+@media (max-width: 700px) {
+  .trend { grid-template-columns: 78px 1fr 36px; gap: 10px 8px; }
+  .trend .serif { font-size: 15px !important; }
+  .dots { gap: 2px; } .dots i { width: 6px; height: 6px; }
+  .cmp { grid-template-columns: 1fr 44px 48px 52px; font-size: 14px; }
+}

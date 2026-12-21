@@ -21,6 +21,13 @@ export function nextReview(s: Skill, now = new Date()): string {
   return n <= 0 ? "" : `Next review in ${n} day${n === 1 ? "" : "s"}.`;
 }
 
+/** True when the last three attempts of a case are within half a point of each other: more retakes teach little. */
+export function plateaued(avgs: number[]): boolean {
+  if (avgs.length < 4) return false;
+  const last = avgs.slice(-3);
+  return Math.max(...last) - Math.min(...last) <= 0.5;
+}
+
 export type PlanDay = { date: Date; label: string; note: string; kind: "mock" | "skill" | "rest" | "review" | "day"; today: boolean; mock?: MockKind };
 
 /** Interview skills with a better home than a behavioral mock. */

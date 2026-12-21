@@ -125,7 +125,7 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
       </>}
       {tab === "Interview prep" && <Interview onChange={refresh} />}
       {tab === "Progress" && <Progress goPractice={(k) => { setKind(k); go("Practice"); }} goInterview={() => go("Interview prep")} />}
-      {tab === "History" && <History />}
+      {tab === "History" && <History onRetake={(c) => { setKind(c.type); go("Practice"); }} onNew={(k) => { setKind(k as PracticeKind); go("Practice"); }} />}
       {out && <p className="mobile-only" style={{ textAlign: "center" }}><button className="link" onClick={out}>Sign out</button></p>}
     </main>
     <nav className="tabbar" aria-label="Main">

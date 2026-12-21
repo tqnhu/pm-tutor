@@ -11,6 +11,14 @@ import { useCoach } from "../coach/Coach";
 let slot = ""; // each case type keeps its own draft and clock
 const key = () => `pm-tutor.practice.${LEARNER}${slot}`; // per learner, so a shared device keeps drafts apart
 export type Saved = { case: Case; picks: string[]; why: string; parts?: string[]; startedAt: number; elapsed?: number; paused?: boolean; auto?: boolean; chat: { q: string; a: string }[]; left: number; summarising: boolean };
+const keyFor = (type: string) => `pm-tutor.practice.${LEARNER}${type === "prioritization" ? "" : `.${type}`}`;
+/** Whether a case of this type is already in progress, so a retake does not silently replace it. */
+export const hasDraft = (type: string): boolean => { try { return localStorage.getItem(keyFor(type)) !== null; } catch { return false; } };
+/** Put a retake in the place Practice reads its case from. */
+export const seedRetake = (c: Case) => {
+  const s: Saved = { case: c, picks: [], why: "", startedAt: Date.now(), chat: [], left: 10, summarising: false };
+  try { localStorage.setItem(keyFor(c.type), JSON.stringify(s)); } catch { /* storage unavailable */ }
+};
 const load = (): Saved | null => { try { return JSON.parse(localStorage.getItem(key()) || "null"); } catch { return null; } };
 const save = (s: Saved | null) => { try { s ? localStorage.setItem(key(), JSON.stringify(s)) : localStorage.removeItem(key()); } catch { /* storage unavailable */ } };
 const PRD_BLANK = ["", "", "", ""];
@@ -59,8 +67,10 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
   };
   const submit = () => send(`My top three, in order:\n${picks.map((p, i) => `${i + 1}. ${name(p)}`).join("\n")}\n\nWhy: ${why.trim()}`);
 
-  const timerRow = <Timer label={`${KIND_NAME[state.case.type]} · ${state.case.difficulty}`} secs={timer.secs} suggestedMin={suggestedFor(state.case.type)}
-    paused={timer.paused} auto={timer.auto} stopped={timer.stopped} off={timer.off} onToggle={timer.toggle} onOff={timer.setOff} />;
+  const timerRow = <>
+    {state.case.retake && <p className="note3" role="note"><b>Retake, attempt {state.case.retake.attempt_no}.</b> It will not change your mastery or review dates. The answer key stays hidden until you submit.</p>}
+    <Timer label={`${KIND_NAME[state.case.type]} · ${state.case.difficulty}`} secs={timer.secs} suggestedMin={suggestedFor(state.case.type)}
+      paused={timer.paused} auto={timer.auto} stopped={timer.stopped} off={timer.off} onToggle={timer.toggle} onOff={timer.setOff} /></>;
   if (state.case.type === "interview") return <>
     <Steps at={2} labels={["Read the case", "Ask the customer", "Get feedback"]} />{timerRow}
     <Discovery state={state} update={update} busy={busy === "submit"} err={err} setErr={setErr} send={send} /></>;

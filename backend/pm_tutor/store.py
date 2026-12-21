@@ -96,8 +96,17 @@ class MemoryStore:
     def update_grade(self, lid, gid, **fields):
         self.grades[(lid, gid)].update(fields)
 
-    def list_grades(self, lid):
-        return [(g, copy.deepcopy(d)) for (l, g), d in self.grades.items() if l == lid]
+    def list_grades(self, lid, limit=None):
+        """Newest first. `limit` keeps only the newest N."""
+        rows = [(g, copy.deepcopy(d)) for (l, g), d in self.grades.items() if l == lid]
+        rows.sort(key=lambda r: r[1].get("created_at") or now(), reverse=True)
+        return rows[:limit] if limit else rows
+
+    def delete_grade(self, lid, gid):
+        self.grades.pop((lid, gid), None)
+
+    def delete_scenario(self, sid):
+        self.scenarios.pop(sid, None)
 
     # The tutor chat in progress, one per learner, so any server instance can continue it.
     def save_chat(self, lid, data):
@@ -170,8 +179,18 @@ class FirestoreStore:
     def update_grade(self, lid, gid, **fields):
         self._learner(lid).collection("grades").document(gid).update(fields)
 
-    def list_grades(self, lid):
-        return [(d.id, d.to_dict()) for d in self._learner(lid).collection("grades").stream()]
+    def list_grades(self, lid, limit=None):
+        """Newest first. With a limit Firestore reads only that many documents."""
+        q = self._learner(lid).collection("grades").order_by("created_at", direction="DESCENDING")
+        if limit:
+            q = q.limit(limit)
+        return [(d.id, d.to_dict()) for d in q.stream()]
+
+    def delete_grade(self, lid, gid):
+        self._learner(lid).collection("grades").document(gid).delete()
+
+    def delete_scenario(self, sid):
+        self.db.collection("scenarios").document(sid).delete()
 
     def _chat(self, lid):
         return self._learner(lid).collection("state").document("chat")
@@ -290,6 +309,8 @@ class RedisStore:
     def create_grade(self, lid, data):
         gid = uuid.uuid4().hex[:12]
         self._set(f"grade:{lid}:{gid}", data)
+        created = data.get("created_at")
+        self.r(["ZADD", f"gradeidx:{lid}", str(created.timestamp() if created else now().timestamp()), gid])
         return gid
 
     def get_grade(self, lid, gid):
@@ -302,14 +323,32 @@ class RedisStore:
         data.update(fields)
         self._set(f"grade:{lid}:{gid}", data)
 
-    def list_grades(self, lid):
-        keys = self.r(["KEYS", f"grade:{lid}:*"]) or []
-        out = []
-        for k in keys:
+    def _index_grades(self, lid):
+        """Grades made before the index existed are found once with KEYS and added to it."""
+        if self.r(["GET", f"gradeidx_ok:{lid}"]):
+            return
+        for k in self.r(["KEYS", f"grade:{lid}:*"]) or []:
             data = self._get(k)
             if data:
-                out.append((k.rsplit(":", 1)[1], data))
-        return out
+                created = data.get("created_at")
+                self.r(["ZADD", f"gradeidx:{lid}", str(created.timestamp() if created else 0), k.rsplit(":", 1)[1]])
+        self.r(["SET", f"gradeidx_ok:{lid}", "1"])
+
+    def list_grades(self, lid, limit=None):
+        """Newest first, from the sorted index: no KEYS scan, and a limit reads only that many grades."""
+        self._index_grades(lid)
+        ids = self.r(["ZREVRANGE", f"gradeidx:{lid}", "0", str((limit or 100000) - 1)]) or []
+        if not ids:
+            return []
+        raws = self.r(["MGET", *[f"grade:{lid}:{g}" for g in ids]]) or []
+        return [(g, loads(raw)) for g, raw in zip(ids, raws) if raw]
+
+    def delete_grade(self, lid, gid):
+        self.r(["DEL", f"grade:{lid}:{gid}"])
+        self.r(["ZREM", f"gradeidx:{lid}", gid])
+
+    def delete_scenario(self, sid):
+        self.r(["DEL", f"scenario:{sid}"])
 
     CHAT_TTL = 7 * 24 * 3600  # an abandoned chat expires on its own
 
