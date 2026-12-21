@@ -12,6 +12,14 @@ let slot = ""; // each case type keeps its own draft and clock
 const key = () => `pm-tutor.practice.${LEARNER}${slot}`; // per learner, so a shared device keeps drafts apart
 export type Saved = { case: Case; picks: string[]; why: string; parts?: string[]; startedAt: number; elapsed?: number; paused?: boolean; auto?: boolean; chat: { q: string; a: string }[]; left: number; summarising: boolean };
 const keyFor = (type: string) => `pm-tutor.practice.${LEARNER}${type === "prioritization" ? "" : `.${type}`}`;
+/** Says what is still missing before Submit works. */
+function submitHint(picked: number, why: string): string {
+  const need = 3 - picked, short = why.trim().length < 20;
+  if (need > 0 && short) return `Pick ${need} more item${need === 1 ? "" : "s"} and write a sentence to submit.`;
+  if (need > 0) return `Pick ${need} more item${need === 1 ? "" : "s"} to submit.`;
+  return "Write a sentence or two to submit.";
+}
+
 /** Whether a case of this type is already in progress, so a retake does not silently replace it. */
 export const hasDraft = (type: string): boolean => { try { return localStorage.getItem(keyFor(type)) !== null; } catch { return false; } };
 /** Put a retake in the place Practice reads its case from. */
@@ -125,7 +133,10 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
           <textarea id="why-text" value={why} onChange={(e) => update({ why: e.target.value })} rows={6} maxLength={3000} aria-labelledby="why-h" placeholder="Name the trade-off. What did you leave out, and why?" />
           <p className="aside" style={{ margin: 0, fontSize: 14 }}>{why.trim().split(/\s+/).filter(Boolean).length} words &middot; draft saved on this device{why.trim().length < 20 ? ". Write a sentence or two to submit." : "."}</p>
           {err && <p className="err" role="alert">{err}</p>}
-          <button className="btn" disabled={!ready || busy === "submit"} onClick={submit}>{busy === "submit" ? "Grading…" : "Submit for feedback"}</button>
+          <div className="submitbar">
+            {!ready && <p className="aside" id="why-not" style={{ margin: 0, fontSize: 14 }}>{submitHint(picks.length, why)}</p>}
+            <button className="btn" aria-describedby={ready ? undefined : "why-not"} disabled={!ready || busy === "submit"} onClick={submit}>{busy === "submit" ? "Grading…" : "Submit for feedback"}</button>
+          </div>
         </section>
       </div>
     </div>

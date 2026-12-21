@@ -20,7 +20,7 @@ export default function Feedback({ result, items, time, onNext, onDone }: { resu
     <ul style={{ margin: 0, paddingLeft: 20, fontSize: 15, color: "var(--color-secondary)" }}>{xs.map((x) => <li key={x}>{x}</li>)}</ul></div>;
   return <>
     <Steps at={3} labels={labels} />
-    <div className="split">
+    <div className="split fb">
       <div className="main">
         <section className="sticker hero stack" aria-labelledby="fb">
           <h1 id="fb" style={{ fontSize: 26, lineHeight: 1.3 }}>{scoreHeadline(result.scores)}</h1>
