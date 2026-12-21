@@ -97,3 +97,15 @@ describe("Practice submit", () => {
     expect(screen.getByText("Pick your top three, in order (2/3)")).toBeTruthy();
   });
 });
+
+describe("Ask the coach beside Submit", () => {
+  it("opens the coach from the button next to Submit", async () => {
+    const heard = vi.fn();
+    window.addEventListener("coach:open", heard);
+    stubApi({ "GET /practice/case": { scenario_id: "p1", type: "prioritization", focus_skill: "prio.tradeoffs", difficulty: "medium", public: { title: "T", context: "C", items: [], question: "Q" } } });
+    render(<Practice goProgress={() => {}} kind="prioritization" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Ask the coach" }));
+    expect(heard).toHaveBeenCalled();
+    window.removeEventListener("coach:open", heard);
+  });
+});

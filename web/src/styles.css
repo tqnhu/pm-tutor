@@ -401,3 +401,37 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
 .att.sc { border-color: var(--color-hairline); background: var(--color-paper); color: #38332C; align-items: baseline; }
 .att.sc b { font: 700 14px var(--font-serif); color: var(--color-ink); } .att.sc i { font: 400 11px var(--font-sans); color: var(--color-secondary); }
 .chev { flex: none; color: var(--color-secondary); }
+
+/* Practice case on phones, as drawn: top row with back and timer, one flat page, Ask the coach beside Submit, no tab bar */
+.plab, .askcoach { display: none; }
+@media (max-width: 700px) {
+  body:has(.submitbar) .tabbar, body:has(.submitbar) .coach-fab, body:has(.trow) .acct.top { display: none; }
+  body:has(.trow) .back { position: absolute; top: 8px; left: var(--space-screen); z-index: 2; font-size: 15px; }
+  .trow { order: -1; justify-content: flex-end; min-height: 44px; margin-top: -6px; }
+  .trow > .label, .tbar, .tdot { display: none; }
+  .tmr, .tmr.warn { border: 0; background: none; padding: 0; gap: 10px; }
+  .ttime { margin: 0; font: 700 20px var(--font-serif); }
+  .tmr.warn .ttime { color: var(--color-brick-text); }
+  .tmr .ibtn { margin: 0; }
+  .tmr .ibtn:first-of-type { width: auto; height: 44px; padding: 0 14px; border: 1.5px solid var(--color-ink); border-radius: 999px; gap: 6px; font: 700 14px var(--font-serif); }
+  .tmr .ibtn:first-of-type svg { display: none; }
+  .plab { display: inline; }
+  .steps { gap: 4px 16px; font: 500 12px var(--font-sans); letter-spacing: .13em; text-transform: uppercase; }
+  .steps li { padding-bottom: 3px; }
+  .steps li[aria-current="step"] { color: var(--color-ink); font-weight: 700; text-decoration: none; border-bottom: 2px solid var(--color-green); }
+  .t3strip { display: none; }
+  .split > .sheet.main, .split > .side > .sheet:has(.submitbar) { background: none; border: 0; box-shadow: none; padding: 0; }
+  .split > .side > .sheet:has(.submitbar) { padding-bottom: 150px; }
+  .split { gap: 14px; }
+  .split > .main { gap: 14px; }
+  .item { padding: 10px 14px; gap: 12px; min-height: 0; }
+  .item[aria-pressed="true"] { padding: 9px 13px; }
+  .rank { width: 32px; height: 32px; font-size: 16px; }
+  .item .serif { font-size: 17px !important; }
+  .split > .side > .sheet:has(.submitbar) > div:first-child { display: flex; flex-direction: column; gap: 10px; }
+  .askq { order: -1; font: italic 17px/1.4 var(--font-serif) !important; color: var(--color-ink); margin: 0 !important; }
+  .asklabel { font: 600 12px var(--font-sans) !important; letter-spacing: .13em; text-transform: uppercase; color: var(--color-secondary); margin: 0; }
+  .submitbar { bottom: 0; padding: 12px var(--space-screen) max(14px, env(safe-area-inset-bottom)); background: var(--color-paper); border-top: 1px solid var(--color-hairline); }
+  .subrow { display: flex; gap: 12px; } .subrow > * { flex: 1; min-height: 54px; }
+  .askcoach { display: inline-flex; align-items: center; justify-content: center; }
+}

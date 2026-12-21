@@ -37,6 +37,7 @@ function CoachDock() {
   const input = useRef<HTMLInputElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const ctx = ref.current;
+  useEffect(() => { const on = () => setOpen(true); window.addEventListener("coach:open", on); return () => window.removeEventListener("coach:open", on); }, []);
 
   useEffect(() => { document.body.classList.toggle("coach-open", open && key !== ""); return () => document.body.classList.remove("coach-open"); }, [open, key]);
   useEffect(() => {
