@@ -3,9 +3,43 @@
 """
 import base64
 import json
+import logging
 import os
 import re
+import sys
 import uuid
+
+
+log = logging.getLogger("pm_tutor.usage")
+log.setLevel(logging.INFO)  # visible without config; on Cloud Run/Vercel stderr lines land in the logs
+if not logging.getLogger().handlers and not log.handlers:
+    log.addHandler(logging.StreamHandler())
+
+
+class UsageLog:
+    """Wraps any model client and logs input/output tokens for every call, labelled with the calling
+    function (e.g. turn, _t_grade_answer, ask_json's caller). Totals per label are kept in .totals."""
+
+    def __init__(self, llm):
+        self.llm, self.totals = llm, {}
+
+    def __getattr__(self, name):
+        return getattr(self.llm, name)
+
+    def create(self, **kw):
+        resp = self.llm.create(**kw)
+        f = sys._getframe(1)
+        if f.f_code.co_name == "ask_json":  # the real caller is one frame up
+            f = f.f_back
+        label = f.f_code.co_name
+        u = resp.get("usage") or {}
+        t = self.totals.setdefault(label, {"calls": 0, "input": 0, "output": 0})
+        t["calls"] += 1
+        t["input"] += u.get("input", 0)
+        t["output"] += u.get("output", 0)
+        log.info("llm_usage label=%s input=%s output=%s msgs=%s tools=%s", label, u.get("input", 0),
+                 u.get("output", 0), len(kw.get("messages", [])), bool(kw.get("tools")))
+        return resp
 
 
 def text_of(resp: dict) -> str:
@@ -123,7 +157,7 @@ def make_llm():
     """LLM_BACKEND=gemini (default, Gemini API key) or gemini-vertex (Vertex AI service account)."""
     backend = os.environ.get("LLM_BACKEND", "gemini")
     if backend == "gemini":
-        return GeminiLLM()
+        return UsageLog(GeminiLLM())
     if backend == "gemini-vertex":
-        return GeminiLLM(vertex=True)
+        return UsageLog(GeminiLLM(vertex=True))
     raise RuntimeError(f"Unknown LLM_BACKEND {backend!r}: use gemini or gemini-vertex.")

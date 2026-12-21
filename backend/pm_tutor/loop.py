@@ -51,6 +51,37 @@ def fit(messages: list[dict], limit: int = MAX_STATE_BYTES) -> list[dict]:
     return ms
 
 
+def compact(messages: list[dict], keep: int = 100) -> list[dict]:
+    """Shrink tool results from earlier turns. The model only needs their ids and short facts; long
+    fields (scenario text, grading detail) stay in the store and are re-read by tools when needed.
+    The current turn, which starts at the last learner message, is left untouched."""
+    starts = [i for i, m in enumerate(messages) if m["role"] == "user" and isinstance(m["content"], str)]
+    if len(starts) < 2:
+        return messages
+    out = list(messages)
+    for i in range(starts[-1]):
+        m = out[i]
+        if m["role"] != "user" or isinstance(m["content"], str):
+            continue
+        blocks = []
+        for b in m["content"]:
+            if b.get("type") == "tool_result" and not b.get("compact"):
+                try:
+                    body = json.loads(b["content"])
+                except (TypeError, ValueError):
+                    body = None
+                if isinstance(body, dict):
+                    small = {k: v for k, v in body.items()
+                             if not isinstance(v, (dict, list)) and len(str(v)) <= keep}
+                    small["_trimmed"] = sorted(set(body) - set(small))
+                    b = {**b, "content": json.dumps(small, default=str), "compact": True}
+                elif isinstance(b["content"], str) and len(b["content"]) > keep * 3:
+                    b = {**b, "content": b["content"][:keep * 3] + " ...[trimmed]", "compact": True}
+            blocks.append(b)
+        out[i] = {**m, "content": blocks}
+    return out
+
+
 class Tutor:
     def __init__(self, llm, store, learner_id, max_steps=12, state=None):
         self.llm, self.store, self.learner_id, self.max_steps = llm, store, learner_id, max_steps
@@ -80,6 +111,7 @@ class Tutor:
         self.messages.append({"role": "user", "content": user_text})
         self._log("learner", user_text)
         pushbacks = 0
+        self.messages = compact(self.messages)
 
         for _ in range(self.max_steps):
             resp = self.llm.create(system=SYSTEM, messages=self.messages,
