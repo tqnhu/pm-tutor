@@ -76,7 +76,7 @@ export default function Written({ kind, c, text, parts, setText, setPart, busy, 
               placeholder={kind === "strategy" ? "Start with your answer in one sentence. Then name the assumptions and what you would leave out." : "List the problems, say why each one matters, and what you would change."} />}
         <p className="aside" style={{ margin: 0, fontSize: 14 }}>{words(total)} words &middot; draft saved on this device{ready ? "." : kind === "prd" ? ". Fill all four boxes to submit." : ". Write a few sentences to submit."}</p>
         {err && <p className="err" role="alert">{err}</p>}
-        <button className="btn" disabled={!ready || busy} onClick={submit}>{busy ? "Grading…" : "Submit for feedback"}</button>
+        <button className="btn" disabled={!ready || busy} onClick={submit}>{busy ? "Grading…" : "Submit answer"}</button>
       </section>
       <section className="sticker stack" aria-label="What you are scored on"><Label>You are scored on</Label>
         <ol className="aside" style={{ margin: 0, paddingLeft: 20, fontSize: 15, fontStyle: "normal" }}>{SCORED[kind].map((s) => <li key={s}>{s}</li>)}</ol>

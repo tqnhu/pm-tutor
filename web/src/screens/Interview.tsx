@@ -43,17 +43,17 @@ export default function Interview({ onChange }: { onChange: () => void }) {
           <p className="aside" style={{ margin: "0 0 6px" }}>Optional. A goal tells the tutor what to practise and when.</p>
           <GoalForm initial={goal} onSaved={() => { setEditing(false); load(); onChange(); }} onSkip={goal ? () => setEditing(false) : undefined} skipLabel="Cancel" />
         </section>
-      : <section className="sticker hero stack goalcard" aria-labelledby="gh">
-          <h1 id="gh">{goal.role}</h1>
-          <p className="aside" style={{ margin: 0 }}>{goal.interview_date && days !== null
-            ? days < 0 ? `Your interview date, ${fmtDate(parseDay(goal.interview_date))}, has passed.` : days === 0 ? "Your interview is today." : `Interview on ${fmtDate(parseDay(goal.interview_date))}. ${days} day${days === 1 ? "" : "s"} left.`
-            : "No date set yet, so there is no countdown."}</p>
+      : <section className="sheet stack goalcard" aria-labelledby="gh">
+          <h1 className="pagetitle">Interview prep</h1>
+          <div className="goalrow"><h2 id="gh" style={{ fontSize: 24, margin: 0 }}>{days !== null && days !== undefined && days >= 0 ? (days === 0 ? "Interview today" : `${days} day${days === 1 ? "" : "s"} to go`) : goal.role}</h2>
+            <button className="link" style={{ color: "var(--color-green-text)" }} onClick={() => setEditing(true)}>Change goal</button></div>
+          <p className="aside" style={{ margin: 0 }}>{goal.role}{goal.interview_date ? `, ${parseDay(goal.interview_date).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}` : ""}</p>
+          {(!goal.interview_date || days === null || days < 0) && <p className="aside" style={{ margin: 0 }}>{goal.interview_date && days !== null ? `Your interview date, ${fmtDate(parseDay(goal.interview_date))}, has passed.` : "No date set yet, so there is no countdown."}</p>}
           {crunchFrom && days !== null && days >= 0 && <p className="dot" style={{ margin: 0 }}>{days <= crunch ? "Practice is interview skills only now" : `From ${fmtDate(crunchFrom)}: interview skills only`}</p>}
-          <div className="actions"><button className="btn2" onClick={() => setEditing(true)}>Edit goal</button></div>
         </section>}
 
     {plan && <section className="sheet plan" aria-labelledby="pl">
-      <h2 id="pl" style={{ fontSize: 26 }}>Countdown plan</h2>
+      <h2 id="pl" style={{ fontSize: 26 }}>Your plan</h2>
       <div className="calwrap"><div className={`cal${allDays ? " all" : ""}`} role="list">
         {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="label calhead" aria-hidden="true">{d}</div>)}
         {Array.from({ length: pad }, (_, i) => <div key={`p${i}`} className="pad" aria-hidden="true" />)}
@@ -62,7 +62,7 @@ export default function Interview({ onChange }: { onChange: () => void }) {
       </div></div>
       {shown.length > 7 && <button className="link showall" aria-expanded={allDays} onClick={() => setAllDays((v) => !v)}>{allDays ? "Show fewer days" : `Show all ${shown.length} days`}</button>}
       {plan.length > shown.length && <p className="aside" style={{ fontSize: 15 }}>{plan.length - shown.length} more days until the interview.</p>}
-      <p className="aside" style={{ fontSize: 15 }}>Built from your date and your scores: due skills first, then the weakest, and skills above 80% drop out. Mocks rotate through the kinds you have tried least. It is not saved, so it moves as your scores change.</p>
+      <p className="aside" style={{ fontSize: 15 }}>Built from your date and scores: due skills first, then the weakest, and skills above 80% drop out. Mocks rotate through the kinds you have tried least. It is not saved, so it moves as your scores change.</p>
     </section>}
 
     <div className="split mockrow" style={{ alignItems: "flex-start", gap: 28 }}>
@@ -73,7 +73,7 @@ export default function Interview({ onChange }: { onChange: () => void }) {
           <legend className="label" style={{ padding: 0, marginBottom: 8 }}>Kind</legend>
           <div className="chips">{MOCK_KINDS.map((k) => <button type="button" key={k.id} className="chip" aria-pressed={kind === k.id} onClick={() => setKind(k.id)}>{k.label}</button>)}</div>
         </fieldset>
-        <div className="actions"><button className="btn inline" onClick={() => setMock(true)}>Start mock interview</button></div>
+        <div className="actions startbar"><button className="btn inline" onClick={() => setMock(true)}>Start {MOCK_KINDS.find((k) => k.id === kind)?.label.toLowerCase()} mock</button></div>
       </section>
       <section className="sheet" aria-labelledby="rd" style={{ flex: "1 1 380px" }}>
         <h2 id="rd" style={{ fontSize: 26 }}>Readiness: weakest first</h2>

@@ -334,4 +334,28 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
   .app { margin-left: 232px; max-width: none; padding: 40px 48px 64px; }
   .app > * { max-width: 1100px; width: 100%; }
 }
-@media (max-width: 899px) { body:has(.submitbar) .coach-fab { bottom: 160px; } }
+@media (max-width: 899px) { body:has(.submitbar, .startbar) .coach-fab { bottom: 160px; } }
+
+/* Rebuilt from the Field Journal mockups */
+.label.green { color: var(--color-green-text); }
+.pickfoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pagetitle { margin: 0; }
+.goalrow { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.sheetwrap { position: fixed; inset: 0; z-index: 30; background: rgba(34, 35, 34, .45); display: flex; align-items: flex-end; justify-content: center; }
+.leave { width: 100%; max-width: 430px; box-sizing: border-box; background: var(--color-sticker); border-radius: 22px 22px 0 0; padding: 28px var(--space-screen) max(28px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; }
+.leaveacts { display: flex; gap: 12px; } .leaveacts > * { flex: 1; }
+@media (max-width: 899px) {
+  /* Practice case: one column, as drawn. The case types live on the Practice list. */
+  .switch { display: none; }
+  .split > .side > .sticker[aria-labelledby="top3"] { display: none; }
+  /* Progress: flat rows with hairlines, the pick first, no stat tiles */
+  .stats { display: none; }
+  .skill.plate { background: none; box-shadow: none; border: 0; border-bottom: 1px solid var(--color-hairline); border-radius: 0; padding: 12px 0; }
+  /* Interview prep: Start pinned above the tab bar */
+  .startbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 76px; width: 100%; max-width: 430px; box-sizing: border-box; z-index: 6; padding: 14px var(--space-screen) 10px; background: linear-gradient(to bottom, transparent, var(--color-paper) 28%); }
+  .startbar .btn { width: 100%; }
+  /* Tab bar as drawn: plain serif labels, a green squiggle under the current tab */
+  .tab { font-weight: 400; }
+  .tab[aria-current="page"] { font-weight: 700; }
+  .tab[aria-current="page"] svg { color: var(--color-green); }
+}

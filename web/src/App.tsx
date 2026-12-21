@@ -3,7 +3,7 @@ import GoalForm from "./components/GoalForm";
 import History from "./screens/History";
 import Interview from "./screens/Interview";
 import Mock from "./screens/Mock";
-import Practice from "./screens/Practice";
+import Practice, { hasDraft } from "./screens/Practice";
 import PracticeHome from "./screens/PracticeHome";
 import Today from "./screens/Today";
 import Progress from "./screens/Progress";
@@ -66,6 +66,7 @@ function SignIn() {
 
 function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null }) {
   const [tab, setTab] = useState<Tab>("Today");
+  const [leaving, setLeaving] = useState(false);
   const [kind, setKind] = useState<PracticeKind | null>(null); // null shows the list of case types
   const [pushRun, setPushRun] = useState(0); // bumping it starts a fresh pushback exercise
   const [week, setWeek] = useState<number | null>(null);
@@ -119,7 +120,7 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
       {tab === "Today" && <Today go={{ practice: (k) => { setKind(k); go("Practice"); }, interview: () => go("Interview prep"), progress: () => go("Progress") }} />}
       {tab === "Practice" && !kind && <PracticeHome onPick={setKind} />}
       {tab === "Practice" && kind && <>
-        <button className="link back" onClick={() => setKind(null)}>&larr; Practice</button>
+        <button className="link back" onClick={() => (hasDraft(kind) ? setLeaving(true) : setKind(null))}>&larr; Practice</button>
         <div className="switch" role="group" aria-label="Case type">
           {PRACTICE_KINDS.map(({ id, label }) =>
             <button key={id} aria-pressed={kind === id} onClick={() => setKind(id)}>{label}</button>)}
@@ -133,6 +134,12 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
       {tab === "History" && <History onRetake={(c) => { setKind(c.type); go("Practice"); }} onNew={(k) => { setKind(k as PracticeKind); go("Practice"); }} />}
       {out && <p className="mobile-only" style={{ textAlign: "center" }}><button className="link" onClick={out}>Sign out</button></p>}
     </main>
+    {leaving && <div className="sheetwrap" onClick={() => setLeaving(false)}>
+      <div className="leave" role="dialog" aria-modal="true" aria-labelledby="lv" onClick={(e) => e.stopPropagation()}>
+        <h2 id="lv" style={{ fontSize: 24, margin: 0 }}>Leave this case?</h2>
+        <p style={{ margin: 0, fontSize: 17, lineHeight: 1.5 }}>Your answer so far is kept as a draft, and the timer keeps its place. You can pick the case up from Practice.</p>
+        <div className="leaveacts"><button className="btn2" onClick={() => { setLeaving(false); setKind(null); }}>Leave</button><button className="btn" autoFocus onClick={() => setLeaving(false)}>Keep writing</button></div>
+      </div></div>}
     <nav className="tabbar" aria-label="Main">
       {TABS.map((t) => <button key={t} className="tab" aria-current={t === tab ? "page" : undefined} onClick={() => go(t)}>{t === "Interview prep" ? "Interview" : t}{t === tab && <Squiggle />}</button>)}
     </nav>

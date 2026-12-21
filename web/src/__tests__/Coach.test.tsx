@@ -91,7 +91,7 @@ describe("Coach dock in Practice", () => {
       "POST /practice/c1/submit": { type: "strategy", feedback: "A firm recommendation.", scores, coach_asks: 2, answer_key: { strong_points: ["Commits to one option"], pitfalls: [] } } });
     openPractice();
     await userEvent.type(await screen.findByRole("textbox"), DRAFT + " The churn is low, so the plan is sound.");
-    await userEvent.click(screen.getByRole("button", { name: "Submit for feedback" }));
+    await userEvent.click(screen.getByRole("button", { name: "Submit answer" }));
     expect(await screen.findByText(/You asked the coach 2 times on this case/)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: /Coach/ }));
     expect(await within(dock()).findByText(/your answer, the score and the key/)).toBeTruthy();
@@ -109,7 +109,7 @@ describe("Coach dock in Interview prep", () => {
       "GET /progress": progress, "GET /coach": thread({ phase: "plan" }),
       "POST /coach": { reply: "Do a short review.", hint: null, asks: 1, left_today: 19, phase: "plan" } });
     render(<CoachProvider><Interview onChange={() => {}} /></CoachProvider>);
-    await screen.findByRole("heading", { name: "Senior PM" });
+    await screen.findByRole("heading", { name: "10 days to go" });
     await userEvent.click(screen.getByRole("button", { name: "Coach" }));
     await userEvent.click(await within(dock()).findByRole("button", { name: "I only have 15 minutes today" }));
     expect(await within(dock()).findByText("Do a short review.")).toBeTruthy();

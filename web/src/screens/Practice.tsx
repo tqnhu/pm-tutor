@@ -129,13 +129,13 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
             : <li key={i} className="empty"><b>{i + 1}</b>{i === picks.length ? "Choose an item" : "\u2013"}</li>)}</ol>
         </section>
         <section className="sheet stack" aria-labelledby="why-h">
-          <div><h2 id="why-h" style={{ fontSize: 26 }}>Why this order?</h2><p className="aside" style={{ fontSize: 16, marginTop: 4 }}>What are you leaving out, and what does it cost?</p></div>
+          <div><h2 id="why-h" style={{ fontSize: 26 }}>Write your answer</h2><p className="aside" style={{ fontSize: 16, marginTop: 4 }}>{state.case.public.question ?? "What are you leaving out, and what does it cost?"}</p></div>
           <textarea id="why-text" value={why} onChange={(e) => update({ why: e.target.value })} rows={6} maxLength={3000} aria-labelledby="why-h" placeholder="Name the trade-off. What did you leave out, and why?" />
           <p className="aside" style={{ margin: 0, fontSize: 14 }}>{why.trim().split(/\s+/).filter(Boolean).length} words &middot; draft saved on this device{why.trim().length < 20 ? ". Write a sentence or two to submit." : "."}</p>
           {err && <p className="err" role="alert">{err}</p>}
           <div className="submitbar">
             {!ready && <p className="aside" id="why-not" style={{ margin: 0, fontSize: 14 }}>{submitHint(picks.length, why)}</p>}
-            <button className="btn" aria-describedby={ready ? undefined : "why-not"} disabled={!ready || busy === "submit"} onClick={submit}>{busy === "submit" ? "Grading…" : "Submit for feedback"}</button>
+            <button className="btn" aria-describedby={ready ? undefined : "why-not"} disabled={!ready || busy === "submit"} onClick={submit}>{busy === "submit" ? "Grading…" : "Submit answer"}</button>
           </div>
         </section>
       </div>

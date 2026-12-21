@@ -33,7 +33,7 @@ describe("Strategy, PRD and spot-the-flaw cases", () => {
   it("needs a few sentences before a strategy answer can be sent, and sends it as written", async () => {
     const calls = stubApi({ "POST /practice/case": cases.strategy, "POST /practice/c1/submit": { type: "strategy", feedback: "A firm recommendation.", scores, answer_key: { strong_points: ["Commits to one option"], pitfalls: ["Lists options only"] } } });
     open("strategy");
-    const submit = (await screen.findByRole("button", { name: "Submit for feedback" })) as HTMLButtonElement;
+    const submit = (await screen.findByRole("button", { name: "Submit answer" })) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
     const text = "I would hold the price and double down on the agency niche, because the churn is low.";
     await userEvent.type(screen.getByRole("textbox"), text);
@@ -52,7 +52,7 @@ describe("Strategy, PRD and spot-the-flaw cases", () => {
     await screen.findByRole("heading", { name: "Reminders" });
     expect(screen.getByText(/Customers keep asking for reminders/)).toBeTruthy();
     const boxes = ["Problem", "Goal and success measure", "Non-goals", "Proposed solution"].map((n) => screen.getByLabelText(n) as HTMLTextAreaElement);
-    const submit = screen.getByRole("button", { name: "Submit for feedback" }) as HTMLButtonElement;
+    const submit = screen.getByRole("button", { name: "Submit answer" }) as HTMLButtonElement;
     const fill = ["Agency leads miss deadlines.", "Cut missed deadlines by 20% in Q2.", "No SMS, no recurring rules.", "Email reminders a day before."];
     for (let i = 0; i < 3; i++) await userEvent.type(boxes[i], fill[i]);
     expect(submit.disabled).toBe(true); // the fourth box is still empty
@@ -80,7 +80,7 @@ describe("Strategy, PRD and spot-the-flaw cases", () => {
     open("critique");
     expect(await screen.findByText("B won after 3 days, during a sale.")).toBeTruthy();
     await userEvent.type(screen.getByRole("textbox"), "The test is too short and ran during a sale, so the result may not hold.");
-    await userEvent.click(screen.getByRole("button", { name: "Submit for feedback" }));
+    await userEvent.click(screen.getByRole("button", { name: "Submit answer" }));
     expect(await screen.findByText("Ran during a sale")).toBeTruthy();
     expect(screen.getByText("Traffic was unusual")).toBeTruthy();
     expect(screen.getByText("Run two full weeks")).toBeTruthy();
