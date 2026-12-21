@@ -21,7 +21,7 @@ export default function Interview({ onChange }: { onChange: () => void }) {
   const planText = useMemo(() => {
     const goal = gs?.goal, d = gs?.days_left;
     if (!skills || !goal?.interview_date || d === null || d === undefined || d < 0) return null;
-    return buildPlan(goal.interview_date, skills, mocks).slice(0, 14).map((x) => `${fmtDate(x.date)}${x.today ? " (today)" : ""}: ${x.label}${x.note ? ` (${x.note})` : ""}`).join("\n");
+    return buildPlan(goal.interview_date, skills, mocks, new Date(), goal.days).slice(0, 14).map((x) => `${fmtDate(x.date)}${x.today ? " (today)" : ""}: ${x.label}${x.note ? ` (${x.note})` : ""}`).join("\n");
   }, [gs, skills, mocks]);
   useCoach(planText !== null && !mock ? { phase: "plan", label: "Your interview plan", plan: planText } : null);
   if (err) return <p className="err">Could not load interview prep: {err}</p>;
@@ -30,7 +30,7 @@ export default function Interview({ onChange }: { onChange: () => void }) {
 
   const weakest = [...skills].sort((a, b) => a.mastery - b.mastery);
   const { goal, days_left: days, crunch_days: crunch } = gs;
-  const plan = goal?.interview_date && days !== null && days >= 0 ? buildPlan(goal.interview_date, skills, mocks) : null;
+  const plan = goal?.interview_date && days !== null && days >= 0 ? buildPlan(goal.interview_date, skills, mocks, new Date(), goal.days) : null;
   const crunchFrom = goal?.interview_date ? new Date(parseDay(goal.interview_date).getTime() - crunch * 86400000) : null;
   const shown = plan ? plan.slice(0, 28) : [];
   const lead = shown.length ? shown[0].date.getDay() : 0; // Sunday = 0; the grid starts on Monday

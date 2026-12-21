@@ -1,4 +1,4 @@
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import GoalForm from "../components/GoalForm";
@@ -23,7 +23,7 @@ describe("GoalForm", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save goal" }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
     expect(calls).toHaveLength(1);
-    expect(calls[0].body).toEqual({ role: "Senior PM", level: "Senior", interview_date: "2027-01-09" });
+    expect(calls[0].body).toEqual({ role: "Senior PM", level: "Senior", interview_date: "2027-01-09", focus: "interview", days: [0, 1, 2, 3, 4], minutes: 20 });
   });
 
   it("shows the server's reason and does not report saved when it is refused", async () => {
@@ -44,5 +44,37 @@ describe("GoalForm", () => {
     expect(screen.getByRole("button", { name: "Senior" }).getAttribute("aria-pressed")).toBe("true");
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onSkip).toHaveBeenCalled();
+  });
+
+  it("sends the chosen practice days and minutes, and keeps at least one day", async () => {
+    const calls = stubApi({ "PUT /goal$": saved });
+    render(<GoalForm onSaved={() => {}} />);
+    await userEvent.type(screen.getByLabelText("Role"), "PM");
+    await userEvent.click(screen.getByRole("button", { name: "Saturday" }));
+    await userEvent.click(screen.getByRole("button", { name: "Monday" }));
+    await userEvent.click(within(screen.getByRole("group", { name: "Minutes a day" })).getByRole("button", { name: "30" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save goal" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].body).toMatchObject({ days: [1, 2, 3, 4, 5], minutes: 30 });
+    for (const d of ["Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]) await userEvent.click(screen.getByRole("button", { name: d }));
+    expect(screen.getByRole("button", { name: "Saturday" }).getAttribute("aria-pressed")).toBe("true"); // the last day cannot be switched off
+  });
+
+  it("general skills needs no role or date", async () => {
+    const calls = stubApi({ "PUT /goal$": saved });
+    render(<GoalForm onSaved={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "General skills" }));
+    expect(screen.queryByLabelText("Role")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Save goal" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].body).toMatchObject({ role: "", interview_date: "", focus: "general" });
+  });
+
+  it("counts the sessions up to the interview", async () => {
+    stubApi({});
+    render(<GoalForm onSaved={() => {}} />);
+    const d = new Date(); d.setDate(d.getDate() + 14);
+    fireEvent.change(screen.getByLabelText(/Interview date/), { target: { value: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` } });
+    expect(screen.getByText(/About 10 sessions/)).toBeTruthy(); // two weeks of Monday to Friday
   });
 });

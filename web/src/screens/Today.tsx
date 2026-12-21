@@ -23,7 +23,7 @@ export default function Today({ go }: { go: Go }) {
   const days = goal?.days_left, g = goal?.goal;
   const goalLine = g && days !== null && days !== undefined && days >= 0
     ? `Goal: ${g.role}${g.interview_date ? `, interview on ${fmtDate(parseDay(g.interview_date))}` : ""}. ${days === 0 ? "Today is the day." : `${days} day${days === 1 ? "" : "s"} to go.`}` : "";
-  const mins = pick.kind === "mock" ? 15 : suggestedFor(pick.kind);
+  const mins = Math.min(pick.kind === "mock" ? 15 : suggestedFor(pick.kind), goal?.goal?.minutes ?? 99);
   const what = pick.kind === "mock" ? "mock interview" : "case";
   return <>
     <div className="stack" style={{ gap: 6 }}>

@@ -38,7 +38,7 @@ const SKILL_DROPS_AT = 80; // above this a skill is strong enough to leave out o
  * 80% drop out. Every third working day is a mock, rotating through the kinds tried least. A rest day follows
  * every three days, then a light review the day before and the interview itself. Each day says why it is there.
  * Deterministic from its inputs, and nothing is stored: it moves as the scores move. */
-export function buildPlan(interviewDate: string, skills: Skill[], mocks: Record<string, number>, now = new Date()): PlanDay[] {
+export function buildPlan(interviewDate: string, skills: Skill[], mocks: Record<string, number>, now = new Date(), days?: number[]): PlanDay[] {
   const today = startOfDay(now), end = parseDay(interviewDate);
   const total = Math.round((end.getTime() - today.getTime()) / DAY);
   const need = skills.filter((s) => s.mastery < SKILL_DROPS_AT);
@@ -51,7 +51,8 @@ export function buildPlan(interviewDate: string, skills: Skill[], mocks: Record<
     const date = new Date(today.getTime() + i * DAY), t = i === 0;
     if (i === total) { out.push({ date, label: "Interview day", note: "", kind: "day", today: t }); continue; }
     if (i === total - 1 && total > 1) { out.push({ date, label: "Light review", note: "no new material", kind: "review", today: t }); continue; }
-    if (i % 4 === 3) { out.push({ date, label: "Rest", note: "", kind: "rest", today: t }); continue; }
+    if (days && !days.includes((date.getDay() + 6) % 7)) { out.push({ date, label: "Rest", note: "not a practice day", kind: "rest", today: t }); continue; }
+    if (!days && i % 4 === 3) { out.push({ date, label: "Rest", note: "", kind: "rest", today: t }); continue; }
     if (work++ % 3 === 1 || !order.length) {
       const k = kinds[nextMock++ % kinds.length], tried = mocks[k.id] ?? 0;
       out.push({ date, label: `Mock: ${k.label}`, note: tried === 0 ? "not tried yet" : weakest ? `weakest area: ${weakest.name.toLowerCase()}` : `tried ${tried} time${tried === 1 ? "" : "s"}`, kind: "mock", today: t, mock: k.id });
@@ -78,4 +79,12 @@ export function scoreHeadline(scores: { name: string; score: number }[]): string
   if (scores.length === 1) return `${scores[0].name}: ${scores[0].score} of 5.`;
   if (hi.score === lo.score) return `Even across all ${scores.length} skills.`;
   return `Strongest: ${shortSkill(hi.name)}. Work on: ${shortSkill(lo.name)}.`;
+}
+
+/** How many practice sessions fit between today and the interview on the chosen weekdays (Monday = 0). */
+export function sessionsBetween(interviewDate: string, days: number[], now = new Date()): number {
+  const today = startOfDay(now), total = Math.round((parseDay(interviewDate).getTime() - today.getTime()) / DAY);
+  let n = 0;
+  for (let i = 0; i < total; i++) if (days.includes((new Date(today.getTime() + i * DAY).getDay() + 6) % 7)) n++;
+  return n;
 }
