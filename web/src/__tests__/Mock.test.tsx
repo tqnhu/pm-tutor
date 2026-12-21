@@ -72,7 +72,7 @@ describe("Mock interview flow", () => {
     const sent = calls.filter((c) => c.path.endsWith("/answer")).map((c) => (c.body as { answer: string }).answer);
     expect(sent).toEqual(answers);
     await userEvent.click(screen.getByRole("button", { name: "Get my feedback" }));
-    expect(await screen.findByText("Every score is tied to words you wrote.")).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: /^(Strongest: .+\. Work on: .+\.|Even across all \d+ skills\.)$/ })).toBeTruthy();
     expect(localStorage.getItem("pm-tutor.mock.me")).toBeNull(); // graded, so nothing left to resume
     await userEvent.click(screen.getByRole("button", { name: "Back to interview prep" }));
     expect(onExit).toHaveBeenCalled();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Skill } from "../api";
-import { ago, buildPlan, daysFrom, nextReview, parseDay } from "../lib";
+import { ago, buildPlan, daysFrom, nextReview, parseDay, scoreHeadline, shortSkill } from "../lib";
 
 const NOW = new Date(2026, 11, 20, 15, 0); // 20 Dec 2026, mid-afternoon, local time
 const at = (days: number) => new Date(2026, 11, 20 + days, 9, 0).toISOString();
@@ -100,5 +100,21 @@ describe("buildPlan", () => {
     expect(none.filter((d) => d.kind === "skill")).toHaveLength(0);
     const allStrong = buildPlan(date, skills.map((s) => ({ ...s, mastery: 90, due: false })), {}, NOW);
     expect(allStrong.some((d) => d.kind === "skill")).toBe(true);
+  });
+});
+
+describe("scoreHeadline", () => {
+  it("names the strongest skill and the one to work on", () => {
+    expect(scoreHeadline([{ name: "Evidence weighting", score: 4 }, { name: "Saying no", score: 2 }, { name: "Scope", score: 3 }]))
+      .toBe("Strongest: evidence weighting. Work on: saying no.");
+  });
+  it("drops a group prefix and keeps acronyms", () => {
+    expect(shortSkill("Interview: Concrete specifics")).toBe("concrete specifics");
+    expect(shortSkill("PRD scope")).toBe("PRD scope");
+  });
+  it("says so when every score is the same, and handles one skill", () => {
+    expect(scoreHeadline([{ name: "A", score: 3 }, { name: "B", score: 3 }])).toBe("Even across all 2 skills.");
+    expect(scoreHeadline([{ name: "A", score: 3 }])).toBe("A: 3 of 5.");
+    expect(scoreHeadline([])).toBe("");
   });
 });

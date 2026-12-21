@@ -56,3 +56,19 @@ export function buildPlan(interviewDate: string, skills: Skill[], mocks: Record<
   }
   return out;
 }
+
+/** "Interview: Concrete specifics" -> "concrete specifics". Drops a group prefix and lowercases a plain first word (acronyms stay). */
+export function shortSkill(name: string): string {
+  const s = name.includes(": ") ? name.slice(name.indexOf(": ") + 2) : name;
+  return /^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s;
+}
+
+/** A result headline taken from the scores: the strongest skill and the one to work on. */
+export function scoreHeadline(scores: { name: string; score: number }[]): string {
+  if (scores.length === 0) return "";
+  const hi = scores.reduce((a, b) => (b.score > a.score ? b : a));
+  const lo = scores.reduce((a, b) => (b.score < a.score ? b : a));
+  if (scores.length === 1) return `${scores[0].name}: ${scores[0].score} of 5.`;
+  if (hi.score === lo.score) return `Even across all ${scores.length} skills.`;
+  return `Strongest: ${shortSkill(hi.name)}. Work on: ${shortSkill(lo.name)}.`;
+}

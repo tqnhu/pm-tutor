@@ -1,6 +1,7 @@
 import { Item, Result } from "../api";
 import { Bar, Label, Steps } from "../components/ui";
 import { clockText } from "../timer";
+import { scoreHeadline } from "../lib";
 import { LABELS } from "./Written";
 
 export type TimeUsed = { secs: number; suggestedMin: number; stopped: boolean };
@@ -22,14 +23,13 @@ export default function Feedback({ result, items, time, onNext, onDone }: { resu
     <div className="split">
       <div className="main">
         <section className="sticker hero stack" aria-labelledby="fb">
-          <Label>Your feedback</Label>
-          <h1 id="fb" style={{ fontSize: 26, lineHeight: 1.3 }}>Scored against a rubric, with your own words as evidence.</h1>
+          <h1 id="fb" style={{ fontSize: 26, lineHeight: 1.3 }}>{scoreHeadline(result.scores)}</h1>
           {time && <p className={`timeline${timeLine(time).over ? " over" : ""}`}>{timeLine(time).text}</p>}
           <p className="lead" style={{ whiteSpace: "pre-wrap" }}>{result.feedback}</p>
           {!!result.coach_asks && <p className="aside" style={{ margin: 0, fontSize: 14 }}>You asked the coach {result.coach_asks} time{result.coach_asks === 1 ? "" : "s"} on this case.</p>}
         </section>
         <section className="sheet stack" aria-label="The answer key">
-          <Label>The answer key</Label>
+          <h2 style={{ fontSize: 22 }}>The answer key</h2>
           {k.top3
             ? <><div className="serif" style={{ fontSize: 20 }}>{k.top3.map((id, i) => `${i + 1}. ${name(id)}`).join("  ·  ")}</div>
                 <p style={{ margin: 0, fontSize: 15, color: "var(--color-secondary)" }}>{k.rationale}</p></>

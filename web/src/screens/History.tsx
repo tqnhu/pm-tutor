@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { getHistory, HistoryItem } from "../api";
 import { Label, Pill } from "../components/ui";
 
-const TYPE: Record<string, string> = { prioritization: "Prioritization", interview: "Customer discovery", mock_interview: "Mock interview" };
+const TYPE: Record<string, string> = { prioritization: "Prioritization", interview: "Customer discovery", mock_interview: "Mock interview", strategy: "Strategy", prd: "Write a PRD", critique: "Spot the flaw", pushback: "Stakeholder pushback" };
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
 
 export default function History() {

@@ -80,6 +80,11 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
   return <>
     <Steps at={2} labels={["Read the case", "Rank and explain", "Get feedback"]} />
     {timerRow}
+    <div className="t3strip" role="group" aria-label="Your top three so far">
+      <span className="label">Your top 3</span>
+      {slots.map((id, i) => id ? <span key={i} className="t3pill"><b>{i + 1}</b><span>{name(id)}</span></span> : <span key={i} className="t3pill empty"><b>{i + 1}</b></span>)}
+      {picks.length === 3 && <button type="button" className="link" onClick={() => { const el = document.getElementById("why-text"); el?.scrollIntoView({ block: "center", behavior: "smooth" }); el?.focus({ preventScroll: true }); }}>Write why &darr;</button>}
+    </div>
     <div className="split">
       <section className="sheet main" aria-labelledby="case-title">
         <div className="stack" style={{ gap: 10 }}>
@@ -107,7 +112,7 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
         </section>
         <section className="sheet stack" aria-labelledby="why-h">
           <div><h2 id="why-h" style={{ fontSize: 26 }}>Why this order?</h2><p className="aside" style={{ fontSize: 16, marginTop: 4 }}>What are you leaving out, and what does it cost?</p></div>
-          <textarea value={why} onChange={(e) => update({ why: e.target.value })} rows={6} maxLength={3000} aria-labelledby="why-h" placeholder="Name the trade-off. What did you leave out, and why?" />
+          <textarea id="why-text" value={why} onChange={(e) => update({ why: e.target.value })} rows={6} maxLength={3000} aria-labelledby="why-h" placeholder="Name the trade-off. What did you leave out, and why?" />
           <p className="aside" style={{ margin: 0, fontSize: 14 }}>{why.trim().split(/\s+/).filter(Boolean).length} words &middot; draft saved on this device{why.trim().length < 20 ? ". Write a sentence or two to submit." : "."}</p>
           {err && <p className="err" role="alert">{err}</p>}
           <button className="btn" disabled={!ready || busy === "submit"} onClick={submit}>{busy === "submit" ? "Grading…" : "Submit for feedback"}</button>

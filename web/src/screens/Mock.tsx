@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useCoach } from "../coach/Coach";
 import { finishMock, LEARNER, mockAnswer, MockKind, MockResult, MOCK_KINDS, startMock, startPushback } from "../api";
 import { Bar, Label, Pill } from "../components/ui";
+import { scoreHeadline } from "../lib";
 import { MicButton, ReadAloudToggle, ReadControl } from "../components/Voice";
 import { join, useDictation, useReadAloud } from "../voice";
 
@@ -76,7 +77,7 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
   return <div className="split">
     <div className="main">
       <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>
-        <Label>{push ? "Stakeholder pushback" : "Interview preparation"}</Label>{!push && <Pill>{kindLabel(s.kind)}</Pill>}<Pill>{s.role}</Pill>
+        {!push && <Pill>{kindLabel(s.kind)}</Pill>}<Pill>{s.role}</Pill>
         <Pill live>{s.done ? (push ? `All ${MAX} sent` : `All ${MAX} answered`) : push ? `Reply ${n + 1} of ${MAX}` : `Answer ${n + 1} of ${MAX}`}</Pill>
       </div>
       {aloud.supported && !s.done && <div><ReadAloudToggle on={aloud.on} onChange={aloud.setOn} /></div>}
@@ -98,10 +99,10 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
             {err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}
             <div className="actions"><button className="btn inline" disabled={busy === "finish"} onClick={finish}>{busy === "finish" ? "Grading…" : "Get my feedback"}</button></div></section>
         : <section className="stack" aria-label="Your answer" style={{ gap: 10 }}>
-            <Label>{push ? "Your reply" : "Your answer"}</Label>
+            <label className="label" htmlFor="mock-answer">{push ? "Your reply" : "Your answer"}</label>
             {dict.listening
               ? <div className="vlive" role="textbox" aria-readonly="true" aria-label="What you are saying" aria-live="polite">{draft}{draft && dict.interim.trim() ? " " : ""}<span className="interim">{dict.interim.trim()}</span><span className="caret" aria-hidden="true" /></div>
-              : <textarea rows={6} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={push ? "Listen, hold your position with evidence, and say what the trade-off is." : "Be specific: what you did, what the numbers were, what happened next."} disabled={busy === "send"} />}
+              : <textarea id="mock-answer" rows={6} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={push ? "Listen, hold your position with evidence, and say what the trade-off is." : "Be specific: what you did, what the numbers were, what happened next."} disabled={busy === "send"} />}
             {dict.supported
               ? <div className="vtools"><MicButton listening={dict.listening} onStart={() => { aloud.stop(); dict.start(); }} onStop={dict.stop} label={draft.trim() ? "Add to your answer by voice" : "Answer by voice"} />
                   {dict.listening ? <span className="recnow"><i aria-hidden="true" />Listening…</span> : <span className="note2">{draft.trim() ? "Check the text and fix any mis-heard words, then send. Tap the mic to add more." : "Tap the mic and speak. You can still type."} Your browser may send your voice to its speech service.</span>}</div>
@@ -142,11 +143,11 @@ export function MockFeedback({ r, onDone, onAgain }: { r: MockResult; onDone: ()
   const weakest = [...r.scores].sort((a, b) => a.score - b.score)[0];
   const quotes = r.scores.map((s) => s.quote);
   return <>
-    <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}><Label>{push ? "Stakeholder pushback" : "Interview preparation"}</Label>{!push && <Pill>{kindLabel(r.kind)}</Pill>}<Pill live>{r.transcript.length} of {MAX} {push ? "replies" : "answers"} sent</Pill></div>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>{!push && <Pill>{kindLabel(r.kind)}</Pill>}<Pill live>{r.transcript.length} of {MAX} {push ? "replies" : "answers"} sent</Pill></div>
     <div className="split">
       <div className="main">
-        <section className="sticker hero stack" aria-labelledby="mf"><Label>Your feedback</Label>
-          <h1 id="mf" style={{ fontSize: 26, lineHeight: 1.3 }}>Every score is tied to words you wrote.</h1>
+        <section className="sticker hero stack" aria-labelledby="mf">
+          <h1 id="mf" style={{ fontSize: 26, lineHeight: 1.3 }}>{scoreHeadline(r.scores)}</h1>
           <p className="lead" style={{ whiteSpace: "pre-wrap" }}>{r.feedback}</p>
           <p className="aside" style={{ margin: 0, fontSize: 15 }}>The numbered marks show which words earned which score.</p></section>
         <section className="sheet stack" aria-label="Your answers" style={{ gap: 18 }}>

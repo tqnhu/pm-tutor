@@ -104,7 +104,7 @@ describe("signed in", () => {
     unmount();
     stubApi({ ...base(), "GET /goal": { goal: null, days_left: null, crunch_days: 14 } });
     render(<App />);
-    await screen.findByText(/Session \d+ this week/);
+    await screen.findByText("4 sessions this week");
     expect(screen.queryByRole("button", { name: /skip/i })).toBeNull();
   });
 });

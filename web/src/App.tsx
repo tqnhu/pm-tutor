@@ -35,8 +35,8 @@ function SignIn() {
       <div style={{ paddingBottom: 0 }} className="mobile-only"><Logo /></div>
       <section className="landing" aria-labelledby="h">
         <div>
-          <h1 id="h">Practise product management on <span className="wavy">real cases</span></h1>
-          <p className="lead" style={{ marginBottom: 28, fontSize: 19 }}>Work a case, then get scored on your own words.</p>
+          <h1 id="h">Practise product management, scored on <span className="wavy">your own words</span></h1>
+          <p className="lead" style={{ marginBottom: 28, fontSize: 19 }}>Work a case written for you, then see which of your words earned each score.</p>
           <div className="actions"><button className="btn inline" onClick={signIn}>Continue with Google</button>{!open && <button className="btn2" onClick={() => setOpen(true)}>Try a sample case, 2 minutes</button>}</div>
           <p className="aside" style={{ fontSize: 15 }}>Your practice is saved to your Google account, nothing else.</p>
           {err && <p className="err" role="alert">{err}</p>}
@@ -111,7 +111,7 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
       <nav className="topnav" aria-label="Main">
         {TABS.map((t) => <button key={t} aria-current={t === tab ? "page" : undefined} onClick={() => go(t)}>{t}</button>)}
       </nav>
-      <div className="who">{week !== null && <span>Session {week + 1} this week</span>}{out && <button className="link" onClick={out}>Sign out</button>}<span className="avatar" aria-hidden="true">{initial}</span></div>
+      <div className="who">{!!week && <span>{week} session{week === 1 ? "" : "s"} this week</span>}{out && <button className="link" onClick={out}>Sign out</button>}<span className="avatar" aria-hidden="true">{initial}</span></div>
     </header>
     <main className="app">
       {tab === "Practice" && <>
