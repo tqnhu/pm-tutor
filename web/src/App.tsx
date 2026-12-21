@@ -6,6 +6,7 @@ import Mock from "./screens/Mock";
 import Practice, { hasDraft } from "./screens/Practice";
 import PracticeHome from "./screens/PracticeHome";
 import Today from "./screens/Today";
+import { NAV_ICONS } from "./components/icons";
 import Progress from "./screens/Progress";
 import { getGoal, getProgress, LEARNER, PRACTICE_KINDS, setLearner, submitSample, type PracticeKind, type Result } from "./api";
 import Feedback from "./screens/Feedback";
@@ -112,7 +113,7 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
     <header className="topbar">
       <Logo onClick={() => go("Today")} />
       <nav className="topnav" aria-label="Main">
-        {TABS.map((t) => <button key={t} aria-current={t === tab ? "page" : undefined} onClick={() => go(t)}>{t}</button>)}
+        {TABS.map((t) => <button key={t} aria-current={t === tab ? "page" : undefined} onClick={() => go(t)}>{NAV_ICONS[t]}{t}</button>)}
       </nav>
       <div className="who">{!!week && <span>{week} session{week === 1 ? "" : "s"} this week</span>}{out && <button className="link" onClick={out}>Sign out</button>}<span className="avatar" aria-hidden="true">{initial}</span></div>
     </header>

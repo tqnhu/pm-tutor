@@ -359,3 +359,6 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
   .tab[aria-current="page"] { font-weight: 700; }
   .tab[aria-current="page"] svg { color: var(--color-green); }
 }
+
+.navicon { flex: none; }
+.topnav button { display: inline-flex; align-items: center; gap: 12px; }
