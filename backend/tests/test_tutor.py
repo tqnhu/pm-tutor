@@ -383,3 +383,32 @@ def test_tutor_restore_keeps_session_and_history():
     assert t2.session_id == t1.session_id and t2.turns == 1
     assert [m["content"] for m in t2.messages if isinstance(m["content"], str)] == ["hello"]
     assert Tutor.restore(FakeLLM([]), MemoryStore(), "me").turns == 0          # nothing saved: a new chat
+
+
+def test_compact_trims_old_tool_results_but_keeps_ids():
+    import json
+    from pm_tutor.loop import compact
+    big = json.dumps({"scenario_id": "s1", "public": "x" * 500, "ok": True})
+    ms = [{"role": "user", "content": "start"},
+          {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "a", "content": big}]},
+          {"role": "user", "content": "my answer"},
+          {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "b", "content": big}]}]
+    out = compact(ms)
+    old = json.loads(out[1]["content"][0]["content"])
+    assert old["scenario_id"] == "s1" and "public" not in old and old["_trimmed"] == ["public"]
+    assert out[3]["content"][0]["content"] == big  # current turn untouched
+
+
+def test_usage_log_counts_by_caller():
+    from pm_tutor.llm import UsageLog
+
+    class L:
+        def create(self, **kw):
+            return {"content": [], "usage": {"input": 10, "output": 3}}
+
+    u = UsageLog(L())
+
+    def grade():
+        return u.create(system="", messages=[])
+    grade(); grade()
+    assert u.totals["grade"] == {"calls": 2, "input": 20, "output": 6}
