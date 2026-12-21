@@ -5,6 +5,7 @@ so this module runs the same tools in a fixed order: pick, write, verify, then g
 apply. The model still writes the case and does the grading; code decides the order and
 the mastery update."""
 import json
+import logging
 
 from .llm import ask_json
 from .skills import CHAT_TYPES, MAX_MOCK_ANSWERS, MAX_PUSHBACK_REPLIES, MOCK_KINDS, RUBRICS, SKILLS
@@ -12,6 +13,9 @@ from .store import now
 from .tools import ToolError, Tools
 
 MAX_ANSWER_CHARS = 4000
+POOLED_KINDS = ("prioritization",)  # kinds served from the pool of verified cases
+POOL_VERSION = 1  # bump when the case prompt changes, so old pooled cases can be told apart
+log = logging.getLogger(__name__)
 ITEMS = 6
 
 CASE_SYSTEM = (
@@ -141,14 +145,58 @@ _CASES = {
 
 
 def new_case(tools: Tools, llm, kind: str = "prioritization") -> dict:
-    """Pick a prioritization activity, have the model write it, and return only the public part
-    once it has passed verification. Two attempts, then a 502."""
+    """Pick an activity and return a verified case, taken from the pool when one is free for this
+    learner and otherwise written by the model. Only the public part is returned."""
     try:
         if kind not in KINDS:
             raise PracticeError(422, f"kind must be one of {list(KINDS)}")
         act = tools._t_pick_next_activity(focus_type=kind)
     except ToolError as e:
         raise PracticeError(409, str(e))
+    if kind in POOLED_KINDS:
+        hit = _from_pool(tools, act, kind)
+        if hit:
+            return hit
+    out = write_case(tools, llm, kind, act)
+    if kind in POOLED_KINDS:
+        add_to_pool(tools, out["scenario_id"], act, seen_by=tools.learner_id)
+    return out
+
+
+def _from_pool(tools: Tools, act: dict, kind: str):
+    """Copy a pooled case into a scenario owned by this learner. A pool problem never blocks practice."""
+    try:
+        case = tools.store.pool_take(tools.learner_id, act["type"], act["difficulty"])
+        if not case:
+            return None
+        sid = tools.store.create_scenario({
+            "type": case["type"], "skills": list(case["skills"]), "public": case["public"],
+            "private": case["private"], "verified": True, "verifier_notes": case.get("verifier_notes", ""),
+            "learner_id": tools.learner_id, "created_at": now(), "transcript": [], "pool_id": case["id"]})
+        return {"scenario_id": sid, "type": kind, "focus_skill": act["focus_skill"],
+                "difficulty": act["difficulty"], "public": case["public"]}
+    except Exception:
+        log.exception("case pool read failed; writing a new case instead")
+        return None
+
+
+def add_to_pool(tools: Tools, scenario_id: str, act: dict, seen_by=None):
+    """Share a case that has passed verification. Returns the pool id, or None if it was a duplicate or failed."""
+    try:
+        sc = tools.store.get_scenario(scenario_id)
+        if not sc or not sc.get("verified"):
+            return None
+        return tools.store.pool_add({
+            "type": sc["type"], "difficulty": act["difficulty"], "skills": list(sc["skills"]),
+            "public": sc["public"], "private": sc["private"], "verifier_notes": sc.get("verifier_notes", ""),
+            "version": POOL_VERSION}, seen_by=seen_by)
+    except Exception:
+        log.exception("case pool write failed")
+        return None
+
+
+def write_case(tools: Tools, llm, kind: str, act: dict) -> dict:
+    """Have the model write the case for this activity and verify it. Two attempts, then a 502."""
     skills = [SKILLS[s].split(": ", 1)[1] for s in act["target_skills"]]
     fmt = dict(difficulty=act["difficulty"], skills="; ".join(skills))
     template, clean = _CASES[kind]

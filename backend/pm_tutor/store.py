@@ -8,8 +8,10 @@ Paths follow the design doc:
   scenarios/{scenario_id}
 """
 import copy
+import hashlib
 import json
 import os
+import random
 import time
 import urllib.request
 import uuid
@@ -32,6 +34,11 @@ def backfill(learner: dict) -> dict:
     return learner
 
 
+def case_fingerprint(public: dict) -> str:
+    """Stable id for a pooled case, from its public text, so the same case is never pooled twice."""
+    return hashlib.sha256(json.dumps(public, sort_keys=True).encode()).hexdigest()[:20]
+
+
 def new_learner() -> dict:
     t = now()
     return {
@@ -52,6 +59,7 @@ class MemoryStore:
         self.learners, self.sessions, self.scenarios, self.grades = {}, {}, {}, {}
         self.events = defaultdict(list)
         self.chats = {}
+        self.pool, self.pool_seen = {}, defaultdict(set)
 
     def get_learner(self, lid):
         if lid not in self.learners:
@@ -108,6 +116,36 @@ class MemoryStore:
 
     def delete_chat(self, lid):
         self.chats.pop(lid, None)
+
+    # Pool of verified cases. A case is made-up content, so any learner can be served a copy.
+    def pool_add(self, case, seen_by=None):
+        fp = case_fingerprint(case["public"])
+        if fp in self.pool:
+            return None
+        self.pool[fp] = {**copy.deepcopy(case), "served_count": 0, "retired": False, "created_at": now()}
+        if seen_by:
+            self.pool_seen[seen_by].add(fp)
+        return fp
+
+    def pool_take(self, lid, type, difficulty):
+        """The least-served case of this type and difficulty that this learner has not had, or None."""
+        free = [(c["served_count"], fp) for fp, c in self.pool.items()
+                if c["type"] == type and c["difficulty"] == difficulty and not c["retired"]
+                and fp not in self.pool_seen[lid]]
+        if not free:
+            return None
+        _, fp = min(free)
+        self.pool[fp]["served_count"] += 1
+        self.pool_seen[lid].add(fp)
+        return {**copy.deepcopy(self.pool[fp]), "id": fp}
+
+    def pool_count(self, type, difficulty):
+        return sum(1 for c in self.pool.values()
+                   if c["type"] == type and c["difficulty"] == difficulty and not c["retired"])
+
+    def pool_retire(self, pool_id):
+        if pool_id in self.pool:
+            self.pool[pool_id]["retired"] = True
 
 
 class FirestoreStore:
@@ -185,6 +223,48 @@ class FirestoreStore:
 
     def delete_chat(self, lid):
         self._chat(lid).delete()
+
+    # Pool of verified cases: case_pool/{fingerprint}, and learners/{lid}/seen/{fingerprint}.
+    # take() needs a composite index on case_pool (type, difficulty, retired, rand); see deploy/setup.sh.
+    def pool_add(self, case, seen_by=None):
+        from google.api_core.exceptions import AlreadyExists
+        fp = case_fingerprint(case["public"])
+        try:
+            self.db.collection("case_pool").document(fp).create(
+                {**case, "served_count": 0, "retired": False, "rand": random.random(), "created_at": now()})
+        except AlreadyExists:
+            return None
+        if seen_by:
+            self._learner(seen_by).collection("seen").document(fp).set({"at": now()})
+        return fp
+
+    def _pool_query(self, type, difficulty):
+        return (self.db.collection("case_pool").where("type", "==", type)
+                .where("difficulty", "==", difficulty).where("retired", "==", False))
+
+    def pool_take(self, lid, type, difficulty):
+        from google.cloud import firestore
+        base, r = self._pool_query(type, difficulty), random.random()
+        docs = list(base.where("rand", ">=", r).order_by("rand").limit(10).stream())
+        if len(docs) < 10:  # wrap around so a high random start still finds the low end
+            docs += list(base.where("rand", "<", r).order_by("rand").limit(10 - len(docs)).stream())
+        if not docs:
+            return None
+        seen_refs = [self._learner(lid).collection("seen").document(d.id) for d in docs]
+        seen = {snap.id for snap in self.db.get_all(seen_refs) if snap.exists}
+        free = [d for d in docs if d.id not in seen]
+        if not free:
+            return None
+        pick = min(free, key=lambda d: d.to_dict().get("served_count", 0))
+        pick.reference.update({"served_count": firestore.Increment(1)})
+        self._learner(lid).collection("seen").document(pick.id).set({"at": now()})
+        return {**pick.to_dict(), "id": pick.id}
+
+    def pool_count(self, type, difficulty):
+        return list(self._pool_query(type, difficulty).count().get())[0][0].value
+
+    def pool_retire(self, pool_id):
+        self.db.collection("case_pool").document(pool_id).update({"retired": True})
 
 
 # ---- Redis over HTTP (Upstash, as installed from the Vercel Marketplace) ----------------
@@ -322,3 +402,51 @@ class RedisStore:
 
     def delete_chat(self, lid):
         self.r(["DEL", f"chat:{lid}"])
+
+    # Pool of verified cases. pool_case:{id} holds the case, pool:{type}:{difficulty} is a sorted set
+    # scored by times served, pool_fp dedupes, seen:{lid} lists what a learner has had. Every step
+    # is one atomic command, so concurrent serverless instances do not need read-modify-write.
+    SEEN_TTL = 90 * 24 * 3600
+    POOL_WINDOW = 20
+
+    def _mark_seen(self, lid, fp):
+        self.r(["SADD", f"seen:{lid}", fp])
+        self.r(["EXPIRE", f"seen:{lid}", str(self.SEEN_TTL)])
+
+    def pool_add(self, case, seen_by=None):
+        fp = case_fingerprint(case["public"])
+        if not self.r(["SADD", "pool_fp", fp]):
+            return None
+        self._set(f"pool_case:{fp}", {**case, "retired": False, "created_at": now()})
+        self.r(["ZADD", f"pool:{case['type']}:{case['difficulty']}", "0", fp])
+        if seen_by:
+            self._mark_seen(seen_by, fp)
+        return fp
+
+    def pool_take(self, lid, type, difficulty):
+        key = f"pool:{type}:{difficulty}"
+        ids = self.r(["ZRANGE", key, "0", str(self.POOL_WINDOW - 1)]) or []
+        if not ids:
+            return None
+        seen = self.r(["SMISMEMBER", f"seen:{lid}", *ids]) or [0] * len(ids)
+        for fp, was_seen in zip(ids, seen):
+            if was_seen:
+                continue
+            case = self._get(f"pool_case:{fp}")
+            if case is None:  # the case is gone, so drop it from the index
+                self.r(["ZREM", key, fp])
+                continue
+            self.r(["ZINCRBY", key, "1", fp])
+            self._mark_seen(lid, fp)
+            return {**case, "id": fp}
+        return None
+
+    def pool_count(self, type, difficulty):
+        return int(self.r(["ZCARD", f"pool:{type}:{difficulty}"]) or 0)
+
+    def pool_retire(self, pool_id):
+        case = self._get(f"pool_case:{pool_id}")
+        if case is not None:
+            self.r(["ZREM", f"pool:{case['type']}:{case['difficulty']}", pool_id])
+            case["retired"] = True
+            self._set(f"pool_case:{pool_id}", case)

@@ -1,0 +1,59 @@
+"""Fill the case pool ahead of time, so starting a practice needs no model call.
+
+    cd backend
+    PM_TUTOR_STORE=redis LLM_BACKEND=gemini GEMINI_API_KEY=... python -m pm_tutor.pool --target 10 --pause 4.5
+
+Each missing case is written and verified exactly as a live one is. On the Gemini free tier
+(15 requests a minute) use --pause 4.5. Run it before launch and then on a schedule.
+"""
+import argparse
+import logging
+import time
+
+from .practice import PracticeError, add_to_pool, write_case
+from .skills import RUBRICS
+
+log = logging.getLogger(__name__)
+FILLER = "pool-filler"  # the learner id the fill job writes its scratch scenarios under
+DIFFICULTIES = ("easy", "medium", "hard")
+
+
+def fill(store, llm, target=10, kind="prioritization", difficulties=DIFFICULTIES, pause=0.0, say=print) -> dict:
+    """Top every (type, difficulty) bucket up to `target` verified cases. Returns how many were added."""
+    from .tools import Tools
+    tools = Tools(store, llm, FILLER, "pool")
+    added = {}
+    for d in difficulties:
+        added[d], misses = 0, 0
+        while store.pool_count(kind, d) < target and misses < 3:
+            act = {"type": kind, "difficulty": d, "focus_skill": "", "target_skills": list(RUBRICS[kind])}
+            try:
+                out = write_case(tools, llm, kind, act)
+                new = add_to_pool(tools, out["scenario_id"], act)
+            except PracticeError as e:
+                say(f"{kind}/{d}: {e.message}")
+                new = None
+            if new:
+                added[d] += 1
+                say(f"{kind}/{d}: added {added[d]} ({store.pool_count(kind, d)}/{target})")
+            else:
+                misses += 1  # a failed write or a duplicate; give up on this bucket after three in a row
+            if pause:
+                time.sleep(pause)
+    return added
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--target", type=int, default=10, help="verified cases wanted per difficulty")
+    ap.add_argument("--pause", type=float, default=0.0, help="seconds to wait between cases")
+    ap.add_argument("--difficulty", choices=DIFFICULTIES, action="append", help="only this difficulty (repeatable)")
+    args = ap.parse_args()
+    from .api import make_store
+    from .llm import make_llm
+    result = fill(make_store(), make_llm(), args.target, difficulties=tuple(args.difficulty or DIFFICULTIES), pause=args.pause)
+    print("added:", result)
+
+
+if __name__ == "__main__":
+    main()
