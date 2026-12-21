@@ -23,15 +23,14 @@ describe("History labels", () => {
 });
 
 describe("History", () => {
-  it("lists sessions newest first, each with its scores and what they are out of", async () => {
+  it("lists sessions newest first with their average score", async () => {
     stubApi({ "GET /history": { sessions } });
     render(<History />);
     const rows = await screen.findAllByRole("button", { expanded: false });
     expect(rows).toHaveLength(2);
     expect(rows[0].textContent).toContain("Mock interview: behavioral");
-    expect(rows[0].textContent).toContain("2 · 4of 5 each");
-    expect(rows[1].textContent).toContain("4of 5");
-    expect(screen.getByLabelText("Concrete specifics 2 of 5, Answer structure 4 of 5")).toBeTruthy();
+    expect(rows[0].textContent).toContain("3.0 of 5");
+    expect(rows[1].textContent).toContain("4.0 of 5");
     expect(rows[0].textContent).toContain("Mock interview");
   });
 

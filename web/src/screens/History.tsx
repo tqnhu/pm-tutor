@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
 import { Attempt, Case, getHistory, HistoryItem, Kind, retakeCase } from "../api";
-import { Label } from "../components/ui";
+import { Label, Pill } from "../components/ui";
 import { plateaued } from "../lib";
 import { hasDraft, seedRetake } from "./Practice";
 
 const TYPE: Record<string, string> = { prioritization: "Prioritization", interview: "Customer discovery", mock_interview: "Mock interview", strategy: "Strategy", prd: "Write a PRD", critique: "Spot the flaw", pushback: "Stakeholder pushback" };
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
-/** Reads the scores out in words, for screen readers and as the row's accessible name. */
-const scoreLabel = (xs: { name: string; score: number }[]) => (xs.length ? xs.map((x) => `${x.name} ${x.score} of 5`).join(", ") : "No scores");
 const avgOf = (h: HistoryItem) => (h.scores.length ? h.scores.reduce((a, s) => a + s.score, 0) / h.scores.length : 0);
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `\u2212${-n}` : "same");
 const BARS_FROM = 5; // from this many attempts a row shows a bar per attempt instead of a chip per attempt
@@ -58,10 +56,7 @@ function CaseRow({ h, open, onToggle, onRetake, onNew, busy, confirm, err }: {
         {many && !bars && <span className="chips2">{attempts.map((a) => <span key={a.no} className="att">Attempt {a.no} &middot; {a.avg.toFixed(1)}</span>)}<span className={`dl2 ${delta > 0 ? "up" : "same"}`}>{signed(delta)}</span></span>}
         {many && bars && <span className="chips2"><span className="att">Attempt {attempts.length}</span><span className="aside" style={{ margin: 0, fontSize: 14 }}>First {first.avg.toFixed(1)} &rarr; Latest {attempts[attempts.length - 1].avg.toFixed(1)}</span><span className={`dl2 ${delta > 0 ? "up" : "same"}`}>{signed(delta)}</span></span>}
       </span>
-      <span className="hscore" aria-label={scoreLabel(h.scores)}>
-        <b className="serif">{h.scores.length ? h.scores.map((x) => x.score).join(" · ") : "\u2013"}</b>
-        <span>{h.scores.length > 1 ? "of 5 each" : "of 5"}</span>
-      </span>
+      <Pill>{avgOf(h).toFixed(1)} of 5</Pill>
     </button>
     {bars && <div className="barsrow"><Bars attempts={attempts} /><span className="aside" style={{ margin: 0, fontSize: 13 }}>{attempts.length} attempts</span></div>}
     {open && <div className="stack" style={{ gap: 14, marginTop: 14 }}>
