@@ -27,7 +27,7 @@ class Metered:
         self.llm, self.calls, self.seconds, self.tokens_in, self.tokens_out = llm, 0, 0.0, 0, 0
 
     def create(self, **kw):
-        # Free tier allows about 15 requests a minute: space calls out and wait out a 429.
+        # Free tier allows about 15 requests a minute: space calls out and wait out a 429 or 503.
         gap = time.time() - getattr(self, "_last", 0.0)
         if gap < 4.2:
             time.sleep(4.2 - gap)
@@ -37,7 +37,7 @@ class Metered:
                 resp = self.llm.create(**kw)
                 break
             except Exception as e:  # noqa: BLE001
-                if "429" not in str(e) or attempt == 5:
+                if not any(c in str(e) for c in ("429", "503")) or attempt == 5:
                     raise
                 time.sleep(15)
         self._last = time.time()
