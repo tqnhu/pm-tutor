@@ -14,6 +14,7 @@ export default function Interview({ onChange }: { onChange: () => void }) {
   const [kind, setKind] = useState<MockKind>("behavioral");
   const [mock, setMock] = useState(hasSavedMock);
   const [err, setErr] = useState("");
+  const [allDays, setAllDays] = useState(false);
   const load = () => { getGoal().then(setGs).catch((e) => setErr(String(e.message))); };
   const loadSkills = () => getProgress().then((p) => { setSkills(p.skills.filter((x) => x.interview_only)); setMocks(p.mocks ?? {}); }).catch((e) => setErr(String(e.message)));
   useEffect(() => { void loadSkills(); load(); }, []);
@@ -42,7 +43,7 @@ export default function Interview({ onChange }: { onChange: () => void }) {
           <p className="aside" style={{ margin: "0 0 6px" }}>Optional. A goal tells the tutor what to practise and when.</p>
           <GoalForm initial={goal} onSaved={() => { setEditing(false); load(); onChange(); }} onSkip={goal ? () => setEditing(false) : undefined} skipLabel="Cancel" />
         </section>
-      : <section className="sticker hero stack" aria-labelledby="gh">
+      : <section className="sticker hero stack goalcard" aria-labelledby="gh">
           <h1 id="gh">{goal.role}</h1>
           <p className="aside" style={{ margin: 0 }}>{goal.interview_date && days !== null
             ? days < 0 ? `Your interview date, ${fmtDate(parseDay(goal.interview_date))}, has passed.` : days === 0 ? "Your interview is today." : `Interview on ${fmtDate(parseDay(goal.interview_date))}. ${days} day${days === 1 ? "" : "s"} left.`
@@ -51,19 +52,20 @@ export default function Interview({ onChange }: { onChange: () => void }) {
           <div className="actions"><button className="btn2" onClick={() => setEditing(true)}>Edit goal</button></div>
         </section>}
 
-    {plan && <section className="sheet" aria-labelledby="pl">
+    {plan && <section className="sheet plan" aria-labelledby="pl">
       <h2 id="pl" style={{ fontSize: 26 }}>Countdown plan</h2>
-      <div className="calwrap"><div className="cal" role="list">
+      <div className="calwrap"><div className={`cal${allDays ? " all" : ""}`} role="list">
         {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="label calhead" aria-hidden="true">{d}</div>)}
         {Array.from({ length: pad }, (_, i) => <div key={`p${i}`} className="pad" aria-hidden="true" />)}
-        {shown.map((d) => <div key={d.date.toISOString()} role="listitem" className={`day ${d.kind === "day" ? "final" : d.kind}${d.today ? " today" : ""}`}>
+        {shown.map((d, i) => <div key={d.date.toISOString()} role="listitem" className={`day ${d.kind === "day" ? "final" : d.kind}${d.today ? " today" : ""}${i >= 7 ? " late" : ""}`}>
           <span className="dn">{fmtDate(d.date)}{d.today ? " · today" : ""}</span><span className="dl">{d.label}</span>{d.note && <span className="dnote">{d.note}</span>}{d.today && d.mock && <button className="link dstart" onClick={() => { setKind(d.mock!); setMock(true); }}>Start</button>}</div>)}
       </div></div>
+      {shown.length > 7 && <button className="link showall" aria-expanded={allDays} onClick={() => setAllDays((v) => !v)}>{allDays ? "Show fewer days" : `Show all ${shown.length} days`}</button>}
       {plan.length > shown.length && <p className="aside" style={{ fontSize: 15 }}>{plan.length - shown.length} more days until the interview.</p>}
       <p className="aside" style={{ fontSize: 15 }}>Built from your date and your scores: due skills first, then the weakest, and skills above 80% drop out. Mocks rotate through the kinds you have tried least. It is not saved, so it moves as your scores change.</p>
     </section>}
 
-    <div className="split" style={{ alignItems: "flex-start", gap: 28 }}>
+    <div className="split mockrow" style={{ alignItems: "flex-start", gap: 28 }}>
       <section className="plate stack" style={{ flex: "1 1 380px", padding: "24px 28px", gap: 14 }} aria-labelledby="mk">
         <h2 id="mk" style={{ fontSize: 26 }}>Five questions, no hints until the end</h2>
         <p className="aside" style={{ margin: 0, fontSize: 16 }}>{weakest[0] ? `Your weakest interview skill is ${shortSkill(weakest[0].name)}, at ${weakest[0].mastery}%. ` : ""}About 15 minutes. You get feedback on all four interview skills after answer five.</p>

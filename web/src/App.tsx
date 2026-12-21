@@ -4,6 +4,8 @@ import History from "./screens/History";
 import Interview from "./screens/Interview";
 import Mock from "./screens/Mock";
 import Practice from "./screens/Practice";
+import PracticeHome from "./screens/PracticeHome";
+import Today from "./screens/Today";
 import Progress from "./screens/Progress";
 import { getGoal, getProgress, LEARNER, PRACTICE_KINDS, setLearner, submitSample, type PracticeKind, type Result } from "./api";
 import Feedback from "./screens/Feedback";
@@ -12,7 +14,7 @@ import { authEnabled, signInWithGoogle, signOutNow, watchSession, type Session }
 import { Bar, Label, Logo, Squiggle } from "./components/ui";
 import { CoachProvider } from "./coach/Coach";
 
-const TABS = ["Practice", "Interview prep", "Progress", "History"] as const;
+const TABS = ["Today", "Practice", "Interview prep", "Progress", "History"] as const;
 type Tab = (typeof TABS)[number];
 
 export default function App() {
@@ -63,8 +65,8 @@ function SignIn() {
 }
 
 function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null }) {
-  const [tab, setTab] = useState<Tab>("Practice");
-  const [kind, setKind] = useState<PracticeKind>("prioritization");
+  const [tab, setTab] = useState<Tab>("Today");
+  const [kind, setKind] = useState<PracticeKind | null>(null); // null shows the list of case types
   const [pushRun, setPushRun] = useState(0); // bumping it starts a fresh pushback exercise
   const [week, setWeek] = useState<number | null>(null);
   const [askGoal, setAskGoal] = useState(false);
@@ -105,16 +107,19 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
       <GoalForm onSaved={() => { setAskGoal(false); setTab("Interview prep"); }} onSkip={() => { try { localStorage.setItem(skipKey, "1"); } catch { /* storage unavailable */ } setAskGoal(false); }} />
     </section></main></>;
 
-  return <>
+  return <div className="shell">
     <header className="topbar">
-      <Logo onClick={() => go("Practice")} />
+      <Logo onClick={() => go("Today")} />
       <nav className="topnav" aria-label="Main">
         {TABS.map((t) => <button key={t} aria-current={t === tab ? "page" : undefined} onClick={() => go(t)}>{t}</button>)}
       </nav>
       <div className="who">{!!week && <span>{week} session{week === 1 ? "" : "s"} this week</span>}{out && <button className="link" onClick={out}>Sign out</button>}<span className="avatar" aria-hidden="true">{initial}</span></div>
     </header>
     <main className="app">
-      {tab === "Practice" && <>
+      {tab === "Today" && <Today go={{ practice: (k) => { setKind(k); go("Practice"); }, interview: () => go("Interview prep"), progress: () => go("Progress") }} />}
+      {tab === "Practice" && !kind && <PracticeHome onPick={setKind} />}
+      {tab === "Practice" && kind && <>
+        <button className="link back" onClick={() => setKind(null)}>&larr; Practice</button>
         <div className="switch" role="group" aria-label="Case type">
           {PRACTICE_KINDS.map(({ id, label }) =>
             <button key={id} aria-pressed={kind === id} onClick={() => setKind(id)}>{label}</button>)}
@@ -131,5 +136,5 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
     <nav className="tabbar" aria-label="Main">
       {TABS.map((t) => <button key={t} className="tab" aria-current={t === tab ? "page" : undefined} onClick={() => go(t)}>{t === "Interview prep" ? "Interview" : t}{t === tab && <Squiggle />}</button>)}
     </nav>
-  </>;
+  </div>;
 }
