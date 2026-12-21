@@ -362,3 +362,20 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
 
 .navicon { flex: none; }
 .topnav button { display: inline-flex; align-items: center; gap: 12px; }
+
+/* Account menu: top right on phones, foot of the sidebar on desktop */
+.acct { position: relative; }
+.acctbtn { width: 44px; height: 44px; cursor: pointer; padding: 0; }
+.acctbtn[aria-expanded="true"] { background: var(--color-butter); }
+.acct.top { position: absolute; top: 22px; right: var(--space-screen); z-index: 8; }
+.app { position: relative; }
+.acctmenu { position: absolute; z-index: 40; width: 250px; box-sizing: border-box; background: var(--color-sticker); border: 1px solid var(--color-hairline); border-radius: 16px; box-shadow: 0 10px 28px rgba(34, 35, 34, .22); padding: 8px; font-style: normal; }
+.acct.top .acctmenu { top: 52px; right: 0; }
+.acctwho { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 12px; border-bottom: 1px solid var(--color-hairline); font-family: var(--font-sans); font-size: 14px; color: var(--color-secondary); }
+.acctwho b { font-size: 18px; color: var(--color-ink); }
+.acctout { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin-top: 6px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--color-brick-text); font: 700 17px var(--font-serif); cursor: pointer; text-align: left; }
+.acctout:hover { background: var(--color-sheet); }
+@media (min-width: 900px) {
+  .acct.side .acctmenu { left: 0; bottom: 56px; }
+  .topbar .who { display: none; }
+}

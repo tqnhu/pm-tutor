@@ -7,6 +7,7 @@ import Practice, { hasDraft } from "./screens/Practice";
 import PracticeHome from "./screens/PracticeHome";
 import Today from "./screens/Today";
 import { NAV_ICONS } from "./components/icons";
+import AccountMenu from "./components/AccountMenu";
 import Progress from "./screens/Progress";
 import { getGoal, getProgress, LEARNER, PRACTICE_KINDS, setLearner, submitSample, type PracticeKind, type Result } from "./api";
 import Feedback from "./screens/Feedback";
@@ -72,7 +73,6 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
   const [pushRun, setPushRun] = useState(0); // bumping it starts a fresh pushback exercise
   const [week, setWeek] = useState<number | null>(null);
   const [askGoal, setAskGoal] = useState(false);
-  const initial = (name.trim()[0] || "S").toUpperCase();
   const skipKey = `pm-tutor.goalskip.${LEARNER}`;
   const refresh = () => { getProgress().then((p) => setWeek(p.sessions_week)).catch(() => {}); };
   useEffect(() => {
@@ -115,9 +115,10 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
       <nav className="topnav" aria-label="Main">
         {TABS.map((t) => <button key={t} aria-current={t === tab ? "page" : undefined} onClick={() => go(t)}>{NAV_ICONS[t]}{t}</button>)}
       </nav>
-      <div className="who">{!!week && <span>{week} session{week === 1 ? "" : "s"} this week</span>}{out && <button className="link" onClick={out}>Sign out</button>}<span className="avatar" aria-hidden="true">{initial}</span></div>
+      <AccountMenu name={name} week={week} out={out} className="side" />
     </header>
     <main className="app">
+      <AccountMenu name={name} week={week} out={out} className="top mobile-only" />
       {tab === "Today" && <Today go={{ practice: (k) => { setKind(k); go("Practice"); }, interview: () => go("Interview prep"), progress: () => go("Progress") }} />}
       {tab === "Practice" && !kind && <PracticeHome onPick={setKind} />}
       {tab === "Practice" && kind && <>
@@ -133,7 +134,6 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
       {tab === "Interview prep" && <Interview onChange={refresh} />}
       {tab === "Progress" && <Progress goPractice={(k) => { setKind(k); go("Practice"); }} goInterview={() => go("Interview prep")} />}
       {tab === "History" && <History onRetake={(c) => { setKind(c.type); go("Practice"); }} onNew={(k) => { setKind(k as PracticeKind); go("Practice"); }} />}
-      {out && <p className="mobile-only" style={{ textAlign: "center" }}><button className="link" onClick={out}>Sign out</button></p>}
     </main>
     {leaving && <div className="sheetwrap" onClick={() => setLeaving(false)}>
       <div className="leave" role="dialog" aria-modal="true" aria-labelledby="lv" onClick={(e) => e.stopPropagation()}>
