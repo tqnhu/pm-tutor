@@ -13,7 +13,8 @@ from .store import now
 from .tools import ToolError, Tools
 
 MAX_ANSWER_CHARS = 4000
-POOLED_KINDS = ("prioritization",)  # kinds served from the pool of verified cases
+POOLED_KINDS = ("prioritization", "interview", "strategy", "prd", "critique")  # kinds served from the pool of verified cases
+# Mock interviews and pushback are not pooled: a mock is written for the learner's goal role.
 POOL_VERSION = 1  # bump when the case prompt changes, so old pooled cases can be told apart
 log = logging.getLogger(__name__)
 ITEMS = 6
