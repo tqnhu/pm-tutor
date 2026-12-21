@@ -1,0 +1,55 @@
+import { useEffect, useState } from "react";
+import { getGoal, getToday, type GoalState, type PracticeKind, type Skill, type Today as TodayData } from "../api";
+import { Doodle, Label } from "../components/ui";
+import { fmtDate, parseDay } from "../lib";
+
+/** Where a skill is trained: the mock interview lives in Interview prep, every other kind in Practice. */
+export type Go = { practice: (k: PracticeKind) => void; interview: () => void; progress: () => void };
+const open = (s: Skill, go: Go) => (s.kind === "mock" ? go.interview() : go.practice(s.kind));
+
+/** The home tab: the weakest skill to work on, and the reviews that are due. Built from GET /today, no model call. */
+export default function Today({ go }: { go: Go }) {
+  const [data, setData] = useState<TodayData | null>(null);
+  const [goal, setGoal] = useState<GoalState | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    getToday().then(setData).catch((e) => setErr(String(e.message)));
+    getGoal().then(setGoal).catch(() => {});
+  }, []);
+  if (err) return <p className="err">Could not load today: {err}</p>;
+  if (!data) return <p className="aside">Loading…</p>;
+  const { pick, due } = data;
+  const days = goal?.days_left, g = goal?.goal;
+  const goalLine = g && days !== null && days !== undefined && days >= 0
+    ? `Goal: ${g.role}${g.interview_date ? `, interview on ${fmtDate(parseDay(g.interview_date))}` : ""}. ${days === 0 ? "Today is the day." : `${days} day${days === 1 ? "" : "s"} to go.`}` : "";
+  return <>
+    <div className="stack" style={{ gap: 6 }}>
+      <Label>{new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</Label>
+      <h1>Today</h1>
+      {goalLine && <p className="aside" style={{ margin: 0 }}>{goalLine}</p>}
+    </div>
+    <section className="sticker hero stack today-pick" style={{ position: "relative" }} aria-labelledby="tp"><Doodle />
+      <Label>Today's pick</Label>
+      <h2 id="tp" style={{ fontSize: 30 }}>{pick.name}</h2>
+      <p className="lead">{pick.due ? "Due now, and your" : "Your"} lowest skill, at {pick.mastery}%. One short session will move it most.</p>
+      <div className="actions"><button className="btn inline" onClick={() => open(pick, go)}>Start</button></div>
+    </section>
+    <section className="sheet stack" aria-labelledby="due">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
+        <h2 id="due" style={{ fontSize: 24 }}>Due for review</h2>
+        {due.length > 0 && <span className="aside" style={{ margin: 0, fontSize: 15, color: "var(--color-brick-text)" }}>{due.length} skill{due.length === 1 ? "" : "s"}</span>}
+      </div>
+      {due.length === 0
+        ? <p className="aside" style={{ margin: 0 }}>Nothing is due. Reviews come back as your scores age.</p>
+        : <ul className="stack" style={{ listStyle: "none", margin: 0, padding: 0, gap: 0 }}>
+            {due.map((s) => <li key={s.id} className="duerow">
+              <div><span className="serif" style={{ fontSize: 18 }}>{s.name}</span>
+                <span className="meta"><b className="dueflag">Due now.</b> {s.group}</span></div>
+              <b className="serif" style={{ fontSize: 18 }}>{s.mastery}%</b>
+              <button className="link" onClick={() => open(s, go)} aria-label={`Review ${s.name}`}>Review</button>
+            </li>)}
+          </ul>}
+      <button className="link seeall" onClick={go.progress}>See all skills &rarr;</button>
+    </section>
+  </>;
+}

@@ -86,12 +86,11 @@ describe("signed in", () => {
     expect(localStorage.getItem("pm-tutor.sample")).toBe(long); // not lost
   });
 
-  it("shows the four tabs and neither Today nor Skills", async () => {
+  it("shows the five tabs, Today first, and no Skills tab", async () => {
     stubApi({ ...base(), "GET /today": { pick: progress.skills[2], due: [], has_goal: true } });
     render(<App />);
     const names = (await screen.findAllByRole("button")).map((b) => b.textContent);
-    for (const t of ["Practice", "Interview prep", "Progress", "History"]) expect(names).toContain(t);
-    expect(names).not.toContain("Today");
+    for (const t of ["Today", "Practice", "Interview prep", "Progress", "History"]) expect(names).toContain(t);
     expect(names).not.toContain("Skills");
   });
 
@@ -116,9 +115,32 @@ describe("the case-type switch", () => {
     "GET /goal": { goal: { role: "PM", level: "Senior", company_style: "", interview_date: "" }, days_left: null, crunch_days: 14 },
   });
 
+  const openKind = async (label: string) => {
+    await userEvent.click((await screen.findAllByRole("button", { name: "Practice" }))[0]);
+    await userEvent.click(await screen.findByRole("button", { name: new RegExp(`^${label}`) }));
+  };
+
+  it("lists the six case types on the Practice tab before opening one", async () => {
+    stubApi(routes());
+    render(<App />);
+    await userEvent.click((await screen.findAllByRole("button", { name: "Practice" }))[0]);
+    const list = await screen.findByRole("list", { name: "Case types" });
+    expect(list.querySelectorAll("button").length).toBe(6);
+  });
+
+  it("opens on Today with the pick and a Review button for each due skill", async () => {
+    const [a, b, c] = progress.skills;
+    stubApi({ ...routes(), "GET /today": { pick: c, due: [a, b], has_goal: true } });
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: c.name })).toBeTruthy();
+    expect(screen.getByRole("button", { name: `Review ${a.name}` })).toBeTruthy();
+    expect(screen.getByRole("button", { name: `Review ${b.name}` })).toBeTruthy();
+  });
+
   it("offers all six, with the first selected", async () => {
     stubApi({ ...routes(), "POST /practice/case": new Response("{}", { status: 502 }) });
     render(<App />);
+    await openKind("Prioritization");
     const group = await screen.findByRole("group", { name: "Case type" });
     const names = Array.from(group.querySelectorAll("button")).map((b) => b.textContent);
     expect(names).toEqual(["Prioritization", "Customer interview", "Strategy", "Write a PRD", "Spot the flaw", "Stakeholder pushback"]);
@@ -132,7 +154,7 @@ describe("the case-type switch", () => {
       "POST /pushback": { scenario_id: "p1", answers_left: 4, public: { title: "You cut bulk import", stakeholder_name: "Priya", stakeholder_role: "Head of Sales", situation: "s", opening_message: "Why was I not asked?" } },
     });
     render(<App />);
-    await userEvent.click(await screen.findByRole("button", { name: "Strategy" }));
+    await openKind("Strategy");
     expect(await screen.findByRole("heading", { name: "A free tier from a rival" })).toBeTruthy();
     expect(calls.some((c) => c.path.includes("kind=strategy"))).toBe(true);
     await userEvent.click(screen.getByRole("button", { name: "Stakeholder pushback" }));
