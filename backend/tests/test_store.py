@@ -11,6 +11,7 @@ class FakeRedis:
 
     def __init__(self):
         self.kv, self.lists, self.ttl, self.zsets, self.commands = {}, {}, {}, {}, []
+        self.sets = {}
 
     def __call__(self, cmd):
         op, key, *rest = cmd
@@ -41,6 +42,22 @@ class FakeRedis:
         if op == "KEYS":
             import fnmatch
             return [k for k in self.kv if fnmatch.fnmatch(k, key)]
+        if op == "SADD":
+            members = self.sets.setdefault(key, set())
+            before = len(members)
+            members.update(rest)
+            return len(members) - before
+        if op == "SMISMEMBER":
+            return [1 if m in self.sets.get(key, set()) else 0 for m in rest]
+        if op == "ZINCRBY":
+            z = self.zsets.setdefault(key, {})
+            z[rest[1]] = z.get(rest[1], 0.0) + float(rest[0])
+            return str(z[rest[1]])
+        if op == "ZCARD":
+            return len(self.zsets.get(key, {}))
+        if op == "ZRANGE":
+            order = sorted(self.zsets.get(key, {}).items(), key=lambda kv: (kv[1], kv[0]))
+            return [m for m, _ in order][int(rest[0]):int(rest[1]) + 1]
         raise AssertionError(f"unexpected command {cmd}")
 
 
@@ -115,6 +132,66 @@ def test_list_grades_returns_only_that_learners(store):
     store.create_grade("b", {"scenario_id": "y", "scores": [], "feedback": "g", "applied": False, "created_at": now()})
     got = dict(store.list_grades("a"))
     assert list(got) == [g1] and got[g1]["feedback"] == "f"
+
+
+# ---- case pool ------------------------------------------------------------------------
+
+def pool_case(n, type="prioritization", difficulty="easy"):
+    return {"type": type, "difficulty": difficulty, "skills": ["prio.tradeoffs"], "public": {"title": f"Case {n}"},
+            "private": {"answer_key": {"top3": ["a", "b", "c"]}}, "verifier_notes": "fine", "version": 1}
+
+
+def test_pool_add_dedupes_and_counts_per_bucket(store):
+    assert store.pool_add(pool_case(1))
+    assert store.pool_add(pool_case(1)) is None  # same public text
+    store.pool_add(pool_case(2))
+    store.pool_add(pool_case(3, difficulty="hard"))
+    assert store.pool_count("prioritization", "easy") == 2
+    assert store.pool_count("prioritization", "hard") == 1
+    assert store.pool_count("prioritization", "medium") == 0
+
+
+def test_pool_take_serves_least_served_and_never_repeats_for_a_learner(store):
+    for n in (1, 2, 3):
+        store.pool_add(pool_case(n))
+    first = [store.pool_take("a", "prioritization", "easy")["public"]["title"] for _ in range(3)]
+    assert sorted(first) == ["Case 1", "Case 2", "Case 3"]
+    assert store.pool_take("a", "prioritization", "easy") is None  # learner a has had them all
+    # another learner still gets cases, least-served first (all equal here, so any of them)
+    got = store.pool_take("b", "prioritization", "easy")
+    assert got["public"]["title"] in first and got["private"]["answer_key"]["top3"] == ["a", "b", "c"] and got["id"]
+    assert store.pool_take("b", "prioritization", "hard") is None  # other bucket is empty
+
+
+def test_pool_spreads_serves_across_cases(store):
+    for n in (1, 2):
+        store.pool_add(pool_case(n))
+    titles = [store.pool_take(lid, "prioritization", "easy")["public"]["title"] for lid in ("a", "b")]
+    assert sorted(titles) == ["Case 1", "Case 2"]  # the second learner is not handed the case just served
+
+
+def test_pool_creator_does_not_get_their_own_case_back(store):
+    store.pool_add(pool_case(1), seen_by="a")
+    assert store.pool_take("a", "prioritization", "easy") is None
+    assert store.pool_take("b", "prioritization", "easy")["public"]["title"] == "Case 1"
+
+
+def test_pool_retired_cases_are_not_served(store):
+    pid = store.pool_add(pool_case(1))
+    store.pool_retire(pid)
+    assert store.pool_count("prioritization", "easy") == 0
+    assert store.pool_take("a", "prioritization", "easy") is None
+
+
+def test_redis_pool_drops_an_index_entry_whose_case_is_gone():
+    fake = FakeRedis()
+    s = RedisStore(fake)
+    pid = s.pool_add(pool_case(1))
+    s.pool_add(pool_case(2))
+    fake.kv.pop(f"pool_case:{pid}")
+    got = s.pool_take("a", "prioritization", "easy")
+    assert got["public"]["title"] == "Case 2" and s.pool_count("prioritization", "easy") == 1
+    assert fake.ttl["seen:a"] == RedisStore.SEEN_TTL
 
 
 def test_grades_list_newest_first_with_a_limit_and_can_be_deleted(store):

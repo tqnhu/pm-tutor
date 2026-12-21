@@ -89,6 +89,12 @@ For a graded criterion with score *s* from 1 to 5, the normalized score is *x = 
 - Every score must carry a quote from the learner’s text; the tool rejects scores without one.
 - Scenario documents are written once and then only updated for the transcript (interviews) and for `verified` and `verifier_notes`.
 
+## Case pool (prioritization)
+
+Starting a prioritization practice used to write and verify a new case with the model (three or more calls). Now `new_case` first asks the store for a verified case this learner has not had (`pool_take`: least served first) and copies it into a scenario the learner owns, with no model call. If the pool has nothing, it writes a case as before and shares it (`pool_add`), so the pool also fills from live use. `python -m pm_tutor.pool --target 10` fills every difficulty ahead of time; add `--pause 4.5` on the Gemini free tier.
+
+Storage: Firestore `case_pool/{fingerprint}` plus `learners/{lid}/seen/{fingerprint}` (needs the composite index that `deploy/setup.sh` creates); Redis `pool_case:{id}`, a sorted set `pool:{type}:{difficulty}` scored by times served, `pool_fp` and `seen:{lid}`. A pool failure never blocks practice: the code logs it and writes a case instead. Other case types are not pooled yet (`POOLED_KINDS` in `practice.py`). Bump `POOL_VERSION` when the case prompt changes.
+
 ## Tool definitions
 
 The tutor has nine tools; five are plain code with no model call, and four (verify, persona, interviewer, grade) make their own separate model call, so verifying, simulating and grading never share a prompt with the tutor.
