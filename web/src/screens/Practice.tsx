@@ -11,6 +11,14 @@ import { useCoach } from "../coach/Coach";
 let slot = ""; // each case type keeps its own draft and clock
 const key = () => `pm-tutor.practice.${LEARNER}${slot}`; // per learner, so a shared device keeps drafts apart
 export type Saved = { case: Case; picks: string[]; why: string; parts?: string[]; startedAt: number; elapsed?: number; paused?: boolean; auto?: boolean; chat: { q: string; a: string }[]; left: number; summarising: boolean };
+const keyFor = (type: string) => `pm-tutor.practice.${LEARNER}${type === "prioritization" ? "" : `.${type}`}`;
+/** Whether a case of this type is already in progress, so a retake does not silently replace it. */
+export const hasDraft = (type: string): boolean => { try { return localStorage.getItem(keyFor(type)) !== null; } catch { return false; } };
+/** Put a retake in the place Practice reads its case from. */
+export const seedRetake = (c: Case) => {
+  const s: Saved = { case: c, picks: [], why: "", startedAt: Date.now(), chat: [], left: 10, summarising: false };
+  try { localStorage.setItem(keyFor(c.type), JSON.stringify(s)); } catch { /* storage unavailable */ }
+};
 const load = (): Saved | null => { try { return JSON.parse(localStorage.getItem(key()) || "null"); } catch { return null; } };
 const save = (s: Saved | null) => { try { s ? localStorage.setItem(key(), JSON.stringify(s)) : localStorage.removeItem(key()); } catch { /* storage unavailable */ } };
 const PRD_BLANK = ["", "", "", ""];
@@ -59,8 +67,10 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
   };
   const submit = () => send(`My top three, in order:\n${picks.map((p, i) => `${i + 1}. ${name(p)}`).join("\n")}\n\nWhy: ${why.trim()}`);
 
-  const timerRow = <Timer label={`${KIND_NAME[state.case.type]} · ${state.case.difficulty}`} secs={timer.secs} suggestedMin={suggestedFor(state.case.type)}
-    paused={timer.paused} auto={timer.auto} stopped={timer.stopped} off={timer.off} onToggle={timer.toggle} onOff={timer.setOff} />;
+  const timerRow = <>
+    {state.case.retake && <p className="note3" role="note"><b>Retake, attempt {state.case.retake.attempt_no}.</b> It will not change your mastery or review dates. The answer key stays hidden until you submit.</p>}
+    <Timer label={`${KIND_NAME[state.case.type]} · ${state.case.difficulty}`} secs={timer.secs} suggestedMin={suggestedFor(state.case.type)}
+      paused={timer.paused} auto={timer.auto} stopped={timer.stopped} off={timer.off} onToggle={timer.toggle} onOff={timer.setOff} /></>;
   if (state.case.type === "interview") return <>
     <Steps at={2} labels={["Read the case", "Ask the customer", "Get feedback"]} />{timerRow}
     <Discovery state={state} update={update} busy={busy === "submit"} err={err} setErr={setErr} send={send} /></>;
@@ -80,6 +90,11 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
   return <>
     <Steps at={2} labels={["Read the case", "Rank and explain", "Get feedback"]} />
     {timerRow}
+    <div className="t3strip" role="group" aria-label="Your top three so far">
+      <span className="label">Your top 3</span>
+      {slots.map((id, i) => id ? <span key={i} className="t3pill"><b>{i + 1}</b><span>{name(id)}</span></span> : <span key={i} className="t3pill empty"><b>{i + 1}</b></span>)}
+      {picks.length === 3 && <button type="button" className="link" onClick={() => { const el = document.getElementById("why-text"); el?.scrollIntoView({ block: "center", behavior: "smooth" }); el?.focus({ preventScroll: true }); }}>Write why &darr;</button>}
+    </div>
     <div className="split">
       <section className="sheet main" aria-labelledby="case-title">
         <div className="stack" style={{ gap: 10 }}>
@@ -107,7 +122,7 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
         </section>
         <section className="sheet stack" aria-labelledby="why-h">
           <div><h2 id="why-h" style={{ fontSize: 26 }}>Why this order?</h2><p className="aside" style={{ fontSize: 16, marginTop: 4 }}>What are you leaving out, and what does it cost?</p></div>
-          <textarea value={why} onChange={(e) => update({ why: e.target.value })} rows={6} maxLength={3000} aria-labelledby="why-h" placeholder="Name the trade-off. What did you leave out, and why?" />
+          <textarea id="why-text" value={why} onChange={(e) => update({ why: e.target.value })} rows={6} maxLength={3000} aria-labelledby="why-h" placeholder="Name the trade-off. What did you leave out, and why?" />
           <p className="aside" style={{ margin: 0, fontSize: 14 }}>{why.trim().split(/\s+/).filter(Boolean).length} words &middot; draft saved on this device{why.trim().length < 20 ? ". Write a sentence or two to submit." : "."}</p>
           {err && <p className="err" role="alert">{err}</p>}
           <button className="btn" disabled={!ready || busy === "submit"} onClick={submit}>{busy === "submit" ? "Grading…" : "Submit for feedback"}</button>

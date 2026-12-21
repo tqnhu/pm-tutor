@@ -10,11 +10,22 @@ class FakeRedis:
     """The few Redis commands RedisStore uses, over a dict. Values go through JSON text like the real thing."""
 
     def __init__(self):
-        self.kv, self.lists, self.ttl = {}, {}, {}
-        self.sets, self.zsets = {}, {}
+        self.kv, self.lists, self.ttl, self.zsets, self.commands = {}, {}, {}, {}, []
+        self.sets = {}
 
     def __call__(self, cmd):
         op, key, *rest = cmd
+        self.commands.append(op)
+        if op == "ZADD":
+            self.zsets.setdefault(key, {})[rest[1]] = float(rest[0])
+            return 1
+        if op == "ZREM":
+            return 1 if self.zsets.get(key, {}).pop(rest[0], None) is not None else 0
+        if op == "ZREVRANGE":
+            ids = sorted(self.zsets.get(key, {}), key=lambda m: self.zsets[key][m], reverse=True)
+            return ids[int(rest[0]): int(rest[1]) + 1]
+        if op == "MGET":
+            return [self.kv.get(k) for k in [key, *rest]]
         if op == "GET":
             return self.kv.get(key)
         if op == "SET":
@@ -38,15 +49,10 @@ class FakeRedis:
             return len(members) - before
         if op == "SMISMEMBER":
             return [1 if m in self.sets.get(key, set()) else 0 for m in rest]
-        if op == "ZADD":
-            self.zsets.setdefault(key, {}).setdefault(rest[1], float(rest[0]))
-            return 1
         if op == "ZINCRBY":
             z = self.zsets.setdefault(key, {})
             z[rest[1]] = z.get(rest[1], 0.0) + float(rest[0])
             return str(z[rest[1]])
-        if op == "ZREM":
-            return 1 if self.zsets.get(key, {}).pop(rest[0], None) is not None else 0
         if op == "ZCARD":
             return len(self.zsets.get(key, {}))
         if op == "ZRANGE":
@@ -186,3 +192,29 @@ def test_redis_pool_drops_an_index_entry_whose_case_is_gone():
     got = s.pool_take("a", "prioritization", "easy")
     assert got["public"]["title"] == "Case 2" and s.pool_count("prioritization", "easy") == 1
     assert fake.ttl["seen:a"] == RedisStore.SEEN_TTL
+
+
+def test_grades_list_newest_first_with_a_limit_and_can_be_deleted(store):
+    ids = [store.create_grade("a", {"scores": [], "created_at": now() + timedelta(seconds=i)}) for i in range(5)]
+    store.create_grade("b", {"scores": [], "created_at": now()})
+    assert [g for g, _ in store.list_grades("a")] == ids[::-1]
+    assert [g for g, _ in store.list_grades("a", 2)] == ids[:2:-1]
+    store.delete_grade("a", ids[4])
+    store.delete_grade("a", "missing")  # deleting twice is fine
+    assert ids[4] not in [g for g, _ in store.list_grades("a")] and store.get_grade("a", ids[4]) is None
+    sid = store.create_scenario({"type": "strategy"})
+    store.delete_scenario(sid)
+    assert store.get_scenario(sid) is None
+
+
+def test_redis_lists_grades_from_its_index_and_finds_older_grades_once():
+    fake = FakeRedis()
+    s = RedisStore(fake)
+    old = "oldgrade0001"  # written before the index existed: no ZADD
+    from pm_tutor.store import dumps
+    fake.kv[f"grade:a:{old}"] = dumps({"scores": [], "created_at": now() - timedelta(days=1)})
+    new = s.create_grade("a", {"scores": [], "created_at": now()})
+    assert [g for g, _ in s.list_grades("a")] == [new, old]
+    fake.commands.clear()
+    assert [g for g, _ in s.list_grades("a", 1)] == [new]
+    assert "KEYS" not in fake.commands and fake.commands.count("MGET") == 1  # no scan, one read for the page

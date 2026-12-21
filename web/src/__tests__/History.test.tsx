@@ -11,6 +11,17 @@ const sessions = [
   { id: "g2", at: "2026-12-18T10:00:00Z", type: "prioritization", title: "Q3 backlog at Ledgerly", feedback: "Defensible order.", scores: [{ skill: "prio.tradeoffs", name: "Trade-offs", score: 4, quote: "I left SSO out", reason: "Named." }] },
 ];
 
+describe("History labels", () => {
+  it("names every case type instead of showing its id", async () => {
+    const types = ["strategy", "prd", "critique", "pushback"];
+    stubApi({ "GET /history": { sessions: types.map((t, i) => ({ id: `x${i}`, at: "2026-12-1" + i + "T10:00:00Z", type: t, title: `T${i}`, feedback: "f", scores: [] })) } });
+    render(<History />);
+    const rows = await screen.findAllByRole("button");
+    expect(rows.map((r) => r.textContent).join("|")).toMatch(/Strategy.*Write a PRD.*Spot the flaw.*Stakeholder pushback/);
+    for (const t of types.slice(0, 3)) expect(rows.some((r) => r.textContent?.includes(t))).toBe(false);
+  });
+});
+
 describe("History", () => {
   it("lists sessions newest first with their average score", async () => {
     stubApi({ "GET /history": { sessions } });

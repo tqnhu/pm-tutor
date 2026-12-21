@@ -32,11 +32,13 @@ export async function chat(text: string): Promise<string> {
 export type Item = { id: string; name: string; detail: string };
 export type Case = { scenario_id: string; type: Kind; focus_skill: string; difficulty: string;
   public: { title: string; context?: string; items?: Item[]; situation?: string; persona_intro?: string;
-    question?: string; request?: string; intro?: string; artifact?: string } };
+    question?: string; request?: string; intro?: string; artifact?: string };
+  retake?: { of: string; attempt_no: number; title: string } };
 export type Score = { skill: string; name: string; score: number; quote: string; reason: string; before: number; after: number; next_review_in_days: number };
 export type Result = { type: Kind; feedback: string; scores: Score[];
   answer_key: { top3?: string[]; rationale?: string; underlying_problem?: string; stated_request?: string;
-    strong_points?: string[]; pitfalls?: string[]; flaws?: { flaw: string; why: string }[]; fix_ideas?: string[] }; coach_asks?: number };
+    strong_points?: string[]; pitfalls?: string[]; flaws?: { flaw: string; why: string }[]; fix_ideas?: string[] }; coach_asks?: number;
+  retake?: { attempt_no: number; first: Record<string, number>; previous: Record<string, number> } };
 async function post<T>(path: string, body?: unknown): Promise<T> {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!r.ok) {
@@ -48,11 +50,15 @@ async function post<T>(path: string, body?: unknown): Promise<T> {
 }
 export const newCase = (kind: Kind) => post<Case>(`/api/learners/${LEARNER}/practice/case?kind=${kind}`);
 export const askCustomer = (sid: string, question: string) => post<{ answer: string; questions_left: number }>(`/api/learners/${LEARNER}/practice/${sid}/ask`, { question });
+export const retakeCase = (gradeId: string) => post<Case>(`/api/learners/${LEARNER}/practice/retake/${gradeId}`);
 export const submitAnswer = (sid: string, answer: string) => post<Result>(`/api/learners/${LEARNER}/practice/${sid}/submit`, { answer });
 
-export type Progress = { skills: Skill[]; mocks: Record<string, number>; sessions_week: number; sessions_30d: number; due: Skill[]; strongest: Skill | null };
+export type Gain = { skill: string; name: string; first: number; latest: number; delta: number; cases: number };
+export type Progress = { gains?: Gain[]; skills: Skill[]; mocks: Record<string, number>; sessions_week: number; sessions_30d: number; due: Skill[]; strongest: Skill | null };
 export type HistoryScore = { skill: string; name: string; score: number; quote: string; reason: string };
-export type HistoryItem = { id: string; at: string | null; type: string; title: string; feedback: string; scores: HistoryScore[]; coach_asks?: number };
+export type Attempt = { no: number; id: string; at: string | null; avg: number; scores: Record<string, number>; detail: boolean };
+export type HistoryItem = { id: string; at: string | null; type: string; title: string; feedback: string; scores: HistoryScore[]; coach_asks?: number;
+  attempt_no?: number; attempts?: Attempt[]; full?: (HistoryItem & { no: number })[]; first_avg?: number; can_retake?: boolean; max_attempts?: number };
 export type Goal = { role: string; level: string; company_style: string; interview_date: string };
 export type GoalState = { goal: Goal | null; days_left: number | null; crunch_days: number };
 export const getProgress = () => get<Progress>(`/api/learners/${LEARNER}/progress`);

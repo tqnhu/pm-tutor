@@ -8,7 +8,7 @@ import json
 import logging
 
 from .llm import ask_json
-from .skills import CHAT_TYPES, MAX_MOCK_ANSWERS, MAX_PUSHBACK_REPLIES, MOCK_KINDS, RUBRICS, SKILLS
+from .skills import CHAT_TYPES, MAX_MOCK_ANSWERS, MAX_PUSHBACK_REPLIES, MOCK_KINDS, RUBRICS, SKILLS, review_days
 from .store import now
 from .tools import ToolError, Tools
 
@@ -222,6 +222,83 @@ def write_case(tools: Tools, llm, kind: str, act: dict) -> dict:
     raise PracticeError(502, "Could not write a sound case just now. Try again in a moment.")
 
 
+# ---- Retakes -------------------------------------------------------------------------------------------
+# A retake is a copy of a graded case. It is graded like any other attempt but never touches mastery or review
+# dates: only a fresh case counts. Every attempt is logged on the first scenario (the "root") as a few scores. The
+# first attempt and the latest KEEP_LATEST keep their grade, feedback and quotes; older ones keep only the scores.
+log = logging.getLogger(__name__)
+MAX_ATTEMPTS = 25
+KEEP_LATEST = 3
+
+
+def _scores_map(scores) -> dict:
+    return {s["skill"]: int(s["score"]) for s in scores}
+
+
+def _avg(m: dict) -> float:
+    return round(sum(m.values()) / len(m), 2) if m else 0.0
+
+
+def _entry(no: int, gid: str, sid: str, scores) -> dict:
+    m = _scores_map(scores)
+    return {"no": no, "grade_id": gid, "scenario_id": sid, "at": now().isoformat(), "scores": m, "avg": _avg(m),
+            "detail": True, "purged": False}
+
+
+def _prune(store, lid: str, root_id: str) -> None:
+    """Keep full detail for attempt 1 and the latest KEEP_LATEST. Older attempts are first marked as summary-only,
+    then their grade and cloned case are deleted. The marks come first, so a failed delete is retried next time."""
+    root = store.get_scenario(root_id) or {}
+    attempts = root.get("attempts") or []
+    cut = len(attempts) - KEEP_LATEST
+    marked = False
+    for a in attempts:
+        if 1 < a["no"] <= cut and a.get("detail", True):
+            a["detail"], marked = False, True
+    if marked:
+        store.update_scenario(root_id, attempts=attempts)
+    purged = False
+    for a in attempts:
+        if not a.get("detail", True) and not a.get("purged"):
+            try:
+                store.delete_grade(lid, a["grade_id"])
+                if a["scenario_id"] != root_id:
+                    store.delete_scenario(a["scenario_id"])
+                a["purged"], purged = True, True
+            except Exception:
+                log.warning("could not prune attempt %s of case %s", a["no"], root_id, exc_info=True)
+    if purged:
+        store.update_scenario(root_id, attempts=attempts)
+
+
+def retake(tools: Tools, store, lid: str, grade_id: str) -> dict:
+    """Copy a graded case into a fresh, ungraded one. No model call: the case was verified the first time."""
+    grade = store.get_grade(lid, grade_id)
+    sc = store.get_scenario(grade["scenario_id"]) if grade else None
+    if sc is None or sc.get("learner_id") != lid:
+        raise PracticeError(404, "That case was not found.")
+    if sc["type"] not in KINDS:
+        raise PracticeError(422, "Mock interviews and stakeholder pushback cannot be retaken yet.")
+    root_id = sc.get("root_scenario_id") or grade["scenario_id"]
+    root = store.get_scenario(root_id)
+    if root is None:
+        raise PracticeError(404, "That case was not found.")
+    attempts = root.get("attempts")
+    if not attempts:  # graded before retakes existed: its one grade is attempt 1
+        attempts = [_entry(1, grade_id, root_id, grade["scores"])]
+        attempts[0]["at"] = (grade.get("created_at") or now()).isoformat()
+        store.update_scenario(root_id, attempts=attempts)
+    if len(attempts) >= MAX_ATTEMPTS:
+        raise PracticeError(409, f"You have retaken this case {MAX_ATTEMPTS - 1} times. Try a new case to keep learning.")
+    drop = {"graded", "answer", "coach_asks", "attempts", "pending_question"}
+    clone = {k: v for k, v in sc.items() if k not in drop}
+    clone.update(transcript=[], root_scenario_id=root_id, retake_of=grade_id, learner_id=lid, created_at=now(), verified=True)
+    sid = store.create_scenario(clone)
+    return {"scenario_id": sid, "type": sc["type"], "focus_skill": sc["skills"][0], "difficulty": "retake",
+            "public": sc["public"], "retake": {"of": grade_id, "attempt_no": len(attempts) + 1,
+                                               "title": sc["public"].get("title", "")}}
+
+
 def _owned(store, lid, scenario_id, kind=None) -> dict:
     sc = store.get_scenario(scenario_id)
     if sc is None or sc.get("learner_id") != lid:
@@ -259,14 +336,28 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
         raise PracticeError(422, "That case is a conversation. Use its own steps to finish it.")
     if sc["type"] == "interview" and not sc["transcript"]:
         raise PracticeError(422, "Ask the customer at least one question first.")
-    before = {k: round(v["mastery"] * 100) for k, v in store.get_learner(lid)["skills"].items()}
+    root_id = sc.get("root_scenario_id")
+    attempts = (store.get_scenario(root_id or scenario_id) or {}).get("attempts") or []
+    if root_id and len(attempts) >= MAX_ATTEMPTS:
+        raise PracticeError(409, f"You have retaken this case {MAX_ATTEMPTS - 1} times. Try a new case to keep learning.")
+    learner = store.get_learner(lid)
+    before = {k: round(v["mastery"] * 100) for k, v in learner["skills"].items()}
     graded = tools.call("grade_answer", {"scenario_id": scenario_id, "learner_answer": answer})
     if "error" in graded:
         raise PracticeError(502, "Grading did not pass its checks. Your answer is kept, so try submitting again.")
-    applied = tools.call("update_learner_state", {"grade_id": graded["grade_id"]})
-    if "error" in applied:
-        raise PracticeError(500, applied["error"])
+    if root_id:  # a retake never moves mastery or review dates
+        store.update_grade(lid, graded["grade_id"], applied=True, counts_for_mastery=False, root_scenario_id=root_id)
+        applied = {"mastery": {k: v["mastery"] for k, v in learner["skills"].items()},
+                   "next_review_in_days": {k: review_days(v["mastery"]) for k, v in learner["skills"].items()}}
+    else:
+        applied = tools.call("update_learner_state", {"grade_id": graded["grade_id"]})
+        if "error" in applied:
+            raise PracticeError(500, applied["error"])
     store.update_scenario(scenario_id, graded=True, answer=answer)
+    entry = _entry(len(attempts) + 1, graded["grade_id"], scenario_id, graded["scores"])
+    store.update_scenario(root_id or scenario_id, attempts=[*attempts, entry])
+    if root_id:
+        _prune(store, lid, root_id)
     key = sc["private"]
     if sc["type"] == "interview":
         answer_key = {"underlying_problem": key["underlying_problem"], "stated_request": key.get("stated_request", "")}
@@ -274,7 +365,7 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
         answer_key = {"top3": key["top3"], "rationale": key.get("rationale", "")}
     else:  # strategy, prd, critique: the private lists, shown once the answer is graded
         answer_key = dict(key)
-    return {
+    out = {
         "type": sc["type"],
         "feedback": graded["feedback"],
         "scores": [{"skill": s["skill"], "name": _name(s["skill"]),
@@ -285,6 +376,10 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
         "answer_key": answer_key,
         "coach_asks": sc.get("coach_asks", 0),
     }
+    if root_id:
+        out["retake"] = {"attempt_no": entry["no"], "first": attempts[0]["scores"] if attempts else {},
+                         "previous": attempts[-1]["scores"] if attempts else {}}
+    return out
 
 
 MOCK_SYSTEM = (

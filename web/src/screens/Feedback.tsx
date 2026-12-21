@@ -1,6 +1,7 @@
 import { Item, Result } from "../api";
 import { Bar, Label, Steps } from "../components/ui";
 import { clockText } from "../timer";
+import { scoreHeadline } from "../lib";
 import { LABELS } from "./Written";
 
 export type TimeUsed = { secs: number; suggestedMin: number; stopped: boolean };
@@ -22,14 +23,14 @@ export default function Feedback({ result, items, time, onNext, onDone }: { resu
     <div className="split">
       <div className="main">
         <section className="sticker hero stack" aria-labelledby="fb">
-          <Label>Your feedback</Label>
-          <h1 id="fb" style={{ fontSize: 26, lineHeight: 1.3 }}>Scored against a rubric, with your own words as evidence.</h1>
+          <h1 id="fb" style={{ fontSize: 26, lineHeight: 1.3 }}>{scoreHeadline(result.scores)}</h1>
+          {result.retake && <p className="note3" role="note"><b>Attempt {result.retake.attempt_no} of this case.</b> Retakes do not change your mastery or review dates. Only new cases count.</p>}
           {time && <p className={`timeline${timeLine(time).over ? " over" : ""}`}>{timeLine(time).text}</p>}
           <p className="lead" style={{ whiteSpace: "pre-wrap" }}>{result.feedback}</p>
           {!!result.coach_asks && <p className="aside" style={{ margin: 0, fontSize: 14 }}>You asked the coach {result.coach_asks} time{result.coach_asks === 1 ? "" : "s"} on this case.</p>}
         </section>
         <section className="sheet stack" aria-label="The answer key">
-          <Label>The answer key</Label>
+          <h2 style={{ fontSize: 22 }}>The answer key</h2>
           {k.top3
             ? <><div className="serif" style={{ fontSize: 20 }}>{k.top3.map((id, i) => `${i + 1}. ${name(id)}`).join("  ·  ")}</div>
                 <p style={{ margin: 0, fontSize: 15, color: "var(--color-secondary)" }}>{k.rationale}</p></>
@@ -49,8 +50,10 @@ export default function Feedback({ result, items, time, onNext, onDone }: { resu
             <span className="big" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></span></div>
           <p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p>
           <q>{s.quote}</q>
-          <Bar pct={s.after} />
-          <div className="mastery"><span>Mastery {s.before}%</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b><span style={{ flex: 1 }} /><span className="aside" style={{ margin: 0, fontSize: 14 }}>Next review in {s.next_review_in_days} day{s.next_review_in_days === 1 ? "" : "s"}</span></div>
+          {!result.retake && <Bar pct={s.after} />}
+          {result.retake
+            ? <div className="mastery"><span>First try {result.retake.first[s.skill] ?? "–"}</span><span aria-hidden="true">&rarr;</span><b>{s.score} of 5 now</b><span style={{ flex: 1 }} /><span className="aside" style={{ margin: 0, fontSize: 14 }}>Last try {result.retake.previous[s.skill] ?? "–"}</span></div>
+            : <div className="mastery"><span>Mastery {s.before}%</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b><span style={{ flex: 1 }} /><span className="aside" style={{ margin: 0, fontSize: 14 }}>Next review in {s.next_review_in_days} day{s.next_review_in_days === 1 ? "" : "s"}</span></div>}
         </section>)}
         <div className="actions"><button className="btn inline" onClick={onNext}>Another case</button><button className="btn2" onClick={onDone}>Done for today</button></div>
       </div>

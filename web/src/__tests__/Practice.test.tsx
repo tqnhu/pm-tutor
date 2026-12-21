@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Practice, { type Saved } from "../screens/Practice";
@@ -56,6 +56,17 @@ describe("Practice submit", () => {
     expect(submit.disabled).toBe(true); // still no reason
     await userEvent.type(screen.getByPlaceholderText(/Name the trade-off/), "CSV is a week and ships first; mobile has no data behind it.");
     expect(submit.disabled).toBe(false);
+  });
+
+  it("shows the picks in a strip and its button leads to the reason box", async () => {
+    seed();
+    open();
+    const strip = screen.getByRole("group", { name: "Your top three so far" });
+    expect(within(strip).queryByRole("button")).toBeNull();
+    for (const n of ["CSV export", "Single sign-on", "Mobile app"]) await userEvent.click(screen.getByText(n).closest("button")!);
+    expect(strip.textContent).toContain("CSV export");
+    await userEvent.click(within(strip).getByRole("button", { name: /Write why/ }));
+    expect(document.activeElement).toBe(screen.getByPlaceholderText(/Name the trade-off/));
   });
 
   it("sends the ranked picks and the reason, then clears the saved draft", async () => {

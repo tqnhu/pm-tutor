@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { getGoal, getProgress, GoalState, MOCK_KINDS, MockKind, Skill } from "../api";
-import { Bar, Label } from "../components/ui";
+import { Bar } from "../components/ui";
 import GoalForm from "../components/GoalForm";
-import { buildPlan, fmtDate, parseDay } from "../lib";
+import { buildPlan, fmtDate, parseDay, shortSkill } from "../lib";
 import Mock, { hasSavedMock } from "./Mock";
 import { useCoach } from "../coach/Coach";
 
@@ -38,13 +38,11 @@ export default function Interview({ onChange }: { onChange: () => void }) {
   return <>
     {!goal || editing
       ? <section className="sticker hero stack" aria-labelledby="gf" style={{ maxWidth: 560 }}>
-          <Label>Interview preparation</Label>
           <h1 id="gf">{goal ? "Edit your interview" : "Do you have an interview coming up?"}</h1>
           <p className="aside" style={{ margin: "0 0 6px" }}>Optional. A goal tells the tutor what to practise and when.</p>
           <GoalForm initial={goal} onSaved={() => { setEditing(false); load(); onChange(); }} onSkip={goal ? () => setEditing(false) : undefined} skipLabel="Cancel" />
         </section>
       : <section className="sticker hero stack" aria-labelledby="gh">
-          <Label>Your interview</Label>
           <h1 id="gh">{goal.role}</h1>
           <p className="aside" style={{ margin: 0 }}>{goal.interview_date && days !== null
             ? days < 0 ? `Your interview date, ${fmtDate(parseDay(goal.interview_date))}, has passed.` : days === 0 ? "Your interview is today." : `Interview on ${fmtDate(parseDay(goal.interview_date))}. ${days} day${days === 1 ? "" : "s"} left.`
@@ -67,9 +65,8 @@ export default function Interview({ onChange }: { onChange: () => void }) {
 
     <div className="split" style={{ alignItems: "flex-start", gap: 28 }}>
       <section className="plate stack" style={{ flex: "1 1 380px", padding: "24px 28px", gap: 14 }} aria-labelledby="mk">
-        <Label>Mock interview</Label>
         <h2 id="mk" style={{ fontSize: 26 }}>Five questions, no hints until the end</h2>
-        <p className="aside" style={{ margin: 0, fontSize: 16 }}>{weakest[0] ? `Your weakest interview skill is ${weakest[0].name.toLowerCase()}, at ${weakest[0].mastery}%. ` : ""}About 15 minutes. You get feedback on all four interview skills after answer five.</p>
+        <p className="aside" style={{ margin: 0, fontSize: 16 }}>{weakest[0] ? `Your weakest interview skill is ${shortSkill(weakest[0].name)}, at ${weakest[0].mastery}%. ` : ""}About 15 minutes. You get feedback on all four interview skills after answer five.</p>
         <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }}>
           <legend className="label" style={{ padding: 0, marginBottom: 8 }}>Kind</legend>
           <div className="chips">{MOCK_KINDS.map((k) => <button type="button" key={k.id} className="chip" aria-pressed={kind === k.id} onClick={() => setKind(k.id)}>{k.label}</button>)}</div>

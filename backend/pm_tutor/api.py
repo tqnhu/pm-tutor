@@ -17,7 +17,7 @@ from pydantic import BaseModel
 
 from .analytics import maybe_wrap
 from .coach import CoachError, ask_coach, thread as coach_thread
-from .practice import PracticeError, ask, mock_answer, mock_finish, new_case, new_mock, new_pushback, submit, submit_sample
+from .practice import KINDS, MAX_ATTEMPTS, PracticeError, ask, mock_answer, mock_finish, new_case, new_mock, new_pushback, retake, submit, submit_sample
 from .skills import CRUNCH_DAYS, IN_SCOPE, INTERVIEW_PREFIX, SKILLS
 from .tools import ToolError
 from .store import FirestoreStore, MemoryStore, RedisStore
@@ -227,15 +227,22 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
         except PracticeError as e:
             raise HTTPException(e.status, e.message)
 
-    def graded_sessions(lid: str) -> list[dict]:
-        """Every graded case or interview, newest first, with its title, scores and feedback."""
+    @app.post("/api/learners/{lid}/practice/retake/{gid}", dependencies=[Depends(guard)])
+    def practice_retake(lid: str, gid: str):
+        try:
+            return retake(tools_for(lid), app.state.store, lid, gid)
+        except PracticeError as e:
+            raise HTTPException(e.status, e.message)
+
+    def graded_sessions(lid: str, limit: int = 400) -> list[dict]:
+        """Graded cases and interviews that still hold full detail, newest first, with title, scores and feedback."""
         out = []
-        for gid, g in app.state.store.list_grades(lid):
+        for gid, g in app.state.store.list_grades(lid, limit):
             sc = app.state.store.get_scenario(g.get("scenario_id")) or {}
             pub = sc.get("public", {})
             kind = sc.get("type", "")
             title = pub.get("title") or (f"Mock interview: {pub.get('kind', '').replace('_', ' ')}" if kind == "mock_interview" else "Practice session")
-            out.append({"id": gid, "at": _iso(g.get("created_at")), "type": kind, "title": title, "mock_kind": pub.get("kind") if kind == "mock_interview" else None,
+            out.append({"id": gid, "root": sc.get("root_scenario_id") or g.get("scenario_id"), "at": _iso(g.get("created_at")), "type": kind, "title": title, "mock_kind": pub.get("kind") if kind == "mock_interview" else None,
                         "feedback": g.get("feedback", ""), "coach_asks": sc.get("coach_asks", 0),
                         "scores": [{"skill": x["skill"], "name": _cap(SKILLS[x["skill"]].split(": ", 1)[1]),
                                     "score": x["score"], "quote": x.get("quote", ""), "reason": x.get("reason", "")}
@@ -243,23 +250,61 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
         out.sort(key=lambda r: r["at"] or "", reverse=True)
         return out
 
+    def cases(lid: str, rows: list[dict]) -> list[dict]:
+        """One entry per case. A retaken case lists every attempt (its scores) and keeps the detail of the first
+        attempt and the latest few; the top-level fields are those of the newest attempt."""
+        groups: dict[str, list[dict]] = {}
+        for r in rows:  # newest first
+            groups.setdefault(r["root"], []).append(r)
+        out = []
+        for root, rs in groups.items():
+            latest, oldest = rs[0], rs[-1]
+            att = (app.state.store.get_scenario(root) or {}).get("attempts") or [
+                {"no": 1, "grade_id": oldest["id"], "at": oldest["at"], "detail": True,
+                 "scores": {s["skill"]: s["score"] for s in oldest["scores"]},
+                 "avg": round(sum(s["score"] for s in oldest["scores"]) / max(len(oldest["scores"]), 1), 2)}]
+            no_of = {a["grade_id"]: a["no"] for a in att}
+            kept = {a["grade_id"] for a in att if a.get("detail", True)}  # a pruned attempt may linger until its delete succeeds
+            out.append({**latest, "attempt_no": no_of.get(latest["id"], len(att)),
+                        "attempts": [{"no": a["no"], "id": a["grade_id"], "at": a.get("at"), "avg": a["avg"],
+                                      "scores": a["scores"], "detail": a.get("detail", True)} for a in att],
+                        "full": [{**r, "no": no_of[r["id"]]} for r in reversed(rs) if r["id"] in kept],
+                        "first_avg": att[0]["avg"], "can_retake": latest["type"] in KINDS and len(att) < MAX_ATTEMPTS,
+                        "max_attempts": MAX_ATTEMPTS})
+        out.sort(key=lambda r: r["at"] or "", reverse=True)
+        return out
+
     @app.get("/api/learners/{lid}/history", dependencies=[Depends(guard)])
     def history(lid: str):
-        return {"sessions": graded_sessions(lid)[:50]}
+        return {"sessions": cases(lid, graded_sessions(lid))[:50]}
 
     @app.get("/api/learners/{lid}/progress", dependencies=[Depends(guard)])
     def progress(lid: str):
         rows = skill_rows(app.state.store.get_learner(lid))
         now_ = datetime.now(timezone.utc)
-        at = [datetime.fromisoformat(r["at"]) for r in graded_sessions(lid) if r["at"]]
+        graded = graded_sessions(lid)
+        at = [datetime.fromisoformat(r["at"]) for r in graded if r["at"]]
         practised = [r for r in rows if r["evidence"] > 0]
         mocks: dict[str, int] = {}
-        for r in graded_sessions(lid):
+        first: dict[str, list] = {}
+        latest: dict[str, list] = {}
+        for c in cases(lid, graded):  # skills the learner has improved on cases they retook
+            if len(c["attempts"]) > 1:
+                for sk, v in c["attempts"][0]["scores"].items():
+                    first.setdefault(sk, []).append(v)
+                for sk, v in c["attempts"][-1]["scores"].items():
+                    latest.setdefault(sk, []).append(v)
+        gains = sorted(({"skill": sk, "name": _cap(SKILLS[sk].split(": ", 1)[1]), "cases": len(v),
+                         "first": round(sum(v) / len(v), 1), "latest": round(sum(latest[sk]) / len(latest[sk]), 1),
+                         "delta": round(sum(latest[sk]) / len(latest[sk]) - sum(v) / len(v), 1)}
+                        for sk, v in first.items() if sk in SKILLS and sk in latest), key=lambda g: -g["delta"])
+        for r in graded:
             if r["mock_kind"]:
                 mocks[r["mock_kind"]] = mocks.get(r["mock_kind"], 0) + 1
         return {"skills": rows, "mocks": mocks,
                 "sessions_week": sum(1 for t in at if now_ - t <= timedelta(days=7)),
                 "sessions_30d": sum(1 for t in at if now_ - t <= timedelta(days=30)),
+                "gains": gains,
                 "due": [r for r in rows if r["due"]],
                 "strongest": max(practised, key=lambda r: r["mastery"]) if practised else None}
 
