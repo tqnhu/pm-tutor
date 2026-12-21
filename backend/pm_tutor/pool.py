@@ -34,6 +34,10 @@ def fill(store, llm, target=10, kind="prioritization", difficulties=DIFFICULTIES
             except PracticeError as e:
                 say(f"{kind}/{d}: {e.message}")
                 new = None
+            except Exception as e:  # the model service being busy or over its rate limit: wait, then carry on
+                say(f"{kind}/{d}: {type(e).__name__}, waiting before the next try")
+                time.sleep(max(pause, 30.0))
+                new = None
             if new:
                 added[d] += 1
                 say(f"{kind}/{d}: added {added[d]} ({store.pool_count(kind, d)}/{target})")

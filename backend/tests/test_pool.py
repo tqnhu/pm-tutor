@@ -128,3 +128,20 @@ def test_fill_tops_up_each_difficulty_with_distinct_verified_cases():
     assert added == {"easy": 2, "medium": 2, "hard": 2}
     assert all(store.pool_count("prioritization", d) == 2 for d in ("easy", "medium", "hard"))
     assert fill(store, FakeLLM([]), target=2, say=lambda *_: None) == {"easy": 0, "medium": 0, "hard": 0}  # nothing to do
+
+
+def test_fill_waits_and_carries_on_when_the_model_service_errors(monkeypatch):
+    monkeypatch.setattr("pm_tutor.pool.time.sleep", lambda s: None)
+    text = lambda t: {"stop_reason": "end_turn", "content": [{"type": "text", "text": t}]}
+    class Flaky(FakeLLM):
+        calls = 0
+        def create(self, **kw):
+            Flaky.calls += 1
+            if Flaky.calls == 1:
+                raise RuntimeError("503 UNAVAILABLE")
+            return super().create(**kw)
+    case = {**TEXT_CASES["strategy"], "title": "After the error"}
+    llm = Flaky([text(json.dumps(case)), text(json.dumps({"verified": True, "notes": "ok"}))])
+    store, said = MemoryStore(), []
+    assert fill(store, llm, target=1, kind="strategy", difficulties=("easy",), say=said.append) == {"easy": 1}
+    assert any("RuntimeError" in m for m in said)
