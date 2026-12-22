@@ -46,6 +46,7 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
   const [state, setState] = useState<Saved | null>(load);
   const [busy, setBusy] = useState<"" | "case" | "submit">("");
   const [err, setErr] = useState("");
+  const [brief, setBrief] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const seenKey = `pm-tutor.seen.${LEARNER}${slot}`;
   const timer = useClock(state, (c) => update({ startedAt: c.startedAt, elapsed: c.elapsed, paused: c.paused, auto: c.auto }), !result, LEARNER, seenKey);
@@ -105,6 +106,8 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
     <div className="t3strip" role="group" aria-label="Your top three so far">
       <span className="label">Your top 3</span>
       {slots.map((id, i) => id ? <span key={i} className="t3pill"><b>{i + 1}</b><span>{name(id)}</span></span> : <span key={i} className="t3pill empty"><b>{i + 1}</b></span>)}
+      <button type="button" className="briefbtn" aria-expanded={brief} aria-controls="brief-pop" onClick={() => setBrief((b) => !b)}>Brief {brief ? "\u25b4" : "\u25be"}</button>
+      {brief && <div id="brief-pop" className="briefpop"><b className="serif">{state.case.public.title}</b><p>{state.case.public.context}</p><p className="serif"><b>Task:</b> Pick your top three in order, then say why.{state.case.public.question ? ` ${state.case.public.question}` : ""}</p></div>}
       {picks.length === 3 && <button type="button" className="link" onClick={() => { const el = document.getElementById("why-text"); el?.scrollIntoView({ block: "center", behavior: "smooth" }); el?.focus({ preventScroll: true }); }}>Write why &darr;</button>}
     </div>
     <div className="split">

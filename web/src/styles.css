@@ -471,3 +471,7 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
   .pushaloud .sp { padding: 0; width: 44px; justify-content: center; }
   body:has(.submitbar) .split > .side > .sheet { padding-bottom: 150px; }
 }
+
+.briefbtn { background: none; border: 1.5px solid var(--color-ink); border-radius: 999px; padding: 3px 12px; min-height: 28px; font: 700 13px var(--font-serif); color: var(--color-ink); cursor: pointer; }
+.briefpop { flex-basis: 100%; background: var(--color-sticker); border: 1px solid var(--color-hairline); border-left: 4px solid var(--color-green); border-radius: 10px; padding: 10px 14px; max-height: 40vh; overflow-y: auto; font-size: 15px; }
+.briefpop p { margin: 6px 0 0; }

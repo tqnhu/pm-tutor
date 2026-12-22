@@ -62,7 +62,7 @@ describe("Practice submit", () => {
     seed();
     open();
     const strip = screen.getByRole("group", { name: "Your top three so far" });
-    expect(within(strip).queryByRole("button")).toBeNull();
+    expect(within(strip).queryByRole("button", { name: /Write why/ })).toBeNull();
     for (const n of ["CSV export", "Single sign-on", "Mobile app"]) await userEvent.click(screen.getByText(n).closest("button")!);
     expect(strip.textContent).toContain("CSV export");
     await userEvent.click(within(strip).getByRole("button", { name: /Write why/ }));
@@ -107,5 +107,17 @@ describe("Ask the coach beside Submit", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Ask the coach" }));
     expect(heard).toHaveBeenCalled();
     window.removeEventListener("coach:open", heard);
+  });
+});
+
+describe("Brief button", () => {
+  it("shows the case context from the top-three strip", async () => {
+    localStorage.setItem("pm-tutor.practice.me", JSON.stringify({ case: kase, picks: ["a", "b", "c"], why: "", startedAt: Date.now(), chat: [], left: 10, summarising: false }));
+    render(<Practice kind="prioritization" goProgress={() => {}} />);
+    const b = await screen.findByRole("button", { name: /Brief/ });
+    expect(b.getAttribute("aria-expanded")).toBe("false");
+    await userEvent.click(b);
+    expect(b.getAttribute("aria-expanded")).toBe("true");
+    expect(document.getElementById("brief-pop")?.textContent).toContain("Three requests, two engineers.");
   });
 });
