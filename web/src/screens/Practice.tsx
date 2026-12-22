@@ -46,6 +46,7 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
   const [state, setState] = useState<Saved | null>(load);
   const [busy, setBusy] = useState<"" | "case" | "submit">("");
   const [err, setErr] = useState("");
+  const [peek, setPeek] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const seenKey = `pm-tutor.seen.${LEARNER}${slot}`;
   const timer = useClock(state, (c) => update({ startedAt: c.startedAt, elapsed: c.elapsed, paused: c.paused, auto: c.auto }), !result, LEARNER, seenKey);
@@ -103,7 +104,8 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
     {timerRow}
     <div className="t3strip" role="group" aria-label="Your top three so far">
       <span className="label">Your top 3</span>
-      {slots.map((id, i) => id ? <span key={i} className="t3pill"><b>{i + 1}</b><span>{name(id)}</span></span> : <span key={i} className="t3pill empty"><b>{i + 1}</b></span>)}
+      {slots.map((id, i) => id ? <button type="button" key={i} className={"t3pill" + (peek === id ? " on" : "")} aria-expanded={peek === id} aria-controls="peek-pop" onClick={() => setPeek(peek === id ? null : id)}><b>{i + 1}</b><span>{name(id)}</span></button> : <span key={i} className="t3pill empty"><b>{i + 1}</b></span>)}
+      {peek && items.find((x) => x.id === peek) && <div id="peek-pop" className="peekpop" role="region" aria-label="Picked item"><b className="serif">{items.find((x) => x.id === peek)!.name}</b><p>{items.find((x) => x.id === peek)!.detail}</p></div>}
       {picks.length === 3 && <button type="button" className="link" onClick={() => { const el = document.getElementById("why-text"); el?.scrollIntoView({ block: "center", behavior: "smooth" }); el?.focus({ preventScroll: true }); }}>Write why &darr;</button>}
     </div>
     <div className="split">

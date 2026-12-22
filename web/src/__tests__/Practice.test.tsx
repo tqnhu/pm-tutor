@@ -90,7 +90,7 @@ describe("Practice submit", () => {
   it("picking a fourth item does nothing, and picking a chosen one again removes it", async () => {
     seed({ picks: ["a", "b", "c"] });
     open();
-    const sso = screen.getByRole("button", { name: /Single sign-on/ });
+    const sso = screen.getAllByRole("button", { name: /Single sign-on/ }).find((b) => b.hasAttribute("aria-pressed"))!;
     expect(sso.getAttribute("aria-pressed")).toBe("true");
     await userEvent.click(sso);
     expect(sso.getAttribute("aria-pressed")).toBe("false");
@@ -107,5 +107,19 @@ describe("Ask the coach beside Submit", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Ask the coach" }));
     expect(heard).toHaveBeenCalled();
     window.removeEventListener("coach:open", heard);
+  });
+});
+
+describe("Top-three circles", () => {
+  it("open the picked item's details when tapped", async () => {
+    seed({ picks: ["c", "a", "b"] });
+    open();
+    const strip = screen.getByRole("group", { name: "Your top three so far" });
+    const pill = within(strip).getByRole("button", { name: /Single sign-on/ });
+    await userEvent.click(pill);
+    expect(pill.getAttribute("aria-expanded")).toBe("true");
+    expect(within(screen.getByRole("region", { name: "Picked item" })).getByText("Blocks two deals.")).toBeTruthy();
+    await userEvent.click(pill);
+    expect(screen.queryByRole("region", { name: "Picked item" })).toBeNull();
   });
 });
