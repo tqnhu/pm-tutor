@@ -220,7 +220,7 @@ export function MockFeedback({ r, onDone, onAgain }: { r: MockResult; onDone: ()
           <p className="lead" style={{ whiteSpace: "pre-wrap" }}>{r.feedback}</p></section>
         <section className="scoreover" aria-label="Your scores"><Label>Your scores</Label>
           {r.scores.map((s, i) => <details key={s.skill} className="srow"><summary><div className="top"><span className="serif"><Num n={i + 1} /> {s.name}</span><b className="serif" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></b></div><Bar pct={s.after} /></summary>
-            <div className="sbody stack" style={{ gap: 8 }}><p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p><div className="qrow"><Num n={i + 1} /><q>{s.quote}</q></div>
+            <div className="sbody stack" style={{ gap: 8 }}><p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p><q>{s.quote}</q>
               <div className="mastery"><span>{s.first ? "First graded answer" : `Mastery ${s.before}%`}</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b></div></div></details>)}
         </section>
         <section className="answerfold stack" aria-label={push ? "Your replies" : "Your answers"} style={{ gap: 0 }}>
