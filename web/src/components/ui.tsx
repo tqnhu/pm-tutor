@@ -20,3 +20,6 @@ export const Doodle = () => <span className="doodle" aria-hidden="true"><svg wid
 export const Check = () => <svg width="20" height="20" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 12l5 5L19 5" fill="none" stroke="var(--color-green)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
 /** Read the case, Rank and explain, Get feedback. `at` is the 1-based current step. */
+
+/** The criterion number, drawn the same as the marks on your answer so the two can be matched by eye. */
+export const Num = ({ n }: { n: number }) => <span className="num" aria-hidden="true">{n}</span>;

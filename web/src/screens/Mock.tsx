@@ -1,8 +1,9 @@
+import FeedbackFooter from "./FeedbackFooter";
 import { useEffect, useRef, useState } from "react";
 import { useCoach } from "../coach/Coach";
 import { discard, pull, readLocal, Synced, useSync, writeLocal, type Note } from "../sync";
 import { finishMock, LEARNER, mockAnswer, MockKind, MockResult, MOCK_KINDS, startMock, startPushback } from "../api";
-import { Bar, Label, Pill, TaskCard } from "../components/ui";
+import { Bar, Label, Num, Pill, TaskCard } from "../components/ui";
 import { scoreHeadline } from "../lib";
 import { MicButton, ReadAloudToggle, ReadControl } from "../components/Voice";
 import { join, useDictation, useReadAloud } from "../voice";
@@ -210,29 +211,23 @@ export function MockFeedback({ r, onDone, onAgain }: { r: MockResult; onDone: ()
   const quotes = r.scores.map((s) => s.quote);
   return <>
     {push
-      ? <div className="fbtop" style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}><Pill live>{r.transcript.length} of {MAX} replies sent</Pill></div>
+      ? <div className="fbtop mockfbtop pushfbtop"><button type="button" className="link backlink" onClick={onDone}>&larr; Practice</button><Pill live>{r.transcript.length} of {MAX} replies sent</Pill></div>
       : <div className="fbtop mockfbtop"><button type="button" className="link backlink" onClick={onDone}>&larr; Interview prep</button><Pill live>{kindLabel(r.kind)} &middot; {r.transcript.length} answers</Pill></div>}
-    <div className={"split" + (push ? " pbf" : " mockfb")}>
+    <div className="split mockfb">
       <div className="main">
-        <section className={push ? "sticker hero stack" : "sheet hero stack"} aria-labelledby="mf">
+        <section className="sheet hero stack" aria-labelledby="mf">
           <h1 id="mf" style={{ fontSize: 26, lineHeight: 1.3 }}>{scoreHeadline(r.scores)}</h1>
-          <p className="lead" style={{ whiteSpace: "pre-wrap" }}>{r.feedback}</p>
-          {push && <p className="aside" style={{ margin: 0, fontSize: 15 }}>The numbered marks show which words earned which score.</p>}</section>
-        {!push && <section className="scoreover" aria-label="Your scores"><Label>Your scores</Label>
-          {r.scores.map((s, i) => <details key={s.skill} className="srow"><summary><div className="top"><span className="serif"><span style={{ color: "var(--color-green)" }}>{i + 1}</span>&nbsp; {s.name}</span><b className="serif" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></b></div><Bar pct={s.after} /></summary>
+          <p className="lead" style={{ whiteSpace: "pre-wrap" }}>{r.feedback}</p></section>
+        <section className="scoreover" aria-label="Your scores"><Label>Your scores</Label>
+          {r.scores.map((s, i) => <details key={s.skill} className="srow"><summary><div className="top"><span className="serif"><Num n={i + 1} /> {s.name}</span><b className="serif" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></b></div><Bar pct={s.after} /></summary>
             <div className="sbody stack" style={{ gap: 8 }}><p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p><q>{s.quote}</q>
               <div className="mastery"><span>{s.first ? "First graded answer" : `Mastery ${s.before}%`}</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b></div></div></details>)}
-        </section>}
-        {push
-          ? <section className="sheet stack" aria-label="Your answers" style={{ gap: 18 }}>
-              <h2>Your replies</h2>
-              {r.transcript.map((t, i) => <div key={i} className="stack" style={{ gap: 6 }}><Label>Reply {i + 1}: {t.q}</Label><Marked text={t.a} quotes={quotes} /></div>)}
-            </section>
-          : <section className="answerfold stack" aria-label="Your answers" style={{ gap: 0 }}>
-              <Label>Your answers</Label>
-              {r.transcript.map((t, i) => <details key={i} open={i === 0 || wide()}><summary><b className="serif">{i + 1}.</b><span className="qtext">{t.q}</span></summary><div className="ans"><Marked text={t.a} quotes={quotes} /></div></details>)}
-              <p className="aside" style={{ margin: "10px 0 0", fontSize: 14 }}>The numbered marks show which words earned which score.</p>
-            </section>}
+        </section>
+        <section className="answerfold stack" aria-label={push ? "Your replies" : "Your answers"} style={{ gap: 0 }}>
+          <Label>{push ? "Your replies" : "Your answers"}</Label>
+          {r.transcript.map((t, i) => <details key={i} open={i === 0 || wide()}><summary><b className="serif">{i + 1}.</b><span className="qtext">{t.q}</span></summary><div className="ans"><Marked text={t.a} quotes={quotes} /></div></details>)}
+          <p className="aside" style={{ margin: "10px 0 0", fontSize: 14 }}>The numbered marks show which words earned which score.</p>
+        </section>
       </div>
       <div className="side" style={{ gap: 18 }}>
         {r.scores.map((s, i) => <section className="plate score" key={s.skill} aria-label={s.name}>
@@ -240,12 +235,7 @@ export function MockFeedback({ r, onDone, onAgain }: { r: MockResult; onDone: ()
           <p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p><q>{s.quote}</q><Bar pct={s.after} />
           <div className="mastery"><span>{s.first ? "First graded answer" : `Mastery ${s.before}%`}</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b></div>
         </section>)}
-        {push
-          ? <section className="submitbar stack nextbar" aria-label="Next step"><div className="actions subrow"><button className="btn inline" onClick={onAgain ?? onDone}>Another one</button><button className="btn2" onClick={() => window.dispatchEvent(new Event("coach:open"))}>Coach</button></div></section>
-          : <><section className="sheet stack nextstep" aria-label="Next step"><Label>Next step</Label>
-            <div className="serif" style={{ fontSize: 20 }}>{weakest.name} is your weakest skill in this round.</div>
-            <div className="aside" style={{ fontSize: 14 }}>Practising it next is the fastest way to move it.</div></section>
-            <section className="submitbar stack nextbar" aria-label="Actions"><div className="actions subrow"><button className="btn2" onClick={() => window.dispatchEvent(new Event("coach:open"))}>Ask the coach</button><button className="btn inline" onClick={onAgain ?? onDone}>Another mock</button></div></section></>}
+        <FeedbackFooter unit={push ? "case" : "mock"} weakest={weakest.name} onAgain={onAgain ?? onDone} onBack={onDone} />
       </div>
     </div>
   </>;

@@ -9,7 +9,7 @@ const kase = {
   public: { title: "Q3 backlog at Ledgerly", context: "Three requests.", items: [{ id: "a", name: "Single sign-on", detail: "x" }] },
 };
 const seed = (o: Partial<Saved> = {}) => localStorage.setItem("pm-tutor.practice.me", JSON.stringify({ case: kase, picks: [], why: "", startedAt: Date.now(), chat: [], left: 10, summarising: false, ...o }));
-const open = () => render(<Practice kind="prioritization" goProgress={() => {}} />);
+const open = () => render(<Practice kind="prioritization" goList={() => {}} />);
 const tick = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
 const press = (name: string) => act(() => { screen.getByRole("button", { name }).click(); });
 const timerGroup = () => screen.queryByRole("group", { name: /^Timer,/ });

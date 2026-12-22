@@ -526,7 +526,7 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
 .goalform h1 { font-size: 30px; }
 @media (max-width: 899px) {
   .goalform { background: transparent; border: 0; box-shadow: none; padding: 0; }
-  .goalform .savebar { position: sticky; bottom: 76px; background: var(--color-paper); padding: 12px 0 14px; z-index: 5; }
+  .gate .goalform .savebar { position: sticky; bottom: 76px; background: var(--color-paper); padding: 12px 0 14px; z-index: 5; }
 }
 @media (max-width: 899px) {
   .startbar .btn, .startbar .askcoach { white-space: nowrap; font-size: 15px; padding: 0 16px; }
@@ -617,3 +617,37 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
 .answerfold .ans { margin: 4px 0 4px 26px; padding: 8px 0 8px 12px; border-left: 3px solid var(--color-green); background: var(--color-sticker); border-radius: 0 8px 8px 0; }
 .answerfold .ans .who { color: var(--color-green); }
 .answerfold .ans { background: none; border-left: 2px solid var(--color-hairline); border-radius: 0; padding: 2px 0 2px 12px; font-size: 15px; }
+
+/* case feedback shares the mock feedback layout */
+@media (max-width: 899px) {
+  .mockfb .answerkey { order: 4; align-self: stretch; width: auto; max-width: none; box-sizing: border-box; flex: none; }
+}
+
+/* Back to practice: set apart from the Next step card */
+.backrow { display: block; width: 100%; min-height: 48px; padding: 0 18px; border: 1.5px solid var(--color-ink); border-radius: 999px; background: var(--color-butter); color: var(--color-ink); font: 700 16px var(--font-serif); cursor: pointer; }
+@media (max-width: 899px) { .mockfb .backrow { order: 6; align-self: stretch; box-sizing: border-box; flex: none; } }
+
+body:has(.pushfbtop) .back { display: none; }
+
+.num { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; margin-right: 6px; border-radius: 50%; background: var(--color-green); color: var(--color-sticker); font: 700 12px var(--font-sans); vertical-align: middle; flex: none; }
+.scoreover .top span.serif { display: inline-flex; align-items: center; }
+@media (max-width: 899px) { .mockfb .answerfold { order: 4; } }
+
+/* Only today's pick is tilted. Every other card sits flat. */
+.sticker { transform: none; }
+.sticker.today-pick { transform: rotate(-1.2deg); }
+/* One height for every button */
+.btn, .btn2 { height: var(--control-button); min-height: var(--control-button); box-sizing: border-box; }
+.startbar .btn { padding-top: 0; padding-bottom: 0; }
+@media (max-width: 899px) {
+  .nextbar .actions .btn, .nextbar .actions .btn2 { height: var(--control-button); }
+  .startbar .btn { padding-top: 0; padding-bottom: 0; }
+}
+.backrow { min-height: var(--control-button); }
+/* First-run goal screen: no tab bar here, so the save bar sits at the bottom and matches the card */
+@media (max-width: 899px) { body:has(.gate) .goalform .savebar { bottom: 0; background: var(--color-sticker); } }
+
+/* Goal form: Skip and Save goal are two buttons on one pinned row */
+.saveacts { display: flex; gap: 12px; }
+.saveacts .btn, .saveacts .btn2 { flex: 1; width: auto; padding: 0 12px; }
+

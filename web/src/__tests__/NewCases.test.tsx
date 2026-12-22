@@ -15,7 +15,7 @@ const cases = {
   critique: { ...base, type: "critique", public: { title: "A checkout test", intro: "A team tested a new page.", artifact: "B won after 3 days, during a sale." } },
 } as const;
 const scores = [{ skill: "str.recommendation", name: "Clear recommendation", score: 4, quote: "I would hold the price", reason: "Committed.", before: 30, after: 45, next_review_in_days: 6 }];
-const open = (kind: "strategy" | "prd" | "critique") => render(<Practice kind={kind} goProgress={() => {}} />);
+const open = (kind: "strategy" | "prd" | "critique") => render(<Practice kind={kind} goList={() => {}} />);
 
 describe("Strategy, PRD and spot-the-flaw cases", () => {
   beforeEach(() => localStorage.clear());
@@ -150,7 +150,7 @@ describe("Stakeholder pushback", () => {
     await userEvent.click(screen.getByRole("button", { name: "Get my feedback" }));
     expect(await screen.findByText("You listened first.")).toBeTruthy();
     expect(screen.getByText("1 of 4 replies sent")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Another one" }));
+    await userEvent.click(screen.getByRole("button", { name: "Another case" }));
     expect(onAgain).toHaveBeenCalled();
     expect(onExit).not.toHaveBeenCalled();
     expect(localStorage.getItem("pm-tutor.pushback.me")).toBeNull();
@@ -160,7 +160,7 @@ describe("Stakeholder pushback", () => {
     const onDone = vi.fn(), heard = vi.fn();
     window.addEventListener("coach:open", heard);
     render(<MockFeedback r={{ kind: "pushback", feedback: "ok", transcript: [{ q: "q", a: "a" }], scores: mockScores }} onDone={onDone} />);
-    await userEvent.click(screen.getByRole("button", { name: "Coach" }));
+    await userEvent.click(screen.getByRole("button", { name: "Ask the coach" }));
     window.removeEventListener("coach:open", heard);
     expect(heard).toHaveBeenCalled();
     expect(onDone).not.toHaveBeenCalled();
