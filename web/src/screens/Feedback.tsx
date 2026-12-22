@@ -24,7 +24,7 @@ export default function Feedback({ result, items, time, answer, onNext, onDone }
     ? <div className="mastery"><span>First try {result.retake.first[s.skill] ?? "–"}</span><span aria-hidden="true">&rarr;</span><b>{s.score} of 5 now</b><span style={{ flex: 1 }} /><span className="aside" style={{ margin: 0, fontSize: 14 }}>Last try {result.retake.previous[s.skill] ?? "–"}</span></div>
     : <div className="mastery"><span>{s.first ? "First graded answer" : `Mastery ${s.before}%`}</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b></div>;
   return <>
-    <div className="fbtop mockfbtop" style={{ justifyContent: "flex-end" }}><Pill live>{KIND_NAME[result.type]}{result.retake ? ` · attempt ${result.retake.attempt_no}` : ""}</Pill></div>
+    <div className="fbtop mockfbtop pushfbtop"><button type="button" className="link backlink" onClick={onDone}>&larr; Practice</button><Pill live>{KIND_NAME[result.type]}{result.retake ? ` · attempt ${result.retake.attempt_no}` : ""}</Pill></div>
     <div className="split mockfb">
       <div className="main">
         <section className="sheet hero stack" aria-labelledby="fb">

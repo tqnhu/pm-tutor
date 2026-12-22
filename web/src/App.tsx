@@ -107,7 +107,7 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
 
   if (askGoal) return <>
     <header className="topbar"><Logo /></header>
-    <main className="app"><section className="sticker hero stack" style={{ maxWidth: 560, margin: "24px auto 0" }} aria-labelledby="g">
+    <main className="app"><section className="sticker hero stack gate" style={{ maxWidth: 560, margin: "24px auto 0" }} aria-labelledby="g">
       <Label>After sign-up, step 1 of 1</Label>
       <h1 id="g">Do you have an interview coming up?</h1>
       <p className="aside" style={{ margin: "0 0 6px" }}>Optional. A goal tells the tutor what to practise and when.</p>

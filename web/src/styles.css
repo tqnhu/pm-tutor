@@ -632,3 +632,17 @@ body:has(.pushfbtop) .back { display: none; }
 .num { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; margin-right: 6px; border-radius: 50%; background: var(--color-green); color: var(--color-sticker); font: 700 12px var(--font-sans); vertical-align: middle; flex: none; }
 .scoreover .top span.serif { display: inline-flex; align-items: center; }
 @media (max-width: 899px) { .mockfb .answerfold { order: 4; } }
+
+/* Only today's pick is tilted. Every other card sits flat. */
+.sticker { transform: none; }
+.sticker.today-pick { transform: rotate(-1.2deg); }
+/* One height for every button */
+.btn, .btn2 { height: var(--control-button); min-height: var(--control-button); box-sizing: border-box; }
+.startbar .btn { padding-top: 0; padding-bottom: 0; }
+@media (max-width: 899px) {
+  .nextbar .actions .btn, .nextbar .actions .btn2 { height: var(--control-button); }
+  .startbar .btn { padding-top: 0; padding-bottom: 0; }
+}
+.backrow { min-height: var(--control-button); }
+/* First-run goal screen: no tab bar here, so the save bar sits at the bottom and matches the card */
+@media (max-width: 899px) { body:has(.gate) .goalform .savebar { bottom: 0; background: var(--color-sticker); } }
