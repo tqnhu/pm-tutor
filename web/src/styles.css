@@ -482,3 +482,8 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
   .pb .subrow .vbtn { flex: none; width: 54px; height: 54px; min-height: 0; }
   .pb .subrow .btn { flex: 1; }
 }
+.finishbar h2 { margin: 0; }
+@media (max-width: 700px) {
+  .finishbar { gap: 8px; }
+  .finishbar .actions .btn { flex: 1; }
+}

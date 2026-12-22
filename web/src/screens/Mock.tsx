@@ -101,8 +101,8 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
         </div>
       </section>
       {s.done
-        ? <section className="sticker stack" aria-label="Finish"><h2>{push ? "That was the last reply" : "That was the last question"}</h2>
-            <p className="aside" style={{ margin: 0 }}>{push ? "Your replies are saved." : "Your answers are saved."} Grading takes about 20 seconds.</p>
+        ? <section className="submitbar stack finishbar" aria-label="Finish"><h2>{push ? "That was the last reply" : "That was the last question"}</h2>
+            <p className="aside" style={{ margin: 0 }}>{push ? "Your replies are saved." : "Your answers are saved."} Grading takes about 20 seconds. The coach opens again after your score.</p>
             {err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}
             <div className="actions"><button className="btn inline" disabled={busy === "finish"} onClick={finish}>{busy === "finish" ? "Grading…" : "Get my feedback"}</button></div></section>
         : <section className="stack" aria-label="Your answer" style={{ gap: 10 }}>

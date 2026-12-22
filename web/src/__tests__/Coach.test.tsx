@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { CoachProvider } from "../coach/Coach";
@@ -63,12 +63,13 @@ describe("Coach dock in Practice", () => {
     await waitFor(() => expect(box.value).toBe("One more"));
   });
 
-  it("is locked during a customer interview: no input, and the reason is shown", async () => {
+  it("is locked during a customer interview: no Coach button, no input, and the reason is shown", async () => {
     const interview = { ...strategy, type: "interview", public: { title: "A customer call", situation: "s", persona_intro: "p" } };
     stubApi({ "POST /practice/case": interview, "GET /coach": thread({ locked: "The coach opens again after your score, so the exercise stays fair." }) });
     openPractice("interview");
     await screen.findByRole("heading", { name: /customer call/i });
-    await userEvent.click(screen.getByRole("button", { name: "Coach" }));
+    expect(screen.queryByRole("button", { name: "Coach" })).toBeNull();
+    act(() => { window.dispatchEvent(new Event("coach:open")); });
     expect(await within(dock()).findByText(/opens again after your score/)).toBeTruthy();
     expect(within(dock()).queryByRole("textbox")).toBeNull();
   });

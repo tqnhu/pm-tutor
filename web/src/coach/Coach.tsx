@@ -78,6 +78,7 @@ function CoachDock() {
     } finally { setBusy(false); }
   };
 
+  if (!open && locked) return null; // no help while the exercise is being scored fairly
   if (!open) return <button className="coach-fab" aria-expanded="false" onClick={() => setOpen(true)}>Coach{asks > 0 && <span className="n" aria-label={`${asks} asked`}>{asks}</span>}</button>;
 
   // Hints only apply while the learner is still working; the Nth coach reply in a case is hint N, capped at 2.
