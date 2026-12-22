@@ -405,7 +405,7 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
 /* Practice case on phones, as drawn: top row with back and timer, one flat page, Ask the coach beside Submit, no tab bar */
 .plab, .askcoach { display: none; }
 @media (max-width: 700px) {
-  body:has(.submitbar) .tabbar, body:has(.submitbar) .coach-fab, body:has(.trow) .acct.top { display: none; }
+  body:has(.submitbar) .tabbar, body:has(.submitbar) .coach-fab, body:has(.trow) .acct.top, body:has(.mocktop) .acct.top { display: none; }
   body:has(.trow) .back { position: absolute; top: 8px; left: var(--space-screen); z-index: 2; font-size: 15px; }
   .trow { order: -1; justify-content: flex-end; min-height: 44px; margin-top: -6px; }
   .trow > .label, .tbar, .tdot { display: none; }
@@ -565,3 +565,7 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
   .mockint .submitbar .actions .btn { flex: 1; }
 }
 @media (max-width: 899px) { .mockint .submitbar .actions > :not(.btn) { flex: none; } }
+@media (max-width: 899px) { .mockint .submitbar .actions > :not(.btn) { min-width: 54px; } }
+.ctxfold { border-top: 1px solid var(--color-hairline); border-bottom: 1px solid var(--color-hairline); }
+.ctxfold summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font: 700 15px var(--font-serif); }
+.ctxfold[open] > summary { margin-bottom: 8px; }

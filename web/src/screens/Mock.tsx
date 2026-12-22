@@ -72,7 +72,7 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
     if (!s) void start();
     else void pull(slotFor(push)).then(adopt, () => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { (qref.current ?? end.current)?.scrollIntoView({ block: "center" }); }, [s?.turns.length, busy]);
+  useEffect(() => { if (s && (s.turns.length > 0 || push)) (qref.current ?? end.current)?.scrollIntoView({ block: push ? "nearest" : "center" }); }, [s?.turns.length, busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const quiet = () => { dict.stop(); aloud.stop(); };
   const leave = () => { quiet(); discard(slotFor(push)); onExit(); };
@@ -123,11 +123,12 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
       <section className="sheet stack" aria-label={push ? "Stakeholder pushback" : "Mock interview"} style={{ gap: 18 }}>
         <h1 style={{ fontSize: 28 }}>{push ? s.title : `${kindLabel(s.kind)} mock`}</h1>
         {!push && <div className="mockdots" role="img" aria-label={`${s.done ? MAX : n} of ${MAX} answered`}>{Array.from({ length: MAX }, (_, i) => <i key={i} className={i < (s.done ? MAX : n) ? "on" : i === n ? "now" : ""} />)}</div>}
-        <div className="intro stack" style={{ gap: 10 }}>
+        {(() => { const ctx = <><div className="intro stack" style={{ gap: 10 }}>
           <p className="lead">{s.setting}</p>
-          <p className="aside" style={{ margin: 0 }}>{push ? `You are speaking with ${who}, the ${s.role.toLowerCase()}. No hints, and you get feedback after reply ${MAX}.` : `The interviewer asks ${MAX} questions and gives no hints until the end.`}</p>
+          <p className="aside" style={{ margin: 0 }}>{push ? `You are speaking with ${who}, the ${s.role.toLowerCase()}. No hints, and you get feedback after reply ${MAX}.` : `The interviewer asks ${MAX} questions and gives no hints until the end. After answer ${MAX} you get feedback on all four interview skills.`}</p>
         </div>
-        <TaskCard>{push ? "Reply as you would in the meeting: hold your position with evidence and name the trade-off." : "Answer each question as you would in the interview: be specific about what you did and why."}</TaskCard>
+        <TaskCard>{push ? "Reply as you would in the meeting: hold your position with evidence and name the trade-off." : "Answer each question as you would in the interview: be specific about what you did and why."}</TaskCard></>;
+          return push || n === 0 ? ctx : <details className="ctxfold"><summary>Context and your task</summary><div className="stack" style={{ gap: 14 }}>{ctx}</div></details>; })()}
         {push && <div className="rule"><Label>The conversation</Label></div>}
         <div className="stack" style={{ gap: 14 }} aria-live="polite">
           {push
@@ -156,7 +157,7 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
             {dict.listening
               ? <span className="recnow"><i aria-hidden="true" />Listening…</span>
               : dict.supported
-                ? <span className="note2 pbnote">{draft.trim() ? "Check the text and fix any mis-heard words, then send. Tap the mic to add more." : "Tap the mic and speak. You can still type."} Your browser may send your voice to its speech service.</span>
+                ? push && <span className="note2 pbnote">{draft.trim() ? "Check the text and fix any mis-heard words, then send. Tap the mic to add more." : "Tap the mic and speak. You can still type."} Your browser may send your voice to its speech service.</span>
                 : <p className="note2 pbnote">Voice answers need Chrome, Edge or Safari. You can still type.</p>}
             {(err || dict.error) && <p className="err" role="alert" style={{ margin: 0 }}>{err || dict.error}</p>}
             {push && <p className="aside pbnote" style={{ margin: 0, fontSize: 14 }}>{`After reply ${MAX} you get feedback on three stakeholder skills.`}</p>}
