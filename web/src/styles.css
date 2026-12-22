@@ -606,8 +606,6 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
 .scoreover summary::-webkit-details-marker { display: none; }
 .scoreover details.srow { padding: 8px 0; }
 .scoreover .sbody { padding: 8px 0 6px; }
-.scoreover summary .top::after { content: "\2193"; color: var(--color-secondary); margin-left: 10px; font-size: 14px; }
-.scoreover details[open] summary .top::after { content: "\2191"; }
 .scoreover .top { align-items: baseline; }
 @media (max-width: 899px) { .mockfb .score { display: none; } }
 @media (max-width: 899px) { .mockfb .nextstep { flex: 0 0 auto !important; min-height: 0 !important; height: auto !important; align-self: flex-start; width: 100%; } }
