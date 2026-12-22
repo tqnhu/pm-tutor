@@ -70,7 +70,7 @@ describe("picking up work from another device", () => {
       public: { kind: "behavioral", role: "Senior PM", setting: "A SaaS firm." }, turns: [{ q: "First question?", a: "First answer." }], pending: "Second question?", done: false }] } });
     render(<Mock kind="behavioral" onExit={() => {}} />);
     expect(await screen.findByText("Second question?")).toBeTruthy();
-    expect(screen.getByText("Answer 2 of 5")).toBeTruthy();
+    expect(screen.getByText("Question 2 of 5")).toBeTruthy();
     expect(box().value).toBe("Half an answer");
   });
 });
