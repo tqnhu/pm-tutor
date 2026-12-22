@@ -51,9 +51,11 @@ describe("MockFeedback layout", () => {
     render(<MockFeedback r={r} onDone={() => calls.push("done")} onAgain={() => calls.push("again")} />);
     expect(screen.getByRole("region", { name: "Your scores" })).toBeTruthy();
     expect(document.querySelectorAll(".answerfold details").length).toBe(2);
+    await userEvent.click(screen.getByRole("button", { name: "Back to interview" }));
+    expect(calls).toContain("done");
     await userEvent.click(screen.getByRole("button", { name: "Another mock" }));
     await userEvent.click(screen.getByRole("button", { name: "← Interview prep" }));
-    expect(calls).toEqual(["again", "done"]);
+    expect(calls).toEqual(["done", "again", "done"]);
     expect(screen.getByRole("button", { name: "Ask the coach" })).toBeTruthy();
   });
 });

@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteGoal, getGoal, getProgress, GoalState, MOCK_KINDS, MockKind, Skill } from "../api";
 import { Bar } from "../components/ui";
-import GoalForm from "../components/GoalForm";
+import GoalForm, { GoalFormHandle } from "../components/GoalForm";
 import { buildPlan, fmtDate, parseDay, shortSkill } from "../lib";
 import Mock, { hasSavedMock } from "./Mock";
 import { useCoach } from "../coach/Coach";
@@ -12,6 +12,7 @@ export default function Interview({ onChange }: { onChange: () => void }) {
   const [mocks, setMocks] = useState<Record<string, number>>({});
   const [gs, setGs] = useState<GoalState | null>(null);
   const [editing, setEditing] = useState(false);
+  const formRef = useRef<GoalFormHandle>(null);
   const [kind, setKind] = useState<MockKind>("behavioral");
   const [mock, setMock] = useState(hasSavedMock);
   const [err, setErr] = useState("");
@@ -20,7 +21,7 @@ export default function Interview({ onChange }: { onChange: () => void }) {
   const [picked, setPicked] = useState(false); // the learner chose a kind themselves, so the pinned button stops following the plan
   const [creating, setCreating] = useState(false); // "Set a goal" opens the form as its own screen
   const [rmErr, setRmErr] = useState("");
-  const removeGoal = () => deleteGoal().then(() => { setRemoving(false); setEditing(false); load(); onChange(); }, (e) => setRmErr(String(e.message)));
+  const removeGoal = () => deleteGoal().then(() => { formRef.current?.discard(); setRemoving(false); setEditing(false); load(); onChange(); }, (e) => setRmErr(String(e.message)));
   const load = () => { getGoal().then(setGs).catch((e) => setErr(String(e.message))); };
   const loadSkills = () => getProgress().then((p) => { setSkills(p.skills.filter((x) => x.interview_only)); setMocks(p.mocks ?? {}); }).catch((e) => setErr(String(e.message)));
   // a mock started on another device opens here too
@@ -55,9 +56,9 @@ export default function Interview({ onChange }: { onChange: () => void }) {
   return <>
     {formOpen
       ? <section className="sheet stack goalform" aria-labelledby="gf" style={{ maxWidth: 560 }}>
-          <button type="button" className="link backlink" onClick={() => { setEditing(false); setCreating(false); }}>&larr; Interview prep</button>
+          <button type="button" className="link backlink" onClick={async () => { await formRef.current?.flush(); setEditing(false); setCreating(false); if (goal) { load(); onChange(); } }}>&larr; Interview prep</button>
           <h1 id="gf">{goal ? "Edit your interview" : "Your interview"}</h1>
-          <GoalForm initial={goal} onSaved={() => { setEditing(false); setCreating(false); load(); onChange(); }} onSkip={() => { setEditing(false); setCreating(false); }} skipLabel="Cancel" />
+          <GoalForm ref={formRef} auto={!!goal} initial={goal} onSaved={() => { setEditing(false); setCreating(false); load(); onChange(); }} onSkip={() => { setEditing(false); setCreating(false); }} skipLabel="Cancel" />
           {goal && <button type="button" className="link rmlink" onClick={() => setRemoving(true)}>Remove this goal</button>}
         </section>
       : !goal

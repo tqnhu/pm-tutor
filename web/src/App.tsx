@@ -69,6 +69,7 @@ function SignIn() {
 function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null }) {
   const [tab, setTab] = useState<Tab>("Today");
   const [leaving, setLeaving] = useState(false);
+  const [finished, setFinished] = useState(false); // a graded case is on screen, so leaving needs no confirmation
   const [kind, setKind] = useState<PracticeKind | null>(null); // null shows the list of case types
   const [pushRun, setPushRun] = useState(0); // bumping it starts a fresh pushback exercise
   const [week, setWeek] = useState<number | null>(null);
@@ -80,6 +81,10 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
     getGoal().then((g) => { if (!g.goal && !localStorage.getItem(skipKey)) setAskGoal(true); }).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const go = (t: Tab) => { setTab(t); refresh(); };
+  // "← Practice" and "Back to practice" share this. A finished case is already graded and recorded in History, so it just leaves and refreshes the counts.
+  // An unfinished one asks first, and keeps the draft (or the pushback replies) so it can be picked up again.
+  const exitPractice = () => { setKind(null); refresh(); };
+  const leavePractice = () => { if (!finished && kind && (hasDraft(kind) || (kind === "pushback" && hasSavedPushback()))) setLeaving(true); else exitPractice(); };
   const [sample, setSample] = useState(pendingSample);
   const [sampleResult, setSampleResult] = useState<Result | null>(null);
   const [sampleErr, setSampleErr] = useState("");
@@ -94,7 +99,7 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
     <header className="topbar"><Logo /></header>
     <main className="app">
       {sampleResult
-        ? <Feedback result={sampleResult} items={SAMPLE.items} onNext={() => leaveSample("Practice")} onDone={() => leaveSample("Progress")} />
+        ? <Feedback result={sampleResult} items={SAMPLE.items} onNext={() => leaveSample("Practice")} onDone={() => leaveSample("Practice")} />
         : sampleErr
           ? <><h1>Your sample answer</h1><p className="err" role="alert">{sampleErr}</p><div className="actions"><button className="btn inline" onClick={gradeSample}>Try again</button><button className="btn2" onClick={() => leaveSample("Practice")}>Skip to practice</button></div></>
           : <><div><h1>Grading your sample answer</h1><p className="aside">Scoring it against the rubric, using your own words as evidence. About 15 seconds.</p></div><div className="sheet" aria-busy="true"><Bar pct={40} /></div></>}
@@ -102,7 +107,7 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
 
   if (askGoal) return <>
     <header className="topbar"><Logo /></header>
-    <main className="app"><section className="sticker hero stack" style={{ maxWidth: 560, margin: "24px auto 0" }} aria-labelledby="g">
+    <main className="app"><section className="sticker hero stack gate" style={{ maxWidth: 560, margin: "24px auto 0" }} aria-labelledby="g">
       <Label>After sign-up, step 1 of 1</Label>
       <h1 id="g">Do you have an interview coming up?</h1>
       <p className="aside" style={{ margin: "0 0 6px" }}>Optional. A goal tells the tutor what to practise and when.</p>
@@ -129,14 +134,14 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
       {tab === "Today" && <Today go={{ practice: (k) => { setKind(k); go("Practice"); }, interview: () => go("Interview prep"), progress: () => go("Progress") }} />}
       {tab === "Practice" && !kind && <PracticeHome onPick={setKind} />}
       {tab === "Practice" && kind && <>
-        <button className="link back" onClick={() => (hasDraft(kind) || (kind === "pushback" && hasSavedPushback()) ? setLeaving(true) : setKind(null))}>&larr; Practice</button>
+        <button className="link back" onClick={leavePractice}>&larr; Practice</button>
         <div className="switch" role="group" aria-label="Case type">
           {PRACTICE_KINDS.map(({ id, label }) =>
             <button key={id} aria-pressed={kind === id} onClick={() => setKind(id)}>{label}</button>)}
         </div>
         {kind === "pushback"
-          ? <Mock key={`push${pushRun}`} kind="pushback" onExit={() => go("Progress")} onAgain={() => setPushRun((n) => n + 1)} />
-          : <Practice key={kind} kind={kind} goProgress={() => go("Progress")} />}
+          ? <Mock key={`push${pushRun}`} kind="pushback" onExit={exitPractice} onAgain={() => { setPushRun((n) => n + 1); refresh(); }} />
+          : <Practice key={kind} kind={kind} goList={leavePractice} onResult={(shown) => { setFinished(shown); if (shown) refresh(); }} />}
       </>}
       {tab === "Interview prep" && <Interview onChange={refresh} />}
       {tab === "Progress" && <Progress goPractice={(k) => { setKind(k); go("Practice"); }} goInterview={() => go("Interview prep")} />}
@@ -146,7 +151,7 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
       <div className="leave" role="dialog" aria-modal="true" aria-labelledby="lv" onClick={(e) => e.stopPropagation()}>
         <h2 id="lv" style={{ fontSize: 24, margin: 0 }}>Leave this case?</h2>
         <p style={{ margin: 0, fontSize: 17, lineHeight: 1.5 }}>{kind === "pushback" ? "Your replies so far are kept. You can pick the exercise up from Practice." : "Your answer so far is kept as a draft, and the timer keeps its place. You can pick the case up from Practice."}</p>
-        <div className="leaveacts"><button className="btn2" onClick={() => { setLeaving(false); setKind(null); }}>Leave</button><button className="btn" autoFocus onClick={() => setLeaving(false)}>Keep writing</button></div>
+        <div className="leaveacts"><button className="btn2" onClick={() => { setLeaving(false); exitPractice(); }}>Leave</button><button className="btn" autoFocus onClick={() => setLeaving(false)}>Keep writing</button></div>
         {kind === "pushback" && <button className="link" onClick={() => { discardPushback(); setLeaving(false); setKind(null); }}>Quit and discard this exercise</button>}
       </div></div>}
     <nav className="tabbar" aria-label="Main">

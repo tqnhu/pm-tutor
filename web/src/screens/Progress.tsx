@@ -24,7 +24,7 @@ export default function Progress({ goPractice, goInterview }: { goPractice: (kin
       <div className="stats" style={{ flex: "1 1 520px" }}>
         <div className="sheet stat"><b style={{ fontSize: data.strongest ? 24 : undefined }}>{data.strongest ? data.strongest.name : "None yet"}</b><span>{data.strongest ? `your strongest skill, at ${data.strongest.mastery}%` : "practise a case to find out"}</span></div>
       </div>
-      {pick && <section className="sticker stack" style={{ flex: "1 1 340px", gap: 10 }} aria-label="Today's 10 minutes">
+      {pick && <section className="sticker stack today-pick" style={{ flex: "1 1 340px", gap: 10 }} aria-label="Today's 10 minutes">
         <Label>Today&#8217;s 10 minutes</Label>
         <h2>{pick.name}</h2>
         <p className="aside" style={{ margin: 0, fontSize: 15 }}>{pickLine(pick)} One short case.</p>

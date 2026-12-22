@@ -14,7 +14,7 @@ const DRAFT = "I would hold the price and double down on the agency niche.";
 const dock = () => screen.getByRole("complementary", { name: "Coach" });
 
 const openPractice = (kind: "strategy" | "interview" = "strategy") =>
-  render(<CoachProvider><Practice kind={kind} goProgress={() => {}} /></CoachProvider>);
+  render(<CoachProvider><Practice kind={kind} goList={() => {}} /></CoachProvider>);
 
 describe("Coach dock in Practice", () => {
   beforeEach(() => localStorage.clear());
