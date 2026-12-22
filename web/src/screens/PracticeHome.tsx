@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { getToday, PRACTICE_KINDS, type PracticeKind } from "../api";
-import { clockText } from "../timer";
+import { getHistory, getToday, PRACTICE_KINDS, type HistoryItem, type PracticeKind } from "../api";
+import { ago } from "../lib";
+import { clockText, suggestedFor } from "../timer";
 import { draftSecs, hasDraft } from "./Practice";
 import { hasSavedPushback } from "./Mock";
 import { syncAll, useOnReturn } from "../sync";
@@ -24,9 +25,18 @@ export default function PracticeHome({ onPick }: { onPick: (k: PracticeKind) => 
     const s = draftSecs(k);
     return s ? clockText(s) : "In progress";
   };
+  const [hist, setHist] = useState<HistoryItem[]>([]);
+  /** The latest graded case of a kind: the average score and when. Shown on wide screens only. */
+  const last = (k: PracticeKind): string => {
+    const h = hist.find((x) => x.type === k && x.scores.length > 0);
+    if (!h) return `Not tried yet \u00b7 about ${suggestedFor(k)} min`;
+    const avg = Math.round((h.scores.reduce((t, s) => t + s.score, 0) / h.scores.length) * 10) / 10;
+    return `Last: ${avg} of 5 \u00b7 ${ago(h.at).replace("Last practised ", "")}`;
+  };
   const [, setSynced] = useState(0); // bumped to redraw once work from other devices is in
   const load = () => {
     getToday().then((t) => setDue(new Set(t.due.map((s) => s.kind)))).catch(() => {});
+    getHistory().then(setHist).catch(() => {});
     syncAll().then(() => setSynced((n) => n + 1), () => {});
   };
   useEffect(load, []);
@@ -36,7 +46,7 @@ export default function PracticeHome({ onPick }: { onPick: (k: PracticeKind) => 
     <ul className="kinds" aria-label="Case types">
       {PRACTICE_KINDS.map(({ id, label }) => <li key={id}>
         <button className="kind" onClick={() => onPick(id)}>
-          <span><b className="serif">{label}{due.has(id) && <span className="kdot due"><i aria-hidden="true" />Due<span className="sr"> for review</span></span>}{waiting(id) && <span className="kdot go"><i aria-hidden="true" />{waiting(id)}<span className="sr"> case in progress</span></span>}</b><span className="blurb">{BLURB[id]}</span></span>
+          <span><b className="serif">{label}{due.has(id) && <span className="kdot due"><i aria-hidden="true" />Due<span className="sr"> for review</span></span>}{waiting(id) && <span className="kdot go"><i aria-hidden="true" />{waiting(id)}<span className="sr"> case in progress</span></span>}</b><span className="blurb">{BLURB[id]}</span><span className="klast">{last(id)}</span></span>
           <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
       </li>)}

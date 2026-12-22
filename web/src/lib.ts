@@ -88,3 +88,8 @@ export function sessionsBetween(interviewDate: string, days: number[], now = new
   for (let i = 0; i < total; i++) if (days.includes((new Date(today.getTime() + i * DAY).getDay() + 6) % 7)) n++;
   return n;
 }
+
+/** Why this skill: only a measured skill has a mastery figure to quote. */
+export const pickLine = (s: { evidence: number; due: boolean; mastery: number }) =>
+  s.evidence === 0 ? "You have not practised this yet, so it is a good place to begin."
+    : `${s.due ? "Due now, and your" : "Your"} lowest skill, at ${s.mastery}%.`;
