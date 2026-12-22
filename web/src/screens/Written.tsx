@@ -67,7 +67,7 @@ export default function Written({ kind, c, text, parts, setText, setPart, busy, 
           : <textarea aria-labelledby="ans-h" rows={kind === "critique" ? 8 : 7} maxLength={3000} value={text} onChange={(e) => setText(e.target.value)}
               placeholder={kind === "strategy" ? "Start with your answer in one sentence. Then name the assumptions and what you would leave out." : "List the problems, say why each one matters, and what you would change."} />}
         <div className="submitbar">
-          <p className="aside" style={{ margin: 0, fontSize: 14 }}>{kind === "prd" && filled < 4 ? <><b className="gt">{filled} of 4 boxes filled</b> &middot; fill all four to submit</> : <>{words(total)} words &middot; draft saved on this device{ready ? "." : ". Write a few sentences to submit."}</>}</p>
+          <p className="aside" style={{ margin: 0, fontSize: 14 }}>{kind === "prd" && filled < 4 ? <><b className="gt">{filled} of 4 boxes filled</b> &middot; fill all four to submit</> : <>{words(total)} words &middot; draft saved{ready ? "." : ". Write a few sentences to submit."}</>}</p>
           {err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}
           <div className="subrow">
             <button type="button" className="btn2 askcoach" onClick={() => window.dispatchEvent(new Event("coach:open"))}>Ask the coach</button>

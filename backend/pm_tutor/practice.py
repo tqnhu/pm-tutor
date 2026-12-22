@@ -7,6 +7,7 @@ the mastery update."""
 import json
 import logging
 
+from . import work
 from .llm import ask_json
 from .skills import CHAT_TYPES, MAX_MOCK_ANSWERS, MAX_PUSHBACK_REPLIES, MOCK_KINDS, RUBRICS, SKILLS, review_days
 from .store import now
@@ -154,13 +155,12 @@ def new_case(tools: Tools, llm, kind: str = "prioritization") -> dict:
         act = tools._t_pick_next_activity(focus_type=kind)
     except ToolError as e:
         raise PracticeError(409, str(e))
-    if kind in POOLED_KINDS:
-        hit = _from_pool(tools, act, kind)
-        if hit:
-            return hit
-    out = write_case(tools, llm, kind, act)
-    if kind in POOLED_KINDS:
-        add_to_pool(tools, out["scenario_id"], act, seen_by=tools.learner_id)
+    out = _from_pool(tools, act, kind) if kind in POOLED_KINDS else None
+    if not out:
+        out = write_case(tools, llm, kind, act)
+        if kind in POOLED_KINDS:
+            add_to_pool(tools, out["scenario_id"], act, seen_by=tools.learner_id)
+    out["version"] = work.start(tools.store, tools.learner_id, out["scenario_id"], out)
     return out
 
 
@@ -295,9 +295,11 @@ def retake(tools: Tools, store, lid: str, grade_id: str) -> dict:
     clone = {k: v for k, v in sc.items() if k not in drop}
     clone.update(transcript=[], root_scenario_id=root_id, retake_of=grade_id, learner_id=lid, created_at=now(), verified=True)
     sid = store.create_scenario(clone)
-    return {"scenario_id": sid, "type": sc["type"], "focus_skill": sc["skills"][0], "difficulty": "retake",
-            "public": sc["public"], "retake": {"of": grade_id, "attempt_no": len(attempts) + 1,
-                                               "title": sc["public"].get("title", "")}}
+    out = {"scenario_id": sid, "type": sc["type"], "focus_skill": sc["skills"][0], "difficulty": "retake",
+           "public": sc["public"], "retake": {"of": grade_id, "attempt_no": len(attempts) + 1,
+                                              "title": sc["public"].get("title", "")}}
+    out["version"] = work.start(store, lid, sid, out)
+    return out
 
 
 def _owned(store, lid, scenario_id, kind=None) -> dict:
@@ -355,6 +357,7 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
         if "error" in applied:
             raise PracticeError(500, applied["error"])
     store.update_scenario(scenario_id, graded=True, answer=answer)
+    work.clear(store, lid, scenario_id, work.slot_of(sc))
     entry = _entry(len(attempts) + 1, graded["grade_id"], scenario_id, graded["scores"])
     store.update_scenario(root_id or scenario_id, attempts=[*attempts, entry])
     if root_id:
@@ -423,18 +426,23 @@ def new_mock(tools: Tools, llm, kind: str) -> dict:
             continue
         verdict = tools.call("verify_scenario", {"scenario_id": made["scenario_id"]})
         if verdict.get("verified"):
-            return {"scenario_id": made["scenario_id"], "public": public, "answers_left": MAX_MOCK_ANSWERS}
+            return {"scenario_id": made["scenario_id"], "public": public, "answers_left": MAX_MOCK_ANSWERS,
+                    "version": work.start(tools.store, tools.learner_id, made["scenario_id"])}
         notes = verdict.get("notes") or verdict.get("error") or "not verified"
     raise PracticeError(502, "Could not write a sound interview just now. Try again in a moment.")
 
 
-def mock_answer(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict:
+def mock_answer(tools: Tools, store, lid: str, scenario_id: str, answer: str, turn: int | None = None) -> dict:
+    """`turn` is how many replies the device had seen. If another device has sent one since, refuse, so an
+    answer is never filed under a question its writer did not see."""
     answer = answer.strip()
     if not answer:
         raise PracticeError(422, "Write your answer first.")
     if len(answer) > MAX_ANSWER_CHARS:
         raise PracticeError(422, f"Keep the answer under {MAX_ANSWER_CHARS} characters.")
-    _owned(store, lid, scenario_id, CHAT_TYPES)
+    sc = _owned(store, lid, scenario_id, CHAT_TYPES)
+    if turn is not None and turn != len(sc["transcript"]):
+        raise PracticeError(409, "This conversation moved on on another device.")
     out = tools.call("interviewer_reply", {"scenario_id": scenario_id, "answer": answer})
     if "error" in out:
         raise PracticeError(409 if "over" in out["error"] else 502, out["error"])
@@ -455,6 +463,7 @@ def mock_finish(tools: Tools, store, lid: str, scenario_id: str) -> dict:
     if "error" in applied:
         raise PracticeError(500, applied["error"])
     store.update_scenario(scenario_id, graded=True)
+    work.clear(store, lid, scenario_id, work.slot_of(sc))
     return {
         "type": sc["type"], "kind": sc["public"]["kind"], "feedback": graded["feedback"],
         "transcript": [{"q": e["q"], "a": e["a"]} for e in sc["transcript"]],
@@ -489,7 +498,8 @@ def new_pushback(tools: Tools, llm) -> dict:
             continue
         verdict = tools.call("verify_scenario", {"scenario_id": made["scenario_id"]})
         if verdict.get("verified"):
-            return {"scenario_id": made["scenario_id"], "public": public, "answers_left": MAX_PUSHBACK_REPLIES}
+            return {"scenario_id": made["scenario_id"], "public": public, "answers_left": MAX_PUSHBACK_REPLIES,
+                    "version": work.start(tools.store, tools.learner_id, made["scenario_id"])}
         notes = verdict.get("notes") or verdict.get("error") or "not verified"
     raise PracticeError(502, "Could not write a sound exercise just now. Try again in a moment.")
 

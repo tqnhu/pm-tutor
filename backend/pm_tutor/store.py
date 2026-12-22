@@ -6,12 +6,14 @@ Paths follow the design doc:
   learners/{learner_id}/sessions/{session_id}/events/{n}
   learners/{learner_id}/grades/{grade_id}
   scenarios/{scenario_id}
+  learners/{learner_id}/work/{slot}   (the unfinished case of each type, shared by the learner's devices)
 """
 import copy
 import hashlib
 import json
 import os
 import random
+import threading
 import time
 import urllib.request
 import uuid
@@ -60,6 +62,7 @@ class MemoryStore:
         self.events = defaultdict(list)
         self.chats = {}
         self.pool, self.pool_seen = {}, defaultdict(set)
+        self.work, self.work_lock = defaultdict(dict), threading.Lock()
 
     def get_learner(self, lid):
         if lid not in self.learners:
@@ -125,6 +128,21 @@ class MemoryStore:
 
     def delete_chat(self, lid):
         self.chats.pop(lid, None)
+
+    # Unfinished work, one record per slot (a case type, or "mock").
+    def get_work(self, lid):
+        return copy.deepcopy(self.work.get(lid, {}))
+
+    def update_work(self, lid, slot, change):
+        """Atomically replace one record with change(current); None means absent. Returns the new record.
+        `change` may run more than once, and may raise to leave the record as it is."""
+        with self.work_lock:
+            new = change(copy.deepcopy(self.work[lid].get(slot)))
+            if new is None:
+                self.work[lid].pop(slot, None)
+            else:
+                self.work[lid][slot] = copy.deepcopy(new)
+            return new
 
     # Pool of verified cases. A case is made-up content, so any learner can be served a copy.
     def pool_add(self, case, seen_by=None):
@@ -242,6 +260,25 @@ class FirestoreStore:
 
     def delete_chat(self, lid):
         self._chat(lid).delete()
+
+    def get_work(self, lid):
+        return {d.id: loads(d.to_dict()["data"]) for d in self._learner(lid).collection("work").stream()}
+
+    def update_work(self, lid, slot, change):
+        from google.cloud import firestore
+        ref = self._learner(lid).collection("work").document(slot)
+
+        @firestore.transactional
+        def run(tx):
+            snap = ref.get(transaction=tx)
+            new = change(loads(snap.to_dict()["data"]) if snap.exists else None)
+            if new is None:
+                tx.delete(ref)
+            else:
+                tx.set(ref, {"data": dumps(new), "updated_at": now()})
+            return new
+
+        return run(self.db.transaction())
 
     # Pool of verified cases: case_pool/{fingerprint}, and learners/{lid}/seen/{fingerprint}.
     # take() needs a composite index on case_pool (type, difficulty, retired, rand); see deploy/setup.sh.
@@ -441,6 +478,24 @@ class RedisStore:
 
     def delete_chat(self, lid):
         self.r(["DEL", f"chat:{lid}"])
+
+    # Unfinished work: the hash work:{lid}, one field per slot. Two devices can save at the same moment,
+    # so a write goes through a script that only applies if the field still holds what was read.
+    SWAP = ("if (redis.call('HGET', KEYS[1], ARGV[1]) or '') ~= ARGV[2] then return 0 end "
+            "if ARGV[3] == '' then redis.call('HDEL', KEYS[1], ARGV[1]) "
+            "else redis.call('HSET', KEYS[1], ARGV[1], ARGV[3]) end return 1")
+
+    def get_work(self, lid):
+        flat = self.r(["HGETALL", f"work:{lid}"]) or []
+        return {slot: loads(raw) for slot, raw in zip(flat[::2], flat[1::2])}
+
+    def update_work(self, lid, slot, change):
+        for _ in range(5):
+            old = self.r(["HGET", f"work:{lid}", slot]) or ""
+            new = change(loads(old) if old else None)
+            if self.r(["EVAL", self.SWAP, "1", f"work:{lid}", slot, old, "" if new is None else dumps(new)]):
+                return new
+        raise RuntimeError("could not save: the record kept changing")
 
     # Pool of verified cases. pool_case:{id} holds the case, pool:{type}:{difficulty} is a sorted set
     # scored by times served, pool_fp dedupes, seen:{lid} lists what a learner has had. Every step

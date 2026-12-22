@@ -7,11 +7,10 @@ import Discovery from "./Discovery";
 import Feedback from "./Feedback";
 import Written, { KIND_NAME, prdAnswer } from "./Written";
 import { useCoach } from "../coach/Coach";
+import { pull, readLocal, Synced, useSync, writeLocal, type Note } from "../sync";
 
-let slot = ""; // each case type keeps its own draft and clock
-const key = () => `pm-tutor.practice.${LEARNER}${slot}`; // per learner, so a shared device keeps drafts apart
-export type Saved = { case: Case; picks: string[]; why: string; parts?: string[]; startedAt: number; elapsed?: number; paused?: boolean; auto?: boolean; chat: { q: string; a: string }[]; left: number; summarising: boolean };
-const keyFor = (type: string) => `pm-tutor.practice.${LEARNER}${type === "prioritization" ? "" : `.${type}`}`;
+export type Saved = { case: Case; picks: string[]; why: string; parts?: string[]; startedAt: number; elapsed?: number; paused?: boolean; auto?: boolean; chat: { q: string; a: string }[]; left: number; summarising: boolean } & Synced;
+const SYNCED = ["picks", "why", "parts", "summarising", "startedAt", "elapsed", "paused", "auto"];
 /** Says what is still missing before Submit works. */
 function submitHint(picked: number, why: string): string {
   const need = 3 - picked, short = why.trim().length < 20;
@@ -22,17 +21,16 @@ function submitHint(picked: number, why: string): string {
 
 /** Seconds on the clock of a case in progress, or null when none is saved. */
 export const draftSecs = (type: string): number | null => {
-  try { const s = JSON.parse(localStorage.getItem(keyFor(type)) || "null") as Saved | null; return s ? Math.max(0, Math.round(s.elapsed ?? 0)) : null; } catch { return null; }
+  const s = readLocal<Saved>(type);
+  return s ? Math.max(0, Math.round(s.elapsed ?? 0)) : null;
 };
 /** Whether a case of this type is already in progress, so a retake does not silently replace it. */
-export const hasDraft = (type: string): boolean => { try { return localStorage.getItem(keyFor(type)) !== null; } catch { return false; } };
+export const hasDraft = (type: string): boolean => readLocal<Saved>(type) !== null;
 /** Put a retake in the place Practice reads its case from. */
 export const seedRetake = (c: Case) => {
-  const s: Saved = { case: c, picks: [], why: "", startedAt: Date.now(), chat: [], left: 10, summarising: false };
-  try { localStorage.setItem(keyFor(c.type), JSON.stringify(s)); } catch { /* storage unavailable */ }
+  writeLocal(c.type, fresh(c));
 };
-const load = (): Saved | null => { try { return JSON.parse(localStorage.getItem(key()) || "null"); } catch { return null; } };
-const save = (s: Saved | null) => { try { s ? localStorage.setItem(key(), JSON.stringify(s)) : localStorage.removeItem(key()); } catch { /* storage unavailable */ } };
+const fresh = (c: Case): Saved => ({ case: c, picks: [], why: "", startedAt: Date.now(), chat: [], left: 10, summarising: false, rev: c.version });
 const PRD_BLANK = ["", "", "", ""];
 const LOCK = "The coach opens again after your score, so the exercise stays fair.";
 const draftOf = (s: Saved): string => {
@@ -42,9 +40,12 @@ const draftOf = (s: Saved): string => {
 };
 
 export default function Practice({ goProgress, kind }: { goProgress: () => void; kind: Kind }) {
-  slot = kind === "prioritization" ? "" : `.${kind}`;
+  const slot = kind === "prioritization" ? "" : `.${kind}`; // each case type keeps its own draft and clock
+  const load = () => readLocal<Saved>(kind);
+  const save = (s: Saved | null) => writeLocal(kind, s);
   const [state, setState] = useState<Saved | null>(load);
-  const [busy, setBusy] = useState<"" | "case" | "submit">("");
+  const [note, setNote] = useState<Note>("");
+  const [busy, setBusy] = useState<"" | "check" | "case" | "submit">("");
   const [err, setErr] = useState("");
   const [listOpen, setListOpen] = useState(false);
   const [peek, setPeek] = useState<string | null>(null);
@@ -55,20 +56,35 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
   useCoach(state ? { sid: state.case.scenario_id, phase: result ? "feedback" : "case", label: state.case.public.title ?? KIND_NAME[state.case.type],
     draft: draftOf(state), locked: !result && state.case.type === "interview" ? LOCK : null } : null);
 
+  const adopt = (n: Note) => { setState(load()); if (n) setNote(n); };
+  useSync(kind, state, !result && busy === "", adopt);
   const begin = async () => {
-    setBusy("case"); setErr(""); setResult(null);
+    setBusy("case"); setErr(""); setResult(null); setNote("");
     try {
-      const c = await newCase(kind);
-      const s: Saved = { case: c, picks: [], why: "", startedAt: Date.now(), chat: [], left: 10, summarising: false };
+      const s = fresh(await newCase(kind));
       save(s); setState(s);
     } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
   };
-  useEffect(() => { if (!state && !started.current) { started.current = true; void begin(); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const update = (patch: Partial<Saved>) => setState((s) => { if (!s) return s; const n = { ...s, ...patch }; save(n); return n; });
+  /** Nothing here: pick up the case from another device, and only write a new one if there is none. */
+  const start = async () => {
+    setBusy("check"); setErr("");
+    try { await pull(kind); } catch { setBusy(""); setErr("Could not check for a case in progress. Check your connection and try again."); return; }
+    const s = load();
+    if (s) { setState(s); setBusy(""); } else await begin();
+  };
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    if (!state) void start();
+    else void pull(kind).then(adopt, () => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const update = (patch: Partial<Saved>) => setState((s) => { if (!s) return s; const n = { ...s, ...patch, dirty: s.dirty || SYNCED.some((k) => k in patch) }; save(n); return n; });
 
   if (result && state) return <Feedback result={result} items={state.case.public.items ?? []} time={timer.off ? null : { secs: timer.secs, suggestedMin: suggestedFor(state.case.type), stopped: timer.stopped }} onNext={() => { save(null); setState(null); setResult(null); started.current = true; void begin(); }} onDone={() => { save(null); setState(null); setResult(null); goProgress(); }} />;
+  if (!state && note === "gone" && !busy && !err) return <><Title title="Practice" /><p className="note3" role="status">This case was finished or closed on your other device.</p><button className="btn" onClick={begin}>Write a new case</button></>;
+  if (busy === "check") return <p className="aside">Loading…</p>;
   if (busy === "case" || (!state && !err)) return <><Title title="Writing your case" sub="Checking it reads fairly before you see it. About 20 seconds." /><div className="sheet" aria-busy="true"><Bar pct={35} /></div></>;
-  if (!state) return <><Title title="Practice" /><p className="err" role="alert">{err}</p><button className="btn" onClick={begin}>Try again</button></>;
+  if (!state) return <><Title title="Practice" /><p className="err" role="alert">{err}</p><button className="btn" onClick={start}>Try again</button></>;
 
   const { picks, why } = state;
   const items = state.case.public.items ?? [];
@@ -83,11 +99,20 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
   const ready = picks.length === 3 && why.trim().length >= 20;
   const send = async (answer: string) => {
     setBusy("submit"); setErr("");
-    try { setResult(await submitAnswer(state.case.scenario_id, answer)); } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
+    try {
+      const r = await submitAnswer(state.case.scenario_id, answer);
+      const done = load();
+      if (done) save({ ...done, graded: true, dirty: false }); // kept until the feedback is left, but no longer synced
+      setResult(r);
+    } catch (e) {
+      setErr((e as Error).message);
+      await pull(kind).then(adopt, () => {}); // it may have been submitted on another device
+    } finally { setBusy(""); }
   };
   const submit = () => send(`My top three, in order:\n${picks.map((p, i) => `${i + 1}. ${name(p)}`).join("\n")}\n\nWhy: ${why.trim()}`);
 
   const timerRow = <>
+    {note === "updated" && <p className="note3" role="status">Updated with what you did on your other device.</p>}
     {state.case.retake && <p className="note3" role="note"><b>Retake, attempt {state.case.retake.attempt_no}.</b> It will not change your mastery or review dates. The answer key stays hidden until you submit.</p>}
     <Timer label={`${KIND_NAME[state.case.type]} · ${state.case.difficulty}`} secs={timer.secs} suggestedMin={suggestedFor(state.case.type)}
       paused={timer.paused} auto={timer.auto} stopped={timer.stopped} off={timer.off} onToggle={timer.toggle} onOff={timer.setOff} /></>;
@@ -146,7 +171,7 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
         <section className="sheet stack" aria-labelledby="why-h">
           <div><h2 id="why-h" className="asklabel" style={{ fontSize: 26 }}>Write your answer</h2></div>
           <textarea id="why-text" value={why} onChange={(e) => update({ why: e.target.value })} rows={6} maxLength={3000} aria-labelledby="why-h" placeholder="Name the trade-off. What did you leave out, and why?" />
-          <p className="aside" style={{ margin: 0, fontSize: 14 }}>{why.trim().split(/\s+/).filter(Boolean).length} words &middot; draft saved on this device{why.trim().length < 20 ? ". Write a sentence or two to submit." : "."}</p>
+          <p className="aside" style={{ margin: 0, fontSize: 14 }}>{why.trim().split(/\s+/).filter(Boolean).length} words &middot; draft saved{why.trim().length < 20 ? ". Write a sentence or two to submit." : "."}</p>
           {err && <p className="err" role="alert">{err}</p>}
           <div className="submitbar">
             {!ready && <p className="aside" id="why-not" style={{ margin: 0, fontSize: 14 }}>{submitHint(picks.length, why)}</p>}

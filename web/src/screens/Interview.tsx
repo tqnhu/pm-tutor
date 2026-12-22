@@ -5,6 +5,7 @@ import GoalForm from "../components/GoalForm";
 import { buildPlan, fmtDate, parseDay, shortSkill } from "../lib";
 import Mock, { hasSavedMock } from "./Mock";
 import { useCoach } from "../coach/Coach";
+import { syncAll, useOnReturn } from "../sync";
 
 export default function Interview({ onChange }: { onChange: () => void }) {
   const [skills, setSkills] = useState<Skill[] | null>(null);
@@ -17,7 +18,9 @@ export default function Interview({ onChange }: { onChange: () => void }) {
   const [allDays, setAllDays] = useState(false);
   const load = () => { getGoal().then(setGs).catch((e) => setErr(String(e.message))); };
   const loadSkills = () => getProgress().then((p) => { setSkills(p.skills.filter((x) => x.interview_only)); setMocks(p.mocks ?? {}); }).catch((e) => setErr(String(e.message)));
-  useEffect(() => { void loadSkills(); load(); }, []);
+  // a mock started on another device opens here too
+  useEffect(() => { void loadSkills(); load(); syncAll().then(() => { if (hasSavedMock()) setMock(true); }, () => {}); }, []);
+  useOnReturn(() => { if (mock) return; getGoal().then(setGs, () => {}); getProgress().then((p) => { setSkills(p.skills.filter((x) => x.interview_only)); setMocks(p.mocks ?? {}); }, () => {}); });
   const planText = useMemo(() => {
     const goal = gs?.goal, d = gs?.days_left;
     if (!skills || !goal?.interview_date || d === null || d === undefined || d < 0) return null;

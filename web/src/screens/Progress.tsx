@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getProgress, getToday, PracticeKind, Progress as Data, Today } from "../api";
 import { Bar, Label, Link } from "../components/ui";
 import { ago, nextReview } from "../lib";
+import { useOnReturn } from "../sync";
 
 export default function Progress({ goPractice, goInterview }: { goPractice: (kind: PracticeKind) => void; goInterview: () => void }) {
   const [data, setData] = useState<Data | null>(null);
@@ -11,6 +12,7 @@ export default function Progress({ goPractice, goInterview }: { goPractice: (kin
     getProgress().then(setData).catch((e) => setErr(String(e.message)));
     getToday().then(setToday).catch(() => {});
   }, []);
+  useOnReturn(() => { getProgress().then(setData, () => {}); getToday().then(setToday, () => {}); });
   if (err) return <p className="err">Could not load progress: {err}</p>;
   if (!data) return <p className="aside">Loading…</p>;
   const groups = [...new Set(data.skills.map((s) => s.group))];

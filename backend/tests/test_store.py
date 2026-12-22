@@ -11,7 +11,7 @@ class FakeRedis:
 
     def __init__(self):
         self.kv, self.lists, self.ttl, self.zsets, self.commands = {}, {}, {}, {}, []
-        self.sets = {}
+        self.sets, self.hashes = {}, {}
 
     def __call__(self, cmd):
         op, key, *rest = cmd
@@ -58,6 +58,21 @@ class FakeRedis:
         if op == "ZRANGE":
             order = sorted(self.zsets.get(key, {}).items(), key=lambda kv: (kv[1], kv[0]))
             return [m for m, _ in order][int(rest[0]):int(rest[1]) + 1]
+        if op == "HGET":
+            return self.hashes.get(key, {}).get(rest[0])
+        if op == "HGETALL":
+            return [x for kv in self.hashes.get(key, {}).items() for x in kv]
+        if op == "EVAL":  # RedisStore.SWAP: set or delete a hash field only if it still holds the old value
+            assert key == RedisStore.SWAP
+            _, name, field, old, new = rest
+            h = self.hashes.setdefault(name, {})
+            if h.get(field, "") != old:
+                return 0
+            if new:
+                h[field] = new
+            else:
+                h.pop(field, None)
+            return 1
         raise AssertionError(f"unexpected command {cmd}")
 
 

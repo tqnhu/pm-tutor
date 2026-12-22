@@ -156,7 +156,7 @@ The loop is about 100 lines in `loop.py`: it sends the conversation and tool sch
 
 ```
 pip install -r requirements.txt
-python -m pytest -q                      # 124 backend tests, scripted fake model, no cloud
+python -m pytest -q                      # 139 backend tests, scripted fake model, no cloud
 export GOOGLE_CLOUD_PROJECT=your-project VERTEX_REGION=us-east5
 export TUTOR_MODEL=<model id from Model Garden>
 python -m pm_tutor.main --learner me --store firestore
@@ -166,7 +166,7 @@ The web app has its own tests (`cd web && npm test`, 115 tests) and a type check
 
 ### What has and has not been tested
 
-The 124 backend tests exercise the HTTP API, the memory and Redis stores (against a fake Redis), the pool and its fill, retakes and pruning, the BigQuery event copy and the real loop, tools, mastery rule, quote validation, verification guard, step cap and every practice flow against a scripted fake model. The 115 web tests cover the screens.
+The 139 backend tests exercise the HTTP API, the memory and Redis stores (against a fake Redis), the pool and its fill, retakes and pruning, the BigQuery event copy and the real loop, tools, mastery rule, quote validation, verification guard, step cap and every practice flow against a scripted fake model. The 139 web tests cover the screens.
 
 Checked against real services: the Gemini backend, the Cloud Run deploy and Firestore pool index (a count query returned 0 before the fill, and 30 prioritization cases were written), Upstash Redis (ping, pool counts), and Cloud Run logs after each deploy.
 
@@ -187,7 +187,10 @@ The web app and an HTTP API are built. The web screens call the tools in a fixed
 | `POST /api/learners/{id}/practice/{case}/ask` | One question to the simulated customer |
 | `POST /api/learners/{id}/practice/{case}/submit` | Grade the answer, update mastery, return feedback and the answer key |
 | `POST /api/learners/{id}/mock`, `/mock/{id}/answer`, `/mock/{id}/finish` | Mock interview: start, answer each question, finish with scores |
+| `GET /api/learners/{id}/work`, `PUT, DELETE /work/{slot}` | Unfinished cases and drafts, shared between devices |
 | `POST /api/learners/{id}/end` | Close the session |
+
+**Sync between devices.** The server keeps one unfinished item per slot (each practice case type, stakeholder pushback, the mock interview), registered when the case is created. It holds a pointer to the scenario and the draft: picks, text, timer, unsent reply. The case and conversation are always read from the scenario. Every draft save names the version it was made on top of, and an older one is refused (409), so a device that fell behind cannot overwrite newer work. If both devices changed the text, the server's copy wins; if the other changed only the timer, the local text is kept. The web app keeps a localStorage copy for offline use, saves about a second after a change, and reloads when it comes back into view. A mock reply also says how many turns the device had seen. Storage: Firestore `learners/{lid}/work/{slot}`; Redis hash `work:{lid}`, written with a compare-and-set script.
 
 The web app is React 18, TypeScript and Vite, in a phone-width column in the Butter Hatch style. Tabs: Practice (with a timer that can pause and resume, a coach dock for hints, and voice input in mocks and pushback through the browser), Interview prep (with the mock interview), Progress and History (grouped by case, with retake and attempt trend). A goal form asks for role, level and interview date. Sign-in is Google through Firebase Authentication; the API then accepts only a valid token and serves only that learner. Theme values live in one file, `design/tokens.json`. A desktop layout with a sidebar exists as six mockups only.
 

@@ -3,6 +3,7 @@ import { Attempt, Case, getHistory, HistoryItem, Kind, retakeCase } from "../api
 import { Label } from "../components/ui";
 import { plateaued } from "../lib";
 import { hasDraft, seedRetake } from "./Practice";
+import { syncAll, useOnReturn } from "../sync";
 
 const TYPE: Record<string, string> = { prioritization: "Prioritization", interview: "Customer discovery", mock_interview: "Mock interview", strategy: "Strategy", prd: "Write a PRD", critique: "Spot the flaw", pushback: "Stakeholder pushback" };
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
@@ -106,9 +107,11 @@ export default function History({ onRetake, onNew }: { onRetake?: (c: Case) => v
   const [confirm, setConfirm] = useState("");
   const [rerr, setRerr] = useState<{ id: string; msg: string } | null>(null);
   useEffect(() => { getHistory().then(setItems).catch((e) => setErr(String(e.message))); }, []);
+  useOnReturn(() => { getHistory().then(setItems, () => {}); });
   if (err) return <p className="err">Could not load history: {err}</p>;
   if (!items) return <p className="aside">Loading…</p>;
   const retake = async (h: HistoryItem) => {
+    await syncAll().catch(() => {}); // a case in progress on another device counts too
     if (hasDraft(h.type) && confirm !== h.id) { setConfirm(h.id); return; }
     setBusy(h.id); setConfirm(""); setRerr(null);
     try { const c = await retakeCase(h.id); seedRetake(c); onRetake?.(c); } catch (e) { setRerr({ id: h.id, msg: (e as Error).message }); } finally { setBusy(""); }

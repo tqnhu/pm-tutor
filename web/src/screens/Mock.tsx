@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useCoach } from "../coach/Coach";
+import { discard, pull, readLocal, Synced, useSync, writeLocal, type Note } from "../sync";
 import { finishMock, LEARNER, mockAnswer, MockKind, MockResult, MOCK_KINDS, startMock, startPushback } from "../api";
 import { Bar, Label, Pill, TaskCard } from "../components/ui";
 import { scoreHeadline } from "../lib";
@@ -7,22 +8,29 @@ import { MicButton, ReadAloudToggle, ReadControl } from "../components/Voice";
 import { join, useDictation, useReadAloud } from "../voice";
 
 export type Mode = MockKind | "pushback";
-type Saved = { sid: string; kind: Mode; role: string; setting: string; turns: { q: string; a: string }[]; pending: string; done: boolean; who?: string; title?: string };
-const key = (push: boolean) => `pm-tutor.${push ? "pushback" : "mock"}.${LEARNER}`;
-const read = (push: boolean): Saved | null => { try { return JSON.parse(localStorage.getItem(key(push)) || "null"); } catch { return null; } };
-const write = (push: boolean, s: Saved | null) => { try { s ? localStorage.setItem(key(push), JSON.stringify(s)) : localStorage.removeItem(key(push)); } catch { /* storage unavailable */ } };
+export type SavedMock = { sid: string; kind: Mode; role: string; setting: string; turns: { q: string; a: string }[]; pending: string; done: boolean; who?: string; title?: string; reply?: string } & Synced;
+type Saved = SavedMock;
+const slotFor = (push: boolean) => (push ? "pushback" : "mock");
+const read = (push: boolean) => readLocal<Saved>(slotFor(push));
+const write = (push: boolean, s: Saved | null) => writeLocal(slotFor(push), s);
 export const hasSavedMock = () => read(false) !== null;
 export const hasSavedPushback = () => read(true) !== null;
 /** Throw away a saved pushback exercise (the Quit choice in the leave sheet). */
-export const discardPushback = () => write(true, null);
+export const discardPushback = () => discard("pushback");
 const kindLabel = (k: Mode) => k === "pushback" ? "Stakeholder pushback" : MOCK_KINDS.find((x) => x.id === k)?.label ?? k;
 const maxFor = (k: Mode) => (k === "pushback" ? 4 : 5);
 
 export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: () => void; onAgain?: () => void }) {
   const push = kind === "pushback", MAX = maxFor(kind);
   const [s, setS] = useState<Saved | null>(() => read(push));
-  const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState<"" | "start" | "send" | "finish">("");
+  const [note, setNote] = useState<Note>("");
+  const draft = s?.reply ?? "";
+  const setDraft = (v: string | ((d: string) => string)) => setS((p) => {
+    if (!p) return p;
+    const n = { ...p, reply: typeof v === "function" ? v(p.reply ?? "") : v, dirty: true };
+    write(push, n); return n;
+  });
+  const [busy, setBusy] = useState<"" | "check" | "start" | "send" | "finish">("");
   const [err, setErr] = useState("");
   const [result, setResult] = useState<MockResult | null>(null);
   const began = useRef(false);
@@ -34,50 +42,73 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
   // Read each new question aloud when the learner has asked for it (never while they are speaking).
   useEffect(() => { if (aloud.on && s?.pending && !s.done && !dict.listening) aloud.say(s.pending); }, [s?.pending, aloud.on]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const adopt = (n: Note) => { setS(read(push)); if (n) setNote(n); };
+  useSync(slotFor(push), s, !result && busy === "", adopt);
   const begin = async () => {
-    setBusy("start"); setErr("");
+    setBusy("start"); setErr(""); setNote("");
     try {
       let n: Saved;
       if (kind === "pushback") {
         const m = await startPushback();
-        n = { sid: m.scenario_id, kind, role: m.public.stakeholder_role, setting: m.public.situation, turns: [], pending: m.public.opening_message, done: false, who: m.public.stakeholder_name, title: m.public.title };
+        n = { sid: m.scenario_id, kind, role: m.public.stakeholder_role, setting: m.public.situation, turns: [], pending: m.public.opening_message, done: false, who: m.public.stakeholder_name, title: m.public.title, rev: m.version };
       } else {
         const m = await startMock(kind);
-        n = { sid: m.scenario_id, kind: m.public.kind, role: m.public.role, setting: m.public.setting, turns: [], pending: m.public.opening_question, done: false };
+        n = { sid: m.scenario_id, kind: m.public.kind, role: m.public.role, setting: m.public.setting, turns: [], pending: m.public.opening_question, done: false, rev: m.version };
       }
       write(push, n); setS(n);
     } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
   };
-  useEffect(() => { if (!s && !began.current) { began.current = true; void begin(); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Nothing here: pick up the conversation from another device, and only start a new one if there is none. */
+  const start = async () => {
+    setBusy("check"); setErr("");
+    try { await pull(slotFor(push)); } catch { setBusy(""); setErr("Could not check for one in progress. Check your connection and try again."); return; }
+    const found = read(push);
+    if (found) { setS(found); setBusy(""); } else await begin();
+  };
+  useEffect(() => {
+    if (began.current) return;
+    began.current = true;
+    if (!s) void start();
+    else void pull(slotFor(push)).then(adopt, () => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [s?.turns.length, busy]);
 
   const quiet = () => { dict.stop(); aloud.stop(); };
-  const leave = () => { quiet(); write(push, null); onExit(); };
-  const again = () => { quiet(); write(push, null); (onAgain ?? onExit)(); };
+  const leave = () => { quiet(); discard(slotFor(push)); onExit(); };
+  const again = () => { quiet(); discard(slotFor(push)); (onAgain ?? onExit)(); };
   const send = async () => {
     if (!s || !draft.trim()) return;
     quiet(); setBusy("send"); setErr("");
     try {
-      const r = await mockAnswer(s.sid, draft.trim());
-      const n: Saved = { ...s, turns: [...s.turns, { q: s.pending, a: draft.trim() }], pending: r.done ? "" : r.interviewer, done: r.done };
-      write(push, n); setS(n); setDraft("");
-    } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
+      const r = await mockAnswer(s.sid, draft.trim(), s.turns.length);
+      const n: Saved = { ...(read(push) ?? s), turns: [...s.turns, { q: s.pending, a: draft.trim() }], pending: r.done ? "" : r.interviewer, done: r.done, reply: "", dirty: true };
+      write(push, n); setS(n);
+    } catch (e) {
+      setErr((e as Error).message);
+      await pull(slotFor(push)).then(adopt, () => {}); // another device may have answered first
+    } finally { setBusy(""); }
   };
   const finish = async () => {
     if (!s) return;
     quiet(); setBusy("finish"); setErr("");
-    try { setResult(await finishMock(s.sid)); write(push, null); } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
+    try { const r = await finishMock(s.sid); write(push, null); setResult(r); } catch (e) {
+      setErr((e as Error).message);
+      await pull(slotFor(push)).then(adopt, () => {});
+    } finally { setBusy(""); }
   };
 
   if (result) return <MockFeedback r={result} onDone={leave} onAgain={again} />;
   const who = s?.who ?? "Interviewer";
+  if (!s && note === "gone" && !busy && !err) return <><h1>{push ? "Stakeholder pushback" : "Mock interview"}</h1><p className="note3" role="status">This one was finished or closed on your other device.</p><div className="actions"><button className="btn inline" onClick={begin}>Start a new one</button><button className="btn2" onClick={onExit}>Back</button></div></>;
+  if (!s && busy === "check") return <p className="aside">Loading…</p>;
   if (!s) return busy === "start" || !err
     ? <><div><h1>{push ? "Setting up your exercise" : "Setting up your interview"}</h1><p className="aside">{push ? "Writing the stakeholder's objection and checking it is fair." : "Writing the first question and checking it is fair."} About 20 seconds.</p></div><div className="sheet" aria-busy="true"><Bar pct={35} /></div></>
-    : <><h1>{push ? "Stakeholder pushback" : "Mock interview"}</h1><p className="err" role="alert">{err}</p><div className="actions"><button className="btn inline" onClick={begin}>Try again</button><button className="btn2" onClick={leave}>Back</button></div></>;
+    : <><h1>{push ? "Stakeholder pushback" : "Mock interview"}</h1><p className="err" role="alert">{err}</p><div className="actions"><button className="btn inline" onClick={start}>Try again</button><button className="btn2" onClick={leave}>Back</button></div></>;
 
   const n = s.turns.length;
   return <div className={"split" + (push ? " pb" : "")}>
     <div className="main">
+      {note === "updated" && <p className="note3" role="status">Updated with what you did on your other device.</p>}
       <div className={"pushtop" + (push ? " trow" : "")} style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>
         {!push && <Pill>{kindLabel(s.kind)}</Pill>}<Pill className="rolepill">{s.role}</Pill>
         <Pill live>{s.done ? (push ? `All ${MAX} sent` : `All ${MAX} answered`) : push ? `Reply ${n + 1} of ${MAX}` : `Answer ${n + 1} of ${MAX}`}</Pill>

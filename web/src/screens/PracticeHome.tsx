@@ -3,6 +3,7 @@ import { getToday, PRACTICE_KINDS, type PracticeKind } from "../api";
 import { clockText } from "../timer";
 import { draftSecs, hasDraft } from "./Practice";
 import { hasSavedPushback } from "./Mock";
+import { syncAll, useOnReturn } from "../sync";
 
 const BLURB: Record<PracticeKind, string> = {
   prioritization: "Rank requests and defend the order.",
@@ -23,7 +24,13 @@ export default function PracticeHome({ onPick }: { onPick: (k: PracticeKind) => 
     const s = draftSecs(k);
     return s ? clockText(s) : "In progress";
   };
-  useEffect(() => { getToday().then((t) => setDue(new Set(t.due.map((s) => s.kind)))).catch(() => {}); }, []);
+  const [, setSynced] = useState(0); // bumped to redraw once work from other devices is in
+  const load = () => {
+    getToday().then((t) => setDue(new Set(t.due.map((s) => s.kind)))).catch(() => {});
+    syncAll().then(() => setSynced((n) => n + 1), () => {});
+  };
+  useEffect(load, []);
+  useOnReturn(load);
   return <>
     <div><h1>Practice</h1><p className="aside">Pick a kind of case. The tutor writes a fresh one each time and grades it against a rubric.</p></div>
     <ul className="kinds" aria-label="Case types">

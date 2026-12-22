@@ -10,8 +10,10 @@ export function stubApi(routes: Record<string, Reply>) {
     const method = (init?.method || "GET").toUpperCase();
     const path = String(input);
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
-    calls.push({ method, path, body });
     const key = Object.keys(routes).find((k) => { const [m, re] = k.split(" "); return m === method && new RegExp(re).test(path); });
+    // Syncing runs behind every screen. A test that says nothing about it gets an empty server and no record of the calls.
+    if (!key && /\/work(\/|\?|$)/.test(path)) return method === "GET" ? new Response(JSON.stringify({ items: [] }), { status: 200 }) : new Response("{}", { status: 503 });
+    calls.push({ method, path, body });
     if (!key) return new Response(JSON.stringify({ detail: `no stub for ${method} ${path}` }), { status: 404 });
     const reply = routes[key];
     const out = typeof reply === "function" ? (reply as (b: unknown) => unknown)(body) : reply;

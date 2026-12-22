@@ -13,8 +13,10 @@ import os
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from . import work
 from .analytics import maybe_wrap
 from .coach import CoachError, ask_coach, thread as coach_thread
 from .practice import KINDS, MAX_ATTEMPTS, PracticeError, ask, mock_answer, mock_finish, new_case, new_mock, new_pushback, retake, submit, submit_sample
@@ -27,6 +29,9 @@ GROUPS = {"prio": "Prioritization", "disc": "Customer discovery", "int": "Interv
 # Which Practice case type trains each skill group ("mock" skills are trained in Interview prep).
 KIND_BY_PREFIX = {"prio": "prioritization", "disc": "interview", "int": "mock", "str": "strategy",
                   "prd": "prd", "crit": "critique", "stk": "pushback"}
+
+
+SLOTS = (*KINDS, "pushback", "mock")
 
 
 def make_store():
@@ -95,6 +100,18 @@ class AnswerIn(BaseModel):
     answer: str
 
 
+class ReplyIn(AnswerIn):
+    turn: int | None = None
+
+
+class DraftIn(BaseModel):
+    sid: str
+    base: int = 0       # the version this draft was made on top of
+    writer: str = ""    # which device, so it can recognise its own save if the reply was lost
+    draft: dict
+    meta: dict | None = None
+
+
 class GoalIn(BaseModel):
     role: str
     level: str = ""
@@ -122,7 +139,6 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
     async def model_errors(request, exc):
         """Turn a failed model call into a readable message instead of a bare 500."""
         import logging
-        from fastapi.responses import JSONResponse
         logging.getLogger("pm_tutor").exception("unhandled error")
         text = str(exc)
         if any(k in text for k in ("RESOURCE_EXHAUSTED", "429", "402", "credits", "quota")):
@@ -342,9 +358,9 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
             raise HTTPException(e.status, e.message)
 
     @app.post("/api/learners/{lid}/mock/{sid}/answer", dependencies=[Depends(guard)])
-    def mock_reply(lid: str, sid: str, body: AnswerIn):
+    def mock_reply(lid: str, sid: str, body: ReplyIn):
         try:
-            return mock_answer(tools_for(lid), app.state.store, lid, sid, body.answer)
+            return mock_answer(tools_for(lid), app.state.store, lid, sid, body.answer, body.turn)
         except PracticeError as e:
             raise HTTPException(e.status, e.message)
 
@@ -361,6 +377,29 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
             return new_pushback(tools_for(lid), llm())
         except PracticeError as e:
             raise HTTPException(e.status, e.message)
+
+    @app.get("/api/learners/{lid}/work", dependencies=[Depends(guard)])
+    def work_list(lid: str):
+        return {"items": work.listing(app.state.store, lid)}
+
+    @app.put("/api/learners/{lid}/work/{slot}", dependencies=[Depends(guard)])
+    def work_save(lid: str, slot: str, body: DraftIn):
+        if slot not in SLOTS:
+            raise HTTPException(404, "no such kind of work")
+        try:
+            return {"version": work.save(app.state.store, lid, slot, body.sid, body.base, body.draft,
+                                         body.writer, body.meta)}
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+        except work.Conflict as e:
+            return JSONResponse({"detail": str(e), "work": e.work}, status_code=409)
+
+    @app.delete("/api/learners/{lid}/work/{slot}", dependencies=[Depends(guard)])
+    def work_discard(lid: str, slot: str, sid: str):
+        if slot not in SLOTS:
+            raise HTTPException(404, "no such kind of work")
+        work.clear(app.state.store, lid, sid, slot)
+        return {"ok": True}
 
     @app.post("/api/learners/{lid}/end", dependencies=[Depends(guard)])
     def end(lid: str):

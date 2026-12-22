@@ -3,6 +3,7 @@ import { getGoal, getToday, type GoalState, type PracticeKind, type Skill, type 
 import { Doodle, Label } from "../components/ui";
 import { ago, fmtDate, parseDay } from "../lib";
 import { suggestedFor } from "../timer";
+import { useOnReturn } from "../sync";
 
 /** Where a skill is trained: the mock interview lives in Interview prep, every other kind in Practice. */
 export type Go = { practice: (k: PracticeKind) => void; interview: () => void; progress: () => void };
@@ -17,6 +18,7 @@ export default function Today({ go }: { go: Go }) {
     getToday().then(setData).catch((e) => setErr(String(e.message)));
     getGoal().then(setGoal).catch(() => {});
   }, []);
+  useOnReturn(() => { getToday().then(setData, () => {}); getGoal().then(setGoal, () => {}); });
   if (err) return <p className="err">Could not load today: {err}</p>;
   if (!data) return <p className="aside">Loading…</p>;
   const { pick, due } = data;

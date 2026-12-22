@@ -33,7 +33,7 @@ export type Item = { id: string; name: string; detail: string };
 export type Case = { scenario_id: string; type: Kind; focus_skill: string; difficulty: string;
   public: { title: string; context?: string; items?: Item[]; situation?: string; persona_intro?: string;
     question?: string; request?: string; intro?: string; artifact?: string };
-  retake?: { of: string; attempt_no: number; title: string } };
+  retake?: { of: string; attempt_no: number; title: string }; version?: number };
 export type Score = { skill: string; name: string; score: number; quote: string; reason: string; before: number; after: number; next_review_in_days: number };
 export type Result = { type: Kind; feedback: string; scores: Score[];
   answer_key: { top3?: string[]; rationale?: string; underlying_problem?: string; stated_request?: string;
@@ -81,14 +81,14 @@ export type MockKind = "behavioral" | "product_sense" | "metrics" | "strategy";
 export const MOCK_KINDS: { id: MockKind; label: string }[] = [
   { id: "behavioral", label: "Behavioral" }, { id: "product_sense", label: "Product sense" },
   { id: "metrics", label: "Metrics" }, { id: "strategy", label: "Strategy" }];
-export type MockStart = { scenario_id: string; public: { kind: MockKind; role: string; level: string; setting: string; opening_question: string }; answers_left: number };
+export type MockStart = { version?: number; scenario_id: string; public: { kind: MockKind; role: string; level: string; setting: string; opening_question: string }; answers_left: number };
 export type MockStep = { done: boolean; interviewer: string; answers_left: number };
 export type MockResult = { kind: MockKind | "pushback"; feedback: string; transcript: { q: string; a: string }[]; scores: Score[] };
 export const startMock = (kind: MockKind) => post<MockStart>(`/api/learners/${LEARNER}/mock?kind=${kind}`);
-export const mockAnswer = (sid: string, answer: string) => post<MockStep>(`/api/learners/${LEARNER}/mock/${sid}/answer`, { answer });
+export const mockAnswer = (sid: string, answer: string, turn: number) => post<MockStep>(`/api/learners/${LEARNER}/mock/${sid}/answer`, { answer, turn });
 export const finishMock = (sid: string) => post<MockResult>(`/api/learners/${LEARNER}/mock/${sid}/finish`);
 
-export type PushStart = { scenario_id: string; answers_left: number;
+export type PushStart = { version?: number; scenario_id: string; answers_left: number;
   public: { title: string; stakeholder_name: string; stakeholder_role: string; situation: string; opening_message: string } };
 export const startPushback = () => post<PushStart>(`/api/learners/${LEARNER}/pushback`);
 
@@ -100,3 +100,18 @@ export type CoachThread = { messages: CoachMsg[]; asks: number; left_today: numb
 export type CoachAnswer = { reply: string; hint: 1 | 2 | null; asks: number; left_today: number; phase: CoachPhase };
 export const getCoach = (sid?: string) => get<CoachThread>(`/api/learners/${LEARNER}/coach${sid ? `?sid=${encodeURIComponent(sid)}` : ""}`);
 export const askCoach = (b: { text: string; sid?: string; draft?: string; plan?: string }) => post<CoachAnswer>(`/api/learners/${LEARNER}/coach`, b);
+
+/** An unfinished case as the server holds it. */
+export type Work = { slot: string; sid: string; type: string; version: number; writer: string;
+  draft: { picks?: string[]; why?: string; parts?: string[]; summarising?: boolean; reply?: string; elapsed?: number; paused?: boolean; auto?: boolean };
+  public: unknown; turns: { q: string; a: string }[]; difficulty?: string; focus_skill?: string; retake?: Case["retake"];
+  pending?: string; done?: boolean; questions_left?: number };
+export const getWork = () => get<{ items: Work[] }>(`/api/learners/${LEARNER}/work`).then((d) => d.items);
+/** The new version, or null when the server holds something newer. `keepalive` lets the save finish as the app closes. */
+export async function saveWork(slot: string, body: { sid: string; base: number; writer: string; draft: object; meta?: object }): Promise<number | null> {
+  const r = await fetch(`/api/learners/${LEARNER}/work/${slot}`, { method: "PUT", keepalive: true, headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: JSON.stringify(body) });
+  if (r.status === 409) return null;
+  if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+  return (await r.json()).version;
+}
+export const deleteWork = (slot: string, sid: string) => send<unknown>("DELETE", `/api/learners/${LEARNER}/work/${slot}?sid=${encodeURIComponent(sid)}`);
