@@ -13,6 +13,8 @@ const read = (push: boolean): Saved | null => { try { return JSON.parse(localSto
 const write = (push: boolean, s: Saved | null) => { try { s ? localStorage.setItem(key(push), JSON.stringify(s)) : localStorage.removeItem(key(push)); } catch { /* storage unavailable */ } };
 export const hasSavedMock = () => read(false) !== null;
 export const hasSavedPushback = () => read(true) !== null;
+/** Throw away a saved pushback exercise (the Quit choice in the leave sheet). */
+export const discardPushback = () => write(true, null);
 const kindLabel = (k: Mode) => k === "pushback" ? "Stakeholder pushback" : MOCK_KINDS.find((x) => x.id === k)?.label ?? k;
 const maxFor = (k: Mode) => (k === "pushback" ? 4 : 5);
 
@@ -74,9 +76,9 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
     : <><h1>{push ? "Stakeholder pushback" : "Mock interview"}</h1><p className="err" role="alert">{err}</p><div className="actions"><button className="btn inline" onClick={begin}>Try again</button><button className="btn2" onClick={leave}>Back</button></div></>;
 
   const n = s.turns.length;
-  return <div className="split">
+  return <div className={"split" + (push ? " pb" : "")}>
     <div className="main">
-      <div className="pushtop" style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>
+      <div className={"pushtop" + (push ? " trow" : "")} style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>
         {!push && <Pill>{kindLabel(s.kind)}</Pill>}<Pill className="rolepill">{s.role}</Pill>
         <Pill live>{s.done ? (push ? `All ${MAX} sent` : `All ${MAX} answered`) : push ? `Reply ${n + 1} of ${MAX}` : `Answer ${n + 1} of ${MAX}`}</Pill>
         {aloud.supported && !s.done && <span className="pushaloud"><ReadAloudToggle on={aloud.on} onChange={aloud.setOn} /></span>}
@@ -103,17 +105,24 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
             {err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}
             <div className="actions"><button className="btn inline" disabled={busy === "finish"} onClick={finish}>{busy === "finish" ? "Grading…" : "Get my feedback"}</button></div></section>
         : <section className="stack" aria-label="Your answer" style={{ gap: 10 }}>
-            <label className="label" htmlFor="mock-answer">{push ? "Your reply" : "Your answer"}</label>
+          <div className="submitbar stack" style={{ gap: 10 }}>
+            <label className="label" htmlFor="mock-answer">{push ? `Your reply \u00b7 ${MAX - n} left` : "Your answer"}</label>
             {dict.listening
               ? <div className="vlive" role="textbox" aria-readonly="true" aria-label="What you are saying" aria-live="polite">{draft}{draft && dict.interim.trim() ? " " : ""}<span className="interim">{dict.interim.trim()}</span><span className="caret" aria-hidden="true" /></div>
               : <textarea id="mock-answer" rows={6} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={push ? "Listen, hold your position with evidence, and say what the trade-off is." : "Be specific: what you did, what the numbers were, what happened next."} disabled={busy === "send"} />}
-            {dict.supported
-              ? <div className="vtools"><MicButton listening={dict.listening} onStart={() => { aloud.stop(); dict.start(); }} onStop={dict.stop} label={draft.trim() ? "Add to your answer by voice" : "Answer by voice"} />
-                  {dict.listening ? <span className="recnow"><i aria-hidden="true" />Listening…</span> : <span className="note2">{draft.trim() ? "Check the text and fix any mis-heard words, then send. Tap the mic to add more." : "Tap the mic and speak. You can still type."} Your browser may send your voice to its speech service.</span>}</div>
-              : <p className="note2">Voice answers need Chrome, Edge or Safari. You can still type.</p>}
+            {dict.listening
+              ? <span className="recnow"><i aria-hidden="true" />Listening…</span>
+              : dict.supported
+                ? <span className="note2 pbnote">{draft.trim() ? "Check the text and fix any mis-heard words, then send. Tap the mic to add more." : "Tap the mic and speak. You can still type."} Your browser may send your voice to its speech service.</span>
+                : <p className="note2 pbnote">Voice answers need Chrome, Edge or Safari. You can still type.</p>}
             {(err || dict.error) && <p className="err" role="alert" style={{ margin: 0 }}>{err || dict.error}</p>}
-            <p className="aside" style={{ margin: 0, fontSize: 14 }}>{push ? `After reply ${MAX} you get feedback on three stakeholder skills.` : `After answer ${MAX} you get feedback on all four interview skills.`}</p>
-            <div className="actions"><button className="btn inline" disabled={!draft.trim() || busy === "send" || dict.listening} onClick={send}>{push ? "Send reply" : "Send answer"}</button><button className="link" onClick={leave}>{push ? "Quit" : "Quit this interview"}</button></div>
+            <p className="aside pbnote" style={{ margin: 0, fontSize: 14 }}>{push ? `After reply ${MAX} you get feedback on three stakeholder skills.` : `After answer ${MAX} you get feedback on all four interview skills.`}</p>
+            <div className="actions subrow">
+              {dict.supported && <MicButton listening={dict.listening} onStart={() => { aloud.stop(); dict.start(); }} onStop={dict.stop} label={draft.trim() ? "Add to your answer by voice" : "Answer by voice"} />}
+              <button className="btn inline" disabled={!draft.trim() || busy === "send" || dict.listening} onClick={send}>{push ? "Send reply" : "Send answer"}</button>
+              <button className="link quitlink" onClick={leave}>{push ? "Quit" : "Quit this interview"}</button>
+            </div>
+          </div>
           </section>}
     </div>
   </div>;
