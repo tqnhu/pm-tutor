@@ -55,3 +55,20 @@ describe("Interview Ask coach", () => {
     expect(await screen.findByRole("complementary", { name: "Coach" })).toBeTruthy();
   });
 });
+
+describe("Interview pinned start button", () => {
+  const date = new Date(Date.now() + 12 * 86400000).toISOString().slice(0, 10);
+  const withGoal = { goal: { ...goal.goal, interview_date: date }, days_left: 12, crunch_days: 7 };
+  it("follows today's plan, and follows the chips once the learner picks a kind", async () => {
+    stubApi({ "GET /progress": { ...progress, skills }, "GET /goal": withGoal });
+    render(<Interview onChange={() => {}} />);
+    expect(await screen.findByRole("button", { name: /^Start today: / })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Metrics" }));
+    expect(screen.getByRole("button", { name: "Start metrics mock" })).toBeTruthy();
+  });
+  it("says Start behavioral mock when there is no goal", async () => {
+    stubApi({ "GET /progress": { ...progress, skills }, "GET /goal": goal });
+    render(<Interview onChange={() => {}} />);
+    expect(await screen.findByRole("button", { name: "Start behavioral mock" })).toBeTruthy();
+  });
+});

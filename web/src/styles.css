@@ -537,3 +537,13 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
 @media (max-width: 899px) {
   .startbar .btn, .startbar .askcoach { flex: 1 1 0; min-width: 0; width: auto; }
 }
+
+.startnote { display: none; }
+@media (max-width: 899px) {
+  .startbar { flex-wrap: wrap; }
+  .startbar .startnote { display: block; flex: 1 0 100%; text-align: center; font: italic 13px var(--font-serif); color: var(--color-secondary); margin-top: -4px; }
+}
+@media (min-width: 900px) { .startnote { display: block; font: italic 14px var(--font-serif); color: var(--color-secondary); align-self: center; } }
+@media (max-width: 899px) {
+  .startbar .btn { white-space: normal; line-height: 1.15; padding: 8px 12px; overflow-wrap: anywhere; }
+}
