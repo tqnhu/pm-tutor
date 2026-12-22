@@ -1,80 +1,9 @@
-import json
 from datetime import timedelta
 
 import pytest
 
-from pm_tutor.store import MemoryStore, RedisStore, UpstashClient, now
+from pm_tutor.store import now
 from tests import stores
-
-
-class FakeRedis:
-    """The few Redis commands RedisStore uses, over a dict. Values go through JSON text like the real thing."""
-
-    def __init__(self):
-        self.kv, self.lists, self.ttl, self.zsets, self.commands = {}, {}, {}, {}, []
-        self.sets, self.hashes = {}, {}
-
-    def __call__(self, cmd):
-        op, key, *rest = cmd
-        self.commands.append(op)
-        if op == "ZADD":
-            self.zsets.setdefault(key, {})[rest[1]] = float(rest[0])
-            return 1
-        if op == "ZREM":
-            return 1 if self.zsets.get(key, {}).pop(rest[0], None) is not None else 0
-        if op == "ZREVRANGE":
-            ids = sorted(self.zsets.get(key, {}), key=lambda m: self.zsets[key][m], reverse=True)
-            return ids[int(rest[0]): int(rest[1]) + 1]
-        if op == "MGET":
-            return [self.kv.get(k) for k in [key, *rest]]
-        if op == "GET":
-            return self.kv.get(key)
-        if op == "SET":
-            self.kv[key] = rest[0]
-            return "OK"
-        if op == "RPUSH":
-            self.lists.setdefault(key, []).append(rest[0])
-            return len(self.lists[key])
-        if op == "EXPIRE":
-            self.ttl[key] = int(rest[0])
-            return 1
-        if op == "DEL":
-            return 1 if self.kv.pop(key, None) is not None else 0
-        if op == "KEYS":
-            import fnmatch
-            return [k for k in self.kv if fnmatch.fnmatch(k, key)]
-        if op == "SADD":
-            members = self.sets.setdefault(key, set())
-            before = len(members)
-            members.update(rest)
-            return len(members) - before
-        if op == "SMISMEMBER":
-            return [1 if m in self.sets.get(key, set()) else 0 for m in rest]
-        if op == "ZINCRBY":
-            z = self.zsets.setdefault(key, {})
-            z[rest[1]] = z.get(rest[1], 0.0) + float(rest[0])
-            return str(z[rest[1]])
-        if op == "ZCARD":
-            return len(self.zsets.get(key, {}))
-        if op == "ZRANGE":
-            order = sorted(self.zsets.get(key, {}).items(), key=lambda kv: (kv[1], kv[0]))
-            return [m for m, _ in order][int(rest[0]):int(rest[1]) + 1]
-        if op == "HGET":
-            return self.hashes.get(key, {}).get(rest[0])
-        if op == "HGETALL":
-            return [x for kv in self.hashes.get(key, {}).items() for x in kv]
-        if op == "EVAL":  # RedisStore.SWAP: set or delete a hash field only if it still holds the old value
-            assert key == RedisStore.SWAP
-            _, name, field, old, new = rest
-            h = self.hashes.setdefault(name, {})
-            if h.get(field, "") != old:
-                return 0
-            if new:
-                h[field] = new
-            else:
-                h.pop(field, None)
-            return 1
-        raise AssertionError(f"unexpected command {cmd}")
 
 
 @pytest.fixture(params=stores.KINDS)
@@ -111,26 +40,6 @@ def test_sessions_and_events_do_not_raise(store):
     sid = store.start_session("a")
     store.add_event("a", sid, "learner", "hi")
     store.end_session("a", sid, 1)
-
-
-def test_redis_store_keeps_documents_as_json_and_expires_events():
-    fake = FakeRedis()
-    s = RedisStore(fake)
-    sid = s.start_session("a")
-    s.add_event("a", sid, "tool_call", "x" * 30000)
-    assert all(isinstance(v, str) for v in fake.kv.values())
-    assert len(json.loads(fake.lists[f"events:a:{sid}"][0])["content"]) == 20000
-    assert fake.ttl[f"events:a:{sid}"] == RedisStore.EVENT_TTL
-
-
-def test_upstash_client_needs_credentials(monkeypatch):
-    for k in ("UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "KV_REST_API_URL", "KV_REST_API_TOKEN"):
-        monkeypatch.delenv(k, raising=False)
-    with pytest.raises(RuntimeError):
-        UpstashClient()
-    monkeypatch.setenv("KV_REST_API_URL", "https://x.upstash.io/")
-    monkeypatch.setenv("KV_REST_API_TOKEN", "t")
-    assert UpstashClient().url == "https://x.upstash.io"
 
 
 def test_chat_roundtrip_and_delete(store):
@@ -199,17 +108,6 @@ def test_pool_retired_cases_are_not_served(store):
     assert store.pool_take("a", "prioritization", "easy") is None
 
 
-def test_redis_pool_drops_an_index_entry_whose_case_is_gone():
-    fake = FakeRedis()
-    s = RedisStore(fake)
-    pid = s.pool_add(pool_case(1))
-    s.pool_add(pool_case(2))
-    fake.kv.pop(f"pool_case:{pid}")
-    got = s.pool_take("a", "prioritization", "easy")
-    assert got["public"]["title"] == "Case 2" and s.pool_count("prioritization", "easy") == 1
-    assert fake.ttl["seen:a"] == RedisStore.SEEN_TTL
-
-
 def test_grades_list_newest_first_with_a_limit_and_can_be_deleted(store):
     ids = [store.create_grade("a", {"scores": [], "created_at": now() + timedelta(seconds=i)}) for i in range(5)]
     store.create_grade("b", {"scores": [], "created_at": now()})
@@ -221,16 +119,3 @@ def test_grades_list_newest_first_with_a_limit_and_can_be_deleted(store):
     sid = store.create_scenario({"type": "strategy"})
     store.delete_scenario(sid)
     assert store.get_scenario(sid) is None
-
-
-def test_redis_lists_grades_from_its_index_and_finds_older_grades_once():
-    fake = FakeRedis()
-    s = RedisStore(fake)
-    old = "oldgrade0001"  # written before the index existed: no ZADD
-    from pm_tutor.store import dumps
-    fake.kv[f"grade:a:{old}"] = dumps({"scores": [], "created_at": now() - timedelta(days=1)})
-    new = s.create_grade("a", {"scores": [], "created_at": now()})
-    assert [g for g, _ in s.list_grades("a")] == [new, old]
-    fake.commands.clear()
-    assert [g for g, _ in s.list_grades("a", 1)] == [new]
-    assert "KEYS" not in fake.commands and fake.commands.count("MGET") == 1  # no scan, one read for the page

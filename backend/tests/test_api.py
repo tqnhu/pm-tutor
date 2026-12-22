@@ -180,14 +180,12 @@ def test_ask_rejects_prioritization_cases_and_empty_questions():
 
 
 def test_case_made_on_one_instance_can_be_submitted_on_another_with_a_shared_store():
-    from tests.test_store import FakeRedis
-    from pm_tutor.store import RedisStore
-    shared = FakeRedis()
+    shared = MemoryStore()
     llm1 = FakeLLM(case_script())
-    one = TestClient(create_app(RedisStore(shared), lambda: llm1))
+    one = TestClient(create_app(shared, lambda: llm1))
     sid = one.post("/api/learners/a/practice/case").json()["scenario_id"]
     llm2 = FakeLLM([grade(["prio.tradeoffs", "prio.evidence_weighting", "prio.effort_estimation", "prio.saying_no"], "retention first")])
-    two = TestClient(create_app(RedisStore(shared), lambda: llm2))
+    two = TestClient(create_app(shared, lambda: llm2))
     r = two.post(f"/api/learners/a/practice/{sid}/submit", json={"answer": "Why: retention first because accounts could leave."})
     assert r.status_code == 200, r.text
     assert two.get("/api/learners/a/skills").json()["skills"][0]["mastery"] > 30

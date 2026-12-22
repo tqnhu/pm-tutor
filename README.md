@@ -19,7 +19,6 @@ Phone or laptop browser
 - **Firestore is the reference copy** of everything about a learner: skills, goal, grades, cases, chats, the case pool and unfinished work. The browser's local storage is only an offline cache of the case in progress.
 - **One backend.** Cloud Run runs the API. Vercel serves the same web app and forwards `/api` to Cloud Run (`vercel.json`), so both addresses show the same data. Sign-in uses one Firebase project, so an account is the same learner on both.
 - **Sync between devices.** An unfinished case, its draft and timer, and a half-typed interview reply follow the learner. Each save names the version it was made on, so a device that fell behind cannot overwrite newer work. Details: [`docs/design.md`](docs/design.md).
-- The Redis store (`PM_TUTOR_STORE=redis`) is still in the code and tested, but no deployment uses it.
 
 ## Run it
 
@@ -27,8 +26,8 @@ Phone or laptop browser
 # API
 cd backend && python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
-pytest                                   # 143 tests, no model calls
-# The same tests on Firestore too (171), with the emulator running: firebase emulators:start --only firestore --project demo-test
+pytest                                   # 111 tests, no model calls
+# The same tests on Firestore too (139), with the emulator running: firebase emulators:start --only firestore --project demo-test
 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 pytest
 uvicorn pm_tutor.api:app --reload        # http://localhost:8000
 
@@ -45,12 +44,12 @@ The skill map and today's pick work without a model. "Start practice" calls the 
 | Agent loop, tools, learner model, interview prep | Built; tested with a fake model |
 | HTTP API: skills, today, chat, practice case/ask/submit, history, progress, goal, mock interview (start, answer, finish), end | Built and tested |
 | Web (phone-width, Butter Hatch): Practice with pause/resume timer, Feedback, customer discovery, Interview prep, Mock interview, Progress, History, goal setup | Built |
-| Sync between devices: unfinished cases, drafts, timer, mock interviews | Built and tested (two browsers on Redis; storage tests on the Firestore emulator); **not deployed yet** |
-| Automated tests | 143 backend (171 with the Firestore emulator), 139 web; CI runs without the emulator |
+| Sync between devices: unfinished cases, drafts, timer, mock interviews | Live; storage tests run on the Firestore emulator |
+| Automated tests | 111 backend (139 with the Firestore emulator), 139 web; CI runs without the emulator |
 | Sign-in: Google through Firebase Authentication; the API checks the token and serves only that learner | Built; on only when `FIREBASE_PROJECT_ID` is set |
 | Model backends: Gemini API key, Gemini on Vertex AI | Built; default `gemini-3.5-flash` |
-| Google Cloud: Cloud Run, Firestore, BigQuery event copy | Deployed and the main home; runs the version before sync until redeployed |
-| Vercel | Web app only, `/api` forwarded to Cloud Run; takes effect when this reaches `main`. The live site still has its own Redis data until then |
+| Google Cloud: Cloud Run, Firestore, BigQuery event copy | Deployed; the one backend and database |
+| Vercel | Deployed: web app only, `/api` forwarded to Cloud Run |
 | Streak, level and points | Not stored |
 | Desktop browser layout | Mockups only |
 
@@ -60,11 +59,11 @@ Quality of the cases, interviewer follow-ups and grading against a real model ha
 
 The full ranked list is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
-1. Deploy device sync and the one-database setup: redeploy Cloud Run, then merge to `main`.
-2. Judge real-model output: run a set of cases, read the cases, replies and scores, and tune the prompts and rubrics.
-3. Set a billing budget alert and use a billed key.
-4. "Challenge this score": disagree, and the tutor re-grades with your argument.
-5. Before and after answers: rewrite an answer and see the score change.
+1. Judge real-model output: run a set of cases, read the cases, replies and scores, and tune the prompts and rubrics.
+2. Set a billing budget alert and use a billed key.
+3. "Challenge this score": disagree, and the tutor re-grades with your argument.
+4. Before and after answers: rewrite an answer and see the score change.
+5. Metrics and success cases: pick a metric, a guardrail and what would prove you wrong.
 
 ## Deploying to Google Cloud (Cloud Run)
 
@@ -94,5 +93,3 @@ Firebase > Authentication > Settings > Authorized domains. Preview deployments f
 If the Cloud Run URL changes, change it in `vercel.json`.
 
 **Order matters:** redeploy Cloud Run before merging web changes to `main`. Vercel publishes on push, and a new web app may call endpoints an old backend does not have.
-
-Learner data written by the earlier Vercel backend is still in its Upstash Redis store. It is not copied to Firestore, so it does not appear in History or Progress.

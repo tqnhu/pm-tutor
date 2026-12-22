@@ -2,7 +2,7 @@
 
   uvicorn pm_tutor.api:app --reload          # from backend/
 
-Env: PM_TUTOR_STORE=memory|firestore|redis (default memory), GOOGLE_CLOUD_PROJECT,
+Env: PM_TUTOR_STORE=memory|firestore (default memory), GOOGLE_CLOUD_PROJECT,
 PM_TUTOR_BQ_TABLE (copy events to BigQuery), PM_TUTOR_WEB_DIR (serve the built web app),
 FIREBASE_PROJECT_ID (require a Google sign-in token; the learner id in the URL must be the token's uid.
 Unset means no login, for local runs).
@@ -22,7 +22,7 @@ from .coach import CoachError, ask_coach, thread as coach_thread
 from .practice import KINDS, MAX_ATTEMPTS, PracticeError, ask, mock_answer, mock_finish, new_case, new_mock, new_pushback, retake, submit, submit_sample
 from .skills import CRUNCH_DAYS, IN_SCOPE, INTERVIEW_PREFIX, SKILLS
 from .tools import ToolError, wants_interview
-from .store import FirestoreStore, MemoryStore, RedisStore
+from .store import FirestoreStore, MemoryStore
 
 GROUPS = {"prio": "Prioritization", "disc": "Customer discovery", "int": "Interview preparation",
           "str": "Strategy", "prd": "Writing a PRD", "crit": "Spot the flaw", "stk": "Stakeholders"}
@@ -38,8 +38,6 @@ def make_store():
     kind = os.environ.get("PM_TUTOR_STORE", "memory")
     if kind == "firestore":
         store = FirestoreStore(os.environ.get("GOOGLE_CLOUD_PROJECT"))
-    elif kind == "redis":
-        store = RedisStore()
     else:
         store = MemoryStore()
     return maybe_wrap(store)

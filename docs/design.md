@@ -8,7 +8,7 @@ The tutor teaches product management through scenario practice that adapts to ea
 
 Each learner message starts one pass of an agent loop: the model reads the learner’s state, picks an activity, generates or grades a scenario, updates the learner model, then replies. A verifier re-solves every generated scenario before the learner sees it.
 
-- **Built:** the six practice kinds and mock interviews, a command-line interface, a React web app and HTTP API, Google sign-in, retakes of past cases, a shared case pool, Firestore as the main store (Redis and in-memory stores remain in the code), sync of unfinished work between devices, Gemini for model calls (API key by default, Vertex AI optional).
+- **Built:** the six practice kinds and mock interviews, a command-line interface, a React web app and HTTP API, Google sign-in, retakes of past cases, a shared case pool, Firestore as the main store (an in-memory store serves local runs), sync of unfinished work between devices, Gemini for model calls (API key by default, Vertex AI optional).
 - **Not built:** connectors to real company data, metrics skills, course uploads, a desktop layout.
 - **Proposed success test:** after 20 sessions, you judge the feedback useful on real work, and the automated grader lands within 1 point (on a 5-point scale) of your own scores on a set of 20 answers.
 
@@ -70,7 +70,7 @@ Without a goal, interview skills are never offered. With a goal they compete wit
 
 ## Firestore schema
 
-Firestore is the reference copy: learner state, grades, scenarios, chats, the shared case pool and unfinished work. No deployment keeps data anywhere else. The Redis store keeps the same data under prefixed keys and stays in the code, tested but unused.
+Firestore is the reference copy: learner state, grades, scenarios, chats, the shared case pool and unfinished work. No deployment keeps data anywhere else.
 
 | Path | Fields | Notes |
 | --- | --- | --- |
@@ -101,7 +101,7 @@ Pooled kinds (`POOLED_KINDS` in `practice.py`): prioritization, customer intervi
 
 Fill it ahead of time with `python -m pm_tutor.pool --target 10` (every kind and difficulty), or `--kind prd --kind critique` for some. `fill_all` returns what it added per kind and difficulty. A fill carries on when the model service errors (a 429 or 503): it prints a waiting line and sleeps at least 30 seconds before trying again. On the Gemini free tier use `--pause 14`: the limit is 15 requests a minute and each case takes about three calls.
 
-Storage: Firestore `case_pool/{fingerprint}` plus `learners/{lid}/seen/{fingerprint}`, which needs the composite index on `case_pool` (type, difficulty, retired, rand); Redis `pool_case:{id}`, a sorted set `pool:{type}:{difficulty}` scored by times served, `pool_fp` and `seen:{lid}`. A pool failure never blocks practice: the code logs it and writes a case instead. Bump `POOL_VERSION` when the case prompt changes.
+Storage: Firestore `case_pool/{fingerprint}` plus `learners/{lid}/seen/{fingerprint}`, which needs the composite index on `case_pool` (type, difficulty, retired, rand). A pool failure never blocks practice: the code logs it and writes a case instead. Bump `POOL_VERSION` when the case prompt changes.
 
 Status on Dec 21, 2026: the Firestore index is live and was checked with a count query. Firestore holds 30 prioritization cases and a fill of the other four kinds was still running. Until a kind is filled, the first learners to ask for it wait for a written case.
 
@@ -115,7 +115,7 @@ A learner can redo any graded case from History. The rules:
 - Retention: attempt 1 and the latest three are kept in full. Older attempts keep only their scores: the grade and cloned scenario are deleted and the entry is marked `purged`. The prune is idempotent and retried on the next retake if a delete fails.
 - Cap of 25 attempts per case (409, "Try a new case"). The app suggests a new case when the last three scores are within 0.5 after at least four attempts.
 - History groups attempts by case and shows first and latest scores; Progress shows "Your biggest gains" (first to latest per skill from retaken cases).
-- `list_grades(lid, limit=None)` returns newest first on every store. Redis keeps a sorted-set index `gradeidx:{lid}` (backfilled once per learner) so reads do not use `KEYS`.
+- `list_grades(lid, limit=None)` returns newest first on every store.
 
 ## Tool definitions
 
@@ -157,7 +157,7 @@ The loop is about 100 lines in `loop.py`: it sends the conversation and tool sch
 
 ```
 pip install -r requirements.txt
-python -m pytest -q                      # 143 backend tests, scripted fake model, no cloud
+python -m pytest -q                      # 111 backend tests, scripted fake model, no cloud
 export GOOGLE_CLOUD_PROJECT=your-project VERTEX_REGION=us-east5
 export TUTOR_MODEL=<model id from Model Garden>
 python -m pm_tutor.main --learner me --store firestore
@@ -167,11 +167,11 @@ The web app has its own tests (`cd web && npm test`, 139 tests) and a type check
 
 ### What has and has not been tested
 
-The 143 backend tests exercise the HTTP API, the memory and Redis stores (against a fake Redis), and with `FIRESTORE_EMULATOR_HOST` set another 28 run the store, retake and sync tests on the Firestore emulator. They cover the pool and its fill, retakes and pruning, the BigQuery event copy and the real loop, tools, mastery rule, quote validation, verification guard, step cap and every practice flow against a scripted fake model. The 139 web tests cover the screens.
+The 111 backend tests exercise the HTTP API and the in-memory store, and with `FIRESTORE_EMULATOR_HOST` set another 28 run the store, retake and sync tests on the Firestore emulator. They cover the pool and its fill, retakes and pruning, the BigQuery event copy and the real loop, tools, mastery rule, quote validation, verification guard, step cap and every practice flow against a scripted fake model. The 139 web tests cover the screens.
 
-Checked against real services: the Gemini backend, the Cloud Run deploy and Firestore pool index (a count query returned 0 before the fill, and 30 prioritization cases were written), Upstash Redis (ping, pool counts), and Cloud Run logs after each deploy.
+Checked against real services: the Gemini backend, the Cloud Run deploy and Firestore pool index (a count query returned 0 before the fill, and 30 prioritization cases were written), and Cloud Run logs after each deploy. On Dec 22, 2026 the owner confirmed that sync works between their two devices.
 
-Not yet tested: the evaluation harness on the real model (`backend/evals`, prompts are untuned), grading fairness against human scores, the Firestore newest-first grade read and the sync transaction in production (both pass on the emulator, which does not enforce indexes), the Vercel forwarding with a signed-in learner, sync on a physical phone, a retake end to end on the live site, serving a pooled non-prioritization case to a signed-in learner, and voice with a real microphone. Expect to edit the prompts after your first five sessions.
+Not yet tested: the evaluation harness on the real model (`backend/evals`, prompts are untuned), grading fairness against human scores, the Firestore newest-first grade read in production (it passes on the emulator, which does not enforce indexes), a retake end to end on the live site, serving a pooled non-prioritization case to a signed-in learner, and voice with a real microphone. Expect to edit the prompts after your first five sessions.
 
 ## Web app and API
 
@@ -191,7 +191,7 @@ The web app and an HTTP API are built. The web screens call the tools in a fixed
 | `GET /api/learners/{id}/work`, `PUT, DELETE /work/{slot}` | Unfinished cases and drafts, shared between devices |
 | `POST /api/learners/{id}/end` | Close the session |
 
-**Sync between devices.** The server keeps one unfinished item per slot (each practice case type, stakeholder pushback, the mock interview), registered when the case is created. It holds a pointer to the scenario and the draft: picks, text, timer, unsent reply. The case and conversation are always read from the scenario. Every draft save names the version it was made on top of, and an older one is refused (409), so a device that fell behind cannot overwrite newer work. If both devices changed the text, the server's copy wins; if the other changed only the timer, the local text is kept. The web app keeps a localStorage copy for offline use, saves about a second after a change, and reloads when it comes back into view. A mock reply also says how many turns the device had seen. Storage: Firestore `learners/{lid}/work/{slot}`; Redis hash `work:{lid}`, written with a compare-and-set script.
+**Sync between devices.** The server keeps one unfinished item per slot (each practice case type, stakeholder pushback, the mock interview), registered when the case is created. It holds a pointer to the scenario and the draft: picks, text, timer, unsent reply. The case and conversation are always read from the scenario. Every draft save names the version it was made on top of, and an older one is refused (409), so a device that fell behind cannot overwrite newer work. If both devices changed the text, the server's copy wins; if the other changed only the timer, the local text is kept. The web app keeps a localStorage copy for offline use, saves about a second after a change, and reloads when it comes back into view. A mock reply also says how many turns the device had seen. Storage: Firestore `learners/{lid}/work/{slot}`, written in a transaction.
 
 The web app is React 18, TypeScript and Vite, in a phone-width column in the Butter Hatch style. Tabs: Practice (with a timer that can pause and resume, a coach dock for hints, and voice input in mocks and pushback through the browser), Interview prep (with the mock interview), Progress and History (grouped by case, with retake and attempt trend). A goal form asks for role, level and interview date. Sign-in is Google through Firebase Authentication; the API then accepts only a valid token and serves only that learner. Theme values live in one file, `design/tokens.json`. A desktop layout with a sidebar exists as six mockups only.
 
@@ -199,7 +199,7 @@ A practice case runs in this order: the model writes the case, a verify step che
 
 ## Hosting
 
-There is one backend and one database. Cloud Run serves `https://pm-tutor-71030894987.europe-west1.run.app` (revision `pm-tutor-00018-mh7` on Dec 21, 2026; up to 3 instances, none kept warm, so a cold start adds about 5 seconds). Vercel builds `main` as production at `https://pm-tutor-gamma.vercel.app`: the same web app, with `/api` forwarded to Cloud Run. Redeploy Cloud Run before merging web changes to `main`. This setup and the sync are not deployed as of Dec 22, 2026.
+There is one backend and one database. Cloud Run serves `https://pm-tutor-71030894987.europe-west1.run.app` (up to 3 instances, none kept warm, so a cold start adds about 5 seconds). Vercel builds `main` as production at `https://pm-tutor-gamma.vercel.app`: the same web app, with `/api` forwarded to Cloud Run. Redeploy Cloud Run before merging web changes to `main`.
 
 | Target | What it uses |
 | --- | --- |
@@ -220,9 +220,9 @@ The tutor’s quality on a real model is still the open question: the tests use 
 | Built | Retakes with first-and-latest-three retention, gains on Progress | Live on Cloud Run |
 | Built | Case pool for five kinds | Prioritization filled; the other four being filled |
 | Built | HTTP API, web app, Google sign-in, Cloud Run, Vercel, BigQuery event copy | Deployed |
-| Next, 1 | Deploy device sync and the single Firestore backend | Built and tested, not deployed |
-| Next, 2 | Run the evaluation harness on the real model, then tune prompts and rubrics | Not started |
-| Next, 3 | Keep one Cloud Run instance warm | Not started |
-| Next, 4 | Retakes for mock interviews and pushback | Not started |
-| Next, 5 | Desktop layout with a sidebar | Six mockups done |
+| Built | Sync between devices, one Firestore backend | Live |
+| Next, 1 | Run the evaluation harness on the real model, then tune prompts and rubrics | Not started |
+| Next, 2 | Keep one Cloud Run instance warm | Not started |
+| Next, 3 | Retakes for mock interviews and pushback | Not started |
+| Next, 4 | Desktop layout with a sidebar | Six mockups done |
 | Later | Streak and level, private notes, course uploads, certificates | Not started |
