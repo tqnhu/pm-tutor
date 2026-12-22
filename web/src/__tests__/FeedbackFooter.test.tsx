@@ -17,8 +17,9 @@ describe("feedback screens end the same way", () => {
     expect(forPush).toEqual(forCase);
     expect(forCase).toEqual(["Back to practice", "Ask the coach", "Another case"]);
   });
-  it("the mock interview says Another mock", () => {
+  it("the mock interview says Another mock and Back to interview", () => {
     render(<MockFeedback r={{ kind: "behavioral", feedback: "ok", transcript: [{ q: "q", a: "a" }], scores: mockScores }} onDone={() => {}} />);
     expect(screen.getByRole("button", { name: "Another mock" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Back to interview" })).toBeTruthy();
   });
 });

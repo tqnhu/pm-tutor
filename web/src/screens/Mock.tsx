@@ -235,7 +235,7 @@ export function MockFeedback({ r, onDone, onAgain }: { r: MockResult; onDone: ()
           <p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p><q>{s.quote}</q><Bar pct={s.after} />
           <div className="mastery"><span>{s.first ? "First graded answer" : `Mastery ${s.before}%`}</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b></div>
         </section>)}
-        <FeedbackFooter unit={push ? "case" : "mock"} weakest={weakest.name} onAgain={onAgain ?? onDone} onBack={push ? onDone : undefined} />
+        <FeedbackFooter unit={push ? "case" : "mock"} weakest={weakest.name} onAgain={onAgain ?? onDone} onBack={onDone} />
       </div>
     </div>
   </>;
