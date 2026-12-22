@@ -157,8 +157,8 @@ export function MockFeedback({ r, onDone, onAgain }: { r: MockResult; onDone: ()
   const weakest = [...r.scores].sort((a, b) => a.score - b.score)[0];
   const quotes = r.scores.map((s) => s.quote);
   return <>
-    <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>{!push && <Pill>{kindLabel(r.kind)}</Pill>}<Pill live>{r.transcript.length} of {MAX} {push ? "replies" : "answers"} sent</Pill></div>
-    <div className="split">
+    <div className={push ? "fbtop" : undefined} style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>{!push && <Pill>{kindLabel(r.kind)}</Pill>}<Pill live>{r.transcript.length} of {MAX} {push ? "replies" : "answers"} sent</Pill></div>
+    <div className={"split" + (push ? " pbf" : "")}>
       <div className="main">
         <section className="sticker hero stack" aria-labelledby="mf">
           <h1 id="mf" style={{ fontSize: 26, lineHeight: 1.3 }}>{scoreHeadline(r.scores)}</h1>
@@ -173,11 +173,13 @@ export function MockFeedback({ r, onDone, onAgain }: { r: MockResult; onDone: ()
         {r.scores.map((s, i) => <section className="plate score" key={s.skill} aria-label={s.name}>
           <div className="head"><h3><span style={{ color: "var(--color-green)" }}>{i + 1}</span>&nbsp; {s.name}</h3><span className="big" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></span></div>
           <p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p><q>{s.quote}</q><Bar pct={s.after} />
-          <div className="mastery"><span>Mastery {s.before}%</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b><span style={{ flex: 1 }} /><span className="aside" style={{ margin: 0, fontSize: 14 }}>Next review in {s.next_review_in_days} day{s.next_review_in_days === 1 ? "" : "s"}</span></div>
+          <div className="mastery"><span>Mastery {s.before}%</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b></div>
         </section>)}
-        <section className="sheet stack" aria-label="Next step"><Label>Next step</Label>
-          <div className="serif" style={{ fontSize: 20 }}>{weakest.name} is your weakest skill in this round.</div>
-          <div className="actions">{push ? <><button className="btn inline" onClick={onAgain ?? onDone}>Another one</button><button className="btn2" onClick={onDone}>Done for today</button></> : <button className="btn inline" onClick={onDone}>Back to interview prep</button>}</div></section>
+        {push
+          ? <section className="submitbar stack nextbar" aria-label="Next step"><div className="actions subrow"><button className="btn inline" onClick={onAgain ?? onDone}>Another one</button><button className="btn2" onClick={() => window.dispatchEvent(new Event("coach:open"))}>Coach</button></div></section>
+          : <section className="sheet stack" aria-label="Next step"><Label>Next step</Label>
+            <div className="serif" style={{ fontSize: 20 }}>{weakest.name} is your weakest skill in this round.</div>
+            <div className="actions"><button className="btn inline" onClick={onDone}>Back to interview prep</button></div></section>}
       </div>
     </div>
   </>;

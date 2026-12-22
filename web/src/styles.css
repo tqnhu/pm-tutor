@@ -487,3 +487,15 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
   .finishbar { gap: 8px; }
   .finishbar .actions .btn { flex: 1; }
 }
+@media (max-width: 700px) {
+  body:has(.fbtop) .acct.top { display: none; }
+  body:has(.fbtop) .back { position: absolute; top: 8px; left: var(--space-screen); z-index: 2; font-size: 15px; }
+  .fbtop { margin-top: 34px; }
+  .pbf .hero h1 { font-size: 23px !important; line-height: 1.12 !important; }
+  .pbf > .main { padding-bottom: 0; }
+  .pbf > .side { padding-bottom: 110px; }
+  .nextbar { gap: 0; }
+  .nextbar .actions { display: flex; gap: 12px; }
+  .nextbar .actions .btn, .nextbar .actions .btn2 { flex: 1; height: 54px; min-height: 0; padding: 0 18px; font: 700 16px var(--font-serif); border-radius: 999px; }
+  .nextbar .actions .btn2 { border-width: 1.5px; }
+}
