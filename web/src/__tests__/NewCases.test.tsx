@@ -15,7 +15,7 @@ const cases = {
   critique: { ...base, type: "critique", public: { title: "A checkout test", intro: "A team tested a new page.", artifact: "B won after 3 days, during a sale." } },
 } as const;
 const scores = [{ skill: "str.recommendation", name: "Clear recommendation", score: 4, quote: "I would hold the price", reason: "Committed.", before: 30, after: 45, next_review_in_days: 6 }];
-const open = (kind: "strategy" | "prd" | "critique") => render(<Practice kind={kind} goProgress={() => {}} />);
+const open = (kind: "strategy" | "prd" | "critique") => render(<Practice kind={kind} goList={() => {}} />);
 
 describe("Strategy, PRD and spot-the-flaw cases", () => {
   beforeEach(() => localStorage.clear());

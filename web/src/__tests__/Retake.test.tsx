@@ -115,7 +115,7 @@ describe("plateaued", () => {
 describe("a retake in Practice and Feedback", () => {
   it("says on the case that it will not change mastery", () => {
     localStorage.setItem("pm-tutor.practice.me.strategy", JSON.stringify({ case: caseOut, picks: [], why: "", startedAt: Date.now(), chat: [], left: 10, summarising: false }));
-    render(<Practice kind="strategy" goProgress={() => {}} />);
+    render(<Practice kind="strategy" goList={() => {}} />);
     expect(screen.getByRole("note").textContent).toContain("Retake, attempt 3");
   });
 

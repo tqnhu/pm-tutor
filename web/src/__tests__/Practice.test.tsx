@@ -12,7 +12,7 @@ const kase = {
     { id: "c", name: "CSV export", detail: "1 week." }] },
 };
 const seed = (o: Partial<Saved> = {}) => localStorage.setItem("pm-tutor.practice.me", JSON.stringify({ case: kase, picks: [], why: "", startedAt: Date.now(), chat: [], left: 10, summarising: false, ...o }));
-const open = () => render(<Practice kind="prioritization" goProgress={() => {}} />);
+const open = () => render(<Practice kind="prioritization" goList={() => {}} />);
 
 describe("Practice timer", () => {
   beforeEach(() => { localStorage.clear(); vi.useFakeTimers({ shouldAdvanceTime: false }); vi.setSystemTime(new Date("2026-12-20T10:00:00Z")); });
@@ -95,7 +95,25 @@ describe("Practice submit", () => {
     const body = (calls.find((c) => c.path.endsWith("/submit"))!.body as { answer: string }).answer;
     expect(body).toBe("My top three, in order:\n1. CSV export\n2. Single sign-on\n3. Mobile app\n\nWhy: CSV is a week and ships first.");
     expect(localStorage.getItem("pm-tutor.practice.me")).not.toBeNull(); // kept while the feedback is on screen, so a reload does not lose it
-    await userEvent.click(screen.getByRole("button", { name: "Done for today" }));
+    await userEvent.click(screen.getByRole("button", { name: "Back to practice" }));
+    expect(localStorage.getItem("pm-tutor.practice.me")).toBeNull();
+  });
+
+  it("reports a graded case, and clears the finished case when you leave", async () => {
+    seed();
+    stubApi({
+      "POST /practice/s1/submit": { type: "prioritization", feedback: "Defensible order.", scores: [], answer_key: { top3: ["c", "a", "b"], rationale: "r" } },
+      "GET /progress": {}, "GET /today": {},
+    });
+    const seen: boolean[] = [];
+    const { unmount } = render(<Practice kind="prioritization" goList={() => {}} onResult={(b) => seen.push(b)} />);
+    for (const n of ["CSV export", "Single sign-on", "Mobile app"]) await userEvent.click(screen.getByText(n).closest("button")!);
+    await userEvent.type(screen.getByPlaceholderText(/Name the trade-off/), "CSV is a week and ships first.");
+    await userEvent.click(screen.getByRole("button", { name: "Submit answer" }));
+    expect(await screen.findByText("Defensible order.")).toBeTruthy();
+    expect(seen[seen.length - 1]).toBe(true);
+    expect(localStorage.getItem("pm-tutor.practice.me")).not.toBeNull();
+    unmount();
     expect(localStorage.getItem("pm-tutor.practice.me")).toBeNull();
   });
 
@@ -115,7 +133,7 @@ describe("Ask the coach beside Submit", () => {
     const heard = vi.fn();
     window.addEventListener("coach:open", heard);
     stubApi({ "GET /practice/case": { scenario_id: "p1", type: "prioritization", focus_skill: "prio.tradeoffs", difficulty: "medium", public: { title: "T", context: "C", items: [], question: "Q" } } });
-    render(<Practice goProgress={() => {}} kind="prioritization" />);
+    render(<Practice goList={() => {}} kind="prioritization" />);
     await userEvent.click(await screen.findByRole("button", { name: "Ask the coach" }));
     expect(heard).toHaveBeenCalled();
     window.removeEventListener("coach:open", heard);

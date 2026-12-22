@@ -12,7 +12,7 @@ const work = (o: Partial<Work> = {}): Work => ({ slot: "strategy", sid: "c1", ty
   public: pub, turns: [], draft: { why: "Typed on my phone, about holding the price.", elapsed: 125, paused: true }, ...o });
 const local = (o: object = {}) => ({ case: { scenario_id: "c1", type: "strategy", focus_skill: "x", difficulty: "medium", public: pub },
   picks: [], why: "Older text on the laptop.", startedAt: Date.now(), chat: [], left: 10, summarising: false, rev: 1, ...o });
-const open = () => render(<Practice kind="strategy" goProgress={() => {}} />);
+const open = () => render(<Practice kind="strategy" goList={() => {}} />);
 const box = () => screen.getByRole("textbox") as HTMLTextAreaElement;
 const back = () => window.dispatchEvent(new Event("focus"));
 

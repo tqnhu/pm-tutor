@@ -65,7 +65,7 @@ export default function Feedback({ result, items, time, onNext, onDone }: { resu
         <section className="sheet stack nextstep" aria-label="Next step"><Label>Next step</Label>
           {weakest && <><div className="serif" style={{ fontSize: 20 }}>{weakest.name} is your weakest skill in this case.</div>
           <div className="aside" style={{ fontSize: 14 }}>Practising it next is the fastest way to move it.</div></>}
-          <button type="button" className="link" style={{ alignSelf: "flex-start", fontWeight: 600 }} onClick={onDone}>Done for today</button></section>
+          <button type="button" className="link" style={{ alignSelf: "flex-start", fontWeight: 600 }} onClick={onDone}>Back to practice</button></section>
         <section className="submitbar stack nextbar" aria-label="Actions"><div className="actions subrow"><button className="btn2" onClick={() => window.dispatchEvent(new Event("coach:open"))}>Ask the coach</button><button className="btn inline" onClick={onNext}>Another case</button></div></section>
       </div>
     </div>

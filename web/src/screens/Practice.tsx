@@ -39,7 +39,7 @@ const draftOf = (s: Saved): string => {
   return t === "prd" ? prdAnswer(s.parts ?? []) : t === "interview" ? "" : s.why;
 };
 
-export default function Practice({ goProgress, kind }: { goProgress: () => void; kind: Kind }) {
+export default function Practice({ goList, kind, onResult }: { goList: () => void; kind: Kind; onResult?: (shown: boolean) => void }) {
   const slot = kind === "prioritization" ? "" : `.${kind}`; // each case type keeps its own draft and clock
   const load = () => readLocal<Saved>(kind);
   const save = (s: Saved | null) => writeLocal(kind, s);
@@ -51,6 +51,9 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
   const [peek, setPeek] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const seenKey = `pm-tutor.seen.${LEARNER}${slot}`;
+  const finished = useRef(false); finished.current = !!result;
+  useEffect(() => { onResult?.(!!result); }, [result]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { if (finished.current) writeLocal(kind, null); onResult?.(false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const timer = useClock(state, (c) => update({ startedAt: c.startedAt, elapsed: c.elapsed, paused: c.paused, auto: c.auto }), !result, LEARNER, seenKey);
   const started = useRef(false);
   useCoach(state ? { sid: state.case.scenario_id, phase: result ? "feedback" : "case", label: state.case.public.title ?? KIND_NAME[state.case.type],
@@ -80,7 +83,7 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const update = (patch: Partial<Saved>) => setState((s) => { if (!s) return s; const n = { ...s, ...patch, dirty: s.dirty || SYNCED.some((k) => k in patch) }; save(n); return n; });
 
-  if (result && state) return <Feedback result={result} items={state.case.public.items ?? []} time={timer.off ? null : { secs: timer.secs, suggestedMin: suggestedFor(state.case.type), stopped: timer.stopped }} onNext={() => { save(null); setState(null); setResult(null); started.current = true; void begin(); }} onDone={() => { save(null); setState(null); setResult(null); goProgress(); }} />;
+  if (result && state) return <Feedback result={result} items={state.case.public.items ?? []} time={timer.off ? null : { secs: timer.secs, suggestedMin: suggestedFor(state.case.type), stopped: timer.stopped }} onNext={() => { save(null); setState(null); setResult(null); started.current = true; void begin(); }} onDone={() => { save(null); setState(null); setResult(null); goList(); }} />;
   if (!state && note === "gone" && !busy && !err) return <><Title title="Practice" /><p className="note3" role="status">This case was finished or closed on your other device.</p><button className="btn" onClick={begin}>Write a new case</button></>;
   if (busy === "check") return <p className="aside">Loading…</p>;
   if (busy === "case" || (!state && !err)) return <><Title title="Writing your case" sub="Checking it reads fairly before you see it. About 20 seconds." /><div className="sheet" aria-busy="true"><Bar pct={35} /></div></>;

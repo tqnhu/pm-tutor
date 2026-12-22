@@ -69,6 +69,7 @@ function SignIn() {
 function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null }) {
   const [tab, setTab] = useState<Tab>("Today");
   const [leaving, setLeaving] = useState(false);
+  const [finished, setFinished] = useState(false); // a graded case is on screen, so leaving needs no confirmation
   const [kind, setKind] = useState<PracticeKind | null>(null); // null shows the list of case types
   const [pushRun, setPushRun] = useState(0); // bumping it starts a fresh pushback exercise
   const [week, setWeek] = useState<number | null>(null);
@@ -94,7 +95,7 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
     <header className="topbar"><Logo /></header>
     <main className="app">
       {sampleResult
-        ? <Feedback result={sampleResult} items={SAMPLE.items} onNext={() => leaveSample("Practice")} onDone={() => leaveSample("Progress")} />
+        ? <Feedback result={sampleResult} items={SAMPLE.items} onNext={() => leaveSample("Practice")} onDone={() => leaveSample("Practice")} />
         : sampleErr
           ? <><h1>Your sample answer</h1><p className="err" role="alert">{sampleErr}</p><div className="actions"><button className="btn inline" onClick={gradeSample}>Try again</button><button className="btn2" onClick={() => leaveSample("Practice")}>Skip to practice</button></div></>
           : <><div><h1>Grading your sample answer</h1><p className="aside">Scoring it against the rubric, using your own words as evidence. About 15 seconds.</p></div><div className="sheet" aria-busy="true"><Bar pct={40} /></div></>}
@@ -122,14 +123,14 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
       {tab === "Today" && <Today go={{ practice: (k) => { setKind(k); go("Practice"); }, interview: () => go("Interview prep"), progress: () => go("Progress") }} />}
       {tab === "Practice" && !kind && <PracticeHome onPick={setKind} />}
       {tab === "Practice" && kind && <>
-        <button className="link back" onClick={() => (hasDraft(kind) || (kind === "pushback" && hasSavedPushback()) ? setLeaving(true) : setKind(null))}>&larr; Practice</button>
+        <button className="link back" onClick={() => (finished ? setKind(null) : hasDraft(kind) || (kind === "pushback" && hasSavedPushback()) ? setLeaving(true) : setKind(null))}>&larr; Practice</button>
         <div className="switch" role="group" aria-label="Case type">
           {PRACTICE_KINDS.map(({ id, label }) =>
             <button key={id} aria-pressed={kind === id} onClick={() => setKind(id)}>{label}</button>)}
         </div>
         {kind === "pushback"
           ? <Mock key={`push${pushRun}`} kind="pushback" onExit={() => go("Progress")} onAgain={() => setPushRun((n) => n + 1)} />
-          : <Practice key={kind} kind={kind} goProgress={() => go("Progress")} />}
+          : <Practice key={kind} kind={kind} goList={() => setKind(null)} onResult={setFinished} />}
       </>}
       {tab === "Interview prep" && <Interview onChange={refresh} />}
       {tab === "Progress" && <Progress goPractice={(k) => { setKind(k); go("Practice"); }} goInterview={() => go("Interview prep")} />}
