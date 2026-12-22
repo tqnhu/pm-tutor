@@ -571,3 +571,7 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
 .ctxfold[open] > summary { margin-bottom: 8px; }
 /* Mock interview: the page itself is the surface, no card around title, context and conversation */
 .mockint .main > .sheet { background: transparent; border: 0; box-shadow: none; padding: 0; border-radius: 0; }
+
+/* Mock interview: title, progress and context stay on screen; only the conversation scrolls */
+.mockhead { position: sticky; top: 0; z-index: 4; background: var(--color-paper); display: flex; flex-direction: column; gap: 12px; padding: 4px 0 10px; box-shadow: 0 6px 6px -6px rgba(56,51,44,.25); max-height: 55vh; overflow-y: auto; }
+.mockhead h1 { font-size: 26px !important; }
