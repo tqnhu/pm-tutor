@@ -27,6 +27,17 @@ describe("Progress", () => {
     expect(within(tradeoffs).getByText("Last practised 2 days ago. Next review in 9 days.")).toBeTruthy();
   });
 
+  it("shows an unmeasured skill as Not measured yet, with no invented percentage", async () => {
+    const fresh = { ...skills[3], mastery: 30, evidence: 0, last_practiced: null, next_review: null };
+    stubApi({ "GET /progress": { ...progress, skills: [fresh], due: [], strongest: null }, "GET /today": today(fresh) });
+    render(<Progress goPractice={() => {}} goInterview={() => {}} />);
+    const row = (await screen.findAllByText("Open questions")).map((e) => e.closest("li")).find(Boolean)!;
+    expect(within(row).getByText("Not measured yet")).toBeTruthy();
+    expect(within(row).queryByText("30%")).toBeNull();
+    expect(screen.getByText(/You have not practised this yet/)).toBeTruthy();
+    expect(screen.queryByText(/lowest skill/)).toBeNull();
+  });
+
   it("offers today's skill and starts the right kind of practice", async () => {
     stubApi({ "GET /progress": progress, "GET /today": today(skills[3]) }); // a discovery skill
     const goPractice = vi.fn();

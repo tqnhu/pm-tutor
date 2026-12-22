@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { getGoal, getToday, type GoalState, type PracticeKind, type Skill, type Today as TodayData } from "../api";
 import { Doodle, Label } from "../components/ui";
-import { ago, fmtDate, parseDay } from "../lib";
+import { ago, fmtDate, parseDay, pickLine } from "../lib";
 import { suggestedFor } from "../timer";
 import { useOnReturn } from "../sync";
 
@@ -36,7 +36,7 @@ export default function Today({ go }: { go: Go }) {
     <section className="sticker hero stack today-pick" style={{ position: "relative" }} aria-labelledby="tp"><Doodle />
       <span className="label green">Today&#8217;s pick</span>
       <h2 id="tp" style={{ fontSize: 30 }}>{pick.name}</h2>
-      <p className="lead">{pick.due ? "Due now, and your" : "Your"} lowest skill, at {pick.mastery}%. One short {what} will move it most.</p>
+      <p className="lead">{pickLine(pick)} One short {what} will move it most.</p>
       <div className="pickfoot"><span className="aside" style={{ margin: 0, fontSize: 16 }}>about {mins} minutes</span><button className="btn inline" onClick={() => open(pick, go)}>Start</button></div>
     </section>
     <section className="sheet stack" aria-labelledby="due">
@@ -50,7 +50,7 @@ export default function Today({ go }: { go: Go }) {
             {due.map((s) => <li key={s.id} className="duerow">
               <div><span className="serif" style={{ fontSize: 18 }}>{s.name}</span>
                 <span className="meta"><b className="dueflag">Due now.</b> {s.evidence > 0 ? `${ago(s.last_practiced)}.` : "Not practised yet."}</span></div>
-              <b className="serif" style={{ fontSize: 18 }}>{s.mastery}%</b>
+              {s.evidence > 0 ? <b className="serif" style={{ fontSize: 18 }}>{s.mastery}%</b> : <span className="notmeasured">Not measured yet</span>}
               <button className="link" onClick={() => open(s, go)} aria-label={`Review ${s.name}`} style={{ color: "var(--color-green-text)" }}>Review</button>
             </li>)}
           </ul>}

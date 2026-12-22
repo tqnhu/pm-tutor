@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { getProgress, getToday, PracticeKind, Progress as Data, Today } from "../api";
 import { Bar, Label, Link } from "../components/ui";
-import { ago, nextReview } from "../lib";
+import { ago, nextReview, pickLine } from "../lib";
 import { useOnReturn } from "../sync";
 
 export default function Progress({ goPractice, goInterview }: { goPractice: (kind: PracticeKind) => void; goInterview: () => void }) {
@@ -29,7 +29,7 @@ export default function Progress({ goPractice, goInterview }: { goPractice: (kin
       {pick && <section className="sticker stack" style={{ flex: "1 1 340px", gap: 10 }} aria-label="Today's 10 minutes">
         <Label>Today&#8217;s 10 minutes</Label>
         <h2>{pick.name}</h2>
-        <p className="aside" style={{ margin: 0, fontSize: 15 }}>{pick.due ? "Due now, and your" : "Your"} lowest skill at {pick.mastery}%. One short case.</p>
+        <p className="aside" style={{ margin: 0, fontSize: 15 }}>{pickLine(pick)} One short case.</p>
         <div className="actions"><button className="btn inline" onClick={() => (pick.kind === "mock" ? goInterview() : goPractice(pick.kind))}>Start</button></div>
       </section>}
     </div>
@@ -37,9 +37,9 @@ export default function Progress({ goPractice, goInterview }: { goPractice: (kin
       {groups.map((g) => <section key={g} aria-label={g}>
         <div className="rule" style={{ marginBottom: 14 }}><Label>{g}</Label></div>
         <ul className="stack" style={{ listStyle: "none", margin: 0, padding: 0, gap: 12 }}>
-          {visible(g).map((s) => <li className="plate skill" key={s.id}>
-            <div className="top"><span className="serif">{s.name}</span><b>{s.mastery}%</b></div>
-            <Bar pct={s.mastery} />
+          {visible(g).map((s) => <li className={"plate skill" + (s.evidence > 0 ? "" : " unmeasured")} key={s.id}>
+            <div className="top"><span className="serif">{s.name}</span>{s.evidence > 0 ? <b>{s.mastery}%</b> : <span className="notmeasured">Not measured yet</span>}</div>
+            <Bar pct={s.evidence > 0 ? s.mastery : 0} />
             <div className="meta">{s.due && <span className="dot">Due now</span>}<span>{s.evidence > 0 ? [`${ago(s.last_practiced)}.`, nextReview(s)].filter(Boolean).join(" ") : "Not practised yet."}</span></div>
           </li>)}
           {g === "Interview preparation" && visible(g).length === 0 && <li className="aside" style={{ margin: 0 }}>These appear once you set an interview goal. <Link onClick={goInterview}>Set a goal</Link></li>}
