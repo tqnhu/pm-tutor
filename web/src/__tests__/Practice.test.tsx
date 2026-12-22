@@ -111,15 +111,17 @@ describe("Ask the coach beside Submit", () => {
 });
 
 describe("Top-three circles", () => {
-  it("open the picked item's details when tapped", async () => {
+  it("open the picked item, and tapping that item takes it out of the top three", async () => {
     seed({ picks: ["c", "a", "b"] });
     open();
     const strip = screen.getByRole("group", { name: "Your top three so far" });
     const pill = within(strip).getByRole("button", { name: /Single sign-on/ });
     await userEvent.click(pill);
     expect(pill.getAttribute("aria-expanded")).toBe("true");
-    expect(within(screen.getByRole("region", { name: "Picked item" })).getByText("Blocks two deals.")).toBeTruthy();
-    await userEvent.click(pill);
+    const region = screen.getByRole("region", { name: "Picked item" });
+    expect(within(region).getByText("Blocks two deals.")).toBeTruthy();
+    await userEvent.click(within(region).getByRole("button"));
     expect(screen.queryByRole("region", { name: "Picked item" })).toBeNull();
+    expect(screen.getByText("Pick your top three, in order (2/3)")).toBeTruthy();
   });
 });

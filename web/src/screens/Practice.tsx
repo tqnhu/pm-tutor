@@ -105,7 +105,14 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
     <div className="t3strip" role="group" aria-label="Your top three so far">
       <span className="label">Your top 3</span>
       {slots.map((id, i) => id ? <button type="button" key={i} className={"t3pill" + (peek === id ? " on" : "")} aria-expanded={peek === id} aria-controls="peek-pop" onClick={() => setPeek(peek === id ? null : id)}><b>{i + 1}</b><span>{name(id)}</span></button> : <span key={i} className="t3pill empty"><b>{i + 1}</b></span>)}
-      {peek && items.find((x) => x.id === peek) && <div id="peek-pop" className="peekpop" role="region" aria-label="Picked item"><b className="serif">{items.find((x) => x.id === peek)!.name}</b><p>{items.find((x) => x.id === peek)!.detail}</p></div>}
+      {peek && items.find((x) => x.id === peek) && (() => { const it = items.find((x) => x.id === peek)!; const rank = picks.indexOf(it.id) + 1; return <div id="peek-pop" className="peekpop" role="region" aria-label="Picked item">
+        <button type="button" className="item" aria-pressed="true" onClick={() => { toggle(it.id); setPeek(null); }}>
+          <span className="rank" aria-hidden="true">{rank}</span>
+          <span><b className="serif" style={{ fontSize: 19 }}>{it.name}</b><br /><span style={{ fontSize: 14, color: "var(--color-secondary)" }}>{it.detail}</span></span>
+          <span className="sr">Rank {rank}. Tap to remove it from your top three.</span>
+        </button>
+        <p className="aside" style={{ margin: 0, fontSize: 13 }}>Tap it to take it out of your top three, then pick another below.</p>
+      </div>; })()}
       {picks.length === 3 && <button type="button" className="link" onClick={() => { const el = document.getElementById("why-text"); el?.scrollIntoView({ block: "center", behavior: "smooth" }); el?.focus({ preventScroll: true }); }}>Write why &darr;</button>}
     </div>
     <div className="split">
