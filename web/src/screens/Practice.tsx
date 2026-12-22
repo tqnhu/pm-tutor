@@ -135,7 +135,6 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
         </section>
         <section className="sheet stack" aria-labelledby="why-h">
           <div><h2 id="why-h" className="asklabel" style={{ fontSize: 26 }}>Write your answer</h2></div>
-          <ol className="mypicks" aria-label="Your top three">{picks.map((id, i) => <li key={id}><b>{i + 1}</b>{name(id)}</li>)}</ol>
           <textarea id="why-text" value={why} onChange={(e) => update({ why: e.target.value })} rows={6} maxLength={3000} aria-labelledby="why-h" placeholder="Name the trade-off. What did you leave out, and why?" />
           <p className="aside" style={{ margin: 0, fontSize: 14 }}>{why.trim().split(/\s+/).filter(Boolean).length} words &middot; draft saved on this device{why.trim().length < 20 ? ". Write a sentence or two to submit." : "."}</p>
           {err && <p className="err" role="alert">{err}</p>}
