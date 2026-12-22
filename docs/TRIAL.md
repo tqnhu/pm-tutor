@@ -2,7 +2,7 @@
 
 Run each new case type, the coach and a real sign-in against the real Gemini model, and read what comes out. Until this is done, everything new has only been tested against a scripted model. This is rank 1 on the [roadmap](ROADMAP.md).
 
-**Where:** the Cloud Run site, signed in with Google, so the real login and the real Gemini key are in use. Not the Vercel site, which builds from `main` and may be behind.
+**Where:** the Cloud Run site, signed in with Google, so the real login and the real Gemini key are in use. The Vercel address uses the same backend once the sync change is deployed.
 
 ## 0. Before you start
 

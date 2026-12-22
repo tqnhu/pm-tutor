@@ -32,6 +32,6 @@ echo "Gemini key: create a free key in Google AI Studio, then add it as a versio
 echo "  Console > Security > Secret Manager > gemini-api-key > New version, or: printf %s \"\$KEY\" | gcloud secrets versions add gemini-api-key --data-file=-"
 echo "Google sign-in (one-time, in the console): Firebase console > Add project (pick this one) > Authentication > Get started >"
 echo "  Sign-in method > Google > Enable. Then Project settings > Your apps > add a Web app and copy its apiKey."
-echo "  After the first deploy, add the Cloud Run URL under Authentication > Settings > Authorized domains."
+echo "  After the first deploy, add the Cloud Run URL (and the Vercel domain, if used) under Authentication > Settings > Authorized domains."
 echo "Done. Set a budget alert in Billing > Budgets (LLM calls and Cloud Run are the costs to watch)."
 echo "Then run ./deploy/deploy.sh"

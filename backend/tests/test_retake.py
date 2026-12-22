@@ -7,9 +7,9 @@ from fastapi.testclient import TestClient
 from pm_tutor.api import create_app
 from pm_tutor.practice import KEEP_LATEST, MAX_ATTEMPTS
 from pm_tutor.skills import RUBRICS
-from pm_tutor.store import MemoryStore, RedisStore, now
+from pm_tutor.store import now
+from tests import stores
 from tests.fake_llm import FakeLLM, text
-from tests.test_store import FakeRedis
 
 OK = text(json.dumps({"verified": True, "notes": "fine"}))
 CASE = {"title": "A free tier from a rival", "context": "Churn is 2.1% a month.", "question": "Do you respond?",
@@ -22,9 +22,9 @@ def grade(score):
                                        for s in RUBRICS["strategy"]], "feedback": "Clear."}))
 
 
-@pytest.fixture(params=["memory", "redis"])
+@pytest.fixture(params=stores.KINDS)
 def env(request):
-    store = MemoryStore() if request.param == "memory" else RedisStore(FakeRedis())
+    store = stores.make(request.param)
     llm = FakeLLM([])
     return TestClient(create_app(store, lambda: llm)), llm, store
 

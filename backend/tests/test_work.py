@@ -1,19 +1,19 @@
 """Unfinished work follows the learner between devices, and a device that fell behind cannot overwrite it."""
 import json
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi.testclient import TestClient
 
 from pm_tutor.api import create_app
-from pm_tutor.store import MemoryStore, RedisStore
+from tests import stores
 from tests.fake_llm import FakeLLM, text
 from tests.test_retake import CASE, MY, OK, grade
-from tests.test_store import FakeRedis
 
 
-@pytest.fixture(params=["memory", "redis"])
+@pytest.fixture(params=stores.KINDS)
 def env(request):
-    store = MemoryStore() if request.param == "memory" else RedisStore(FakeRedis())
+    store = stores.make(request.param)
     llm = FakeLLM([])
     return TestClient(create_app(store, lambda: llm)), llm, store
 
@@ -114,3 +114,21 @@ def test_a_mock_carries_its_conversation_and_refuses_an_answer_to_an_old_questio
     assert w["pending"] == "What was the result?" and w["done"] is False
     assert c.post(url, json={"answer": "From the other device.", "turn": 0}).status_code == 409
     assert len(items(c)[0]["turns"]) == 1
+
+
+def test_two_devices_saving_at_the_same_moment_only_one_wins(env):
+    c, llm, _ = env
+    case = new_case(c, llm)
+    with ThreadPoolExecutor(4) as pool:
+        codes = sorted(pool.map(lambda i: put(c, case["scenario_id"], case["version"], f"device {i}").status_code, range(4)))
+    assert codes == [200, 409, 409, 409]
+    assert items(c)[0]["version"] == case["version"] + 1
+
+
+def test_the_tutor_chat_is_saved_and_restored(env):
+    _, _, store = env
+    state = {"session_id": "s", "turns": 2, "messages": "[]"}
+    store.save_chat("a", state)
+    assert store.load_chat("a") == state
+    store.delete_chat("a")
+    assert store.load_chat("a") is None

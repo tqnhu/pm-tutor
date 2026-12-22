@@ -4,6 +4,7 @@ from datetime import timedelta
 import pytest
 
 from pm_tutor.store import MemoryStore, RedisStore, UpstashClient, now
+from tests import stores
 
 
 class FakeRedis:
@@ -76,9 +77,9 @@ class FakeRedis:
         raise AssertionError(f"unexpected command {cmd}")
 
 
-@pytest.fixture(params=["memory", "redis"])
+@pytest.fixture(params=stores.KINDS)
 def store(request):
-    return MemoryStore() if request.param == "memory" else RedisStore(FakeRedis())
+    return stores.make(request.param)
 
 
 def test_learner_roundtrip_keeps_datetimes(store):

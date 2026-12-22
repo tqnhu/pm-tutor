@@ -1,6 +1,6 @@
 # Adaptive PM tutor: design and starter loop
 
-Dec 19, 2026 · updated Dec 21, 2026 · @Nhu
+Dec 19, 2026 · updated Dec 22, 2026 · @Nhu
 
 ## Scope
 
@@ -8,7 +8,7 @@ The tutor teaches product management through scenario practice that adapts to ea
 
 Each learner message starts one pass of an agent loop: the model reads the learner’s state, picks an activity, generates or grades a scenario, updates the learner model, then replies. A verifier re-solves every generated scenario before the learner sees it.
 
-- **Built:** the six practice kinds and mock interviews, a command-line interface, a React web app and HTTP API, Google sign-in, retakes of past cases, a shared case pool, Firestore or Redis storage (with an in-memory fallback for local runs), Gemini for model calls (API key by default, Vertex AI optional).
+- **Built:** the six practice kinds and mock interviews, a command-line interface, a React web app and HTTP API, Google sign-in, retakes of past cases, a shared case pool, Firestore as the main store (Redis and in-memory stores remain in the code), sync of unfinished work between devices, Gemini for model calls (API key by default, Vertex AI optional).
 - **Not built:** connectors to real company data, metrics skills, course uploads, a desktop layout.
 - **Proposed success test:** after 20 sessions, you judge the feedback useful on real work, and the automated grader lands within 1 point (on a 5-point scale) of your own scores on a set of 20 answers.
 
@@ -70,7 +70,7 @@ Without a goal, interview skills are never offered. With a goal they compete wit
 
 ## Firestore schema
 
-Firestore holds learner state, grades, scenarios and the shared case pool. The Redis store (used on Vercel) keeps the same data under prefixed keys.
+Firestore is the reference copy: learner state, grades, scenarios, chats, the shared case pool and unfinished work. No deployment keeps data anywhere else. The Redis store keeps the same data under prefixed keys and stays in the code, tested but unused.
 
 | Path | Fields | Notes |
 | --- | --- | --- |
@@ -79,6 +79,7 @@ Firestore holds learner state, grades, scenarios and the shared case pool. The R
 | `learners/{learner_id}/sessions/{session_id}/events/{n}` | `ts`, `kind` (`learner`, `assistant`, `tool_call`, `tool_result`), `content` | Full trace for debugging and evals; `n` is a zero-padded counter |
 | `learners/{learner_id}/grades/{grade_id}` | `scenario_id`, `scores` (list of `{skill, score, quote, reason}`), `feedback`, `applied`, `counts_for_mastery`, `root_scenario_id`, `created_at` | Written by `grade_answer`; `applied` flips to true once when `update_learner_state` uses it. A retake grade is written with `applied=true` and `counts_for_mastery=false`, so it never moves mastery |
 | `scenarios/{scenario_id}` | `type` (`prioritization`, `interview`, `strategy`, `prd`, `critique`, `pushback` or `mock_interview`), `skills`, `public` (what the learner sees), `private` (answer key, persona facts or interviewer notes), `verified`, `verifier_notes`, `transcript` (interview questions and answers; for a mock interview, each interviewer question with the learner’s answer), `pending_question` (mock interviews: the question the learner answers next), `answer`, `graded`, `coach_asks`, `pool_id` (set when copied from the pool), `root_scenario_id` and `retake_of` (retakes), `attempts` (on the root scenario, see Retakes), `learner_id`, `created_at` | `private` is never shown to the learner before grading |
+| `learners/{learner_id}/work/{slot}` | `data` (JSON: `sid`, `version`, `writer`, `meta`, `draft`), `updated_at` | The unfinished case of each type; written in a transaction (see Sync between devices) |
 | `case_pool/{fingerprint}` | `type`, `difficulty`, `public`, `private`, `skills`, `retired`, `rand`, `served`, `version` | Verified cases shared by all learners (see Case pool) |
 | `learners/{learner_id}/seen/{fingerprint}` | `at` | Pool cases this learner has already had |
 
@@ -102,7 +103,7 @@ Fill it ahead of time with `python -m pm_tutor.pool --target 10` (every kind and
 
 Storage: Firestore `case_pool/{fingerprint}` plus `learners/{lid}/seen/{fingerprint}`, which needs the composite index on `case_pool` (type, difficulty, retired, rand); Redis `pool_case:{id}`, a sorted set `pool:{type}:{difficulty}` scored by times served, `pool_fp` and `seen:{lid}`. A pool failure never blocks practice: the code logs it and writes a case instead. Bump `POOL_VERSION` when the case prompt changes.
 
-Status on Dec 21, 2026: the Firestore index is live and was checked with a count query. Firestore holds 30 prioritization cases and a fill of the other four kinds was still running; Redis on Vercel held 30 prioritization cases. Until a kind is filled, the first learners to ask for it wait for a written case.
+Status on Dec 21, 2026: the Firestore index is live and was checked with a count query. Firestore holds 30 prioritization cases and a fill of the other four kinds was still running. Until a kind is filled, the first learners to ask for it wait for a written case.
 
 ## Retakes
 
@@ -156,7 +157,7 @@ The loop is about 100 lines in `loop.py`: it sends the conversation and tool sch
 
 ```
 pip install -r requirements.txt
-python -m pytest -q                      # 139 backend tests, scripted fake model, no cloud
+python -m pytest -q                      # 143 backend tests, scripted fake model, no cloud
 export GOOGLE_CLOUD_PROJECT=your-project VERTEX_REGION=us-east5
 export TUTOR_MODEL=<model id from Model Garden>
 python -m pm_tutor.main --learner me --store firestore
@@ -166,11 +167,11 @@ The web app has its own tests (`cd web && npm test`, 139 tests) and a type check
 
 ### What has and has not been tested
 
-The 139 backend tests exercise the HTTP API, the memory and Redis stores (against a fake Redis), the pool and its fill, retakes and pruning, the BigQuery event copy and the real loop, tools, mastery rule, quote validation, verification guard, step cap and every practice flow against a scripted fake model. The 139 web tests cover the screens.
+The 143 backend tests exercise the HTTP API, the memory and Redis stores (against a fake Redis), and with `FIRESTORE_EMULATOR_HOST` set another 28 run the store, retake and sync tests on the Firestore emulator. They cover the pool and its fill, retakes and pruning, the BigQuery event copy and the real loop, tools, mastery rule, quote validation, verification guard, step cap and every practice flow against a scripted fake model. The 139 web tests cover the screens.
 
 Checked against real services: the Gemini backend, the Cloud Run deploy and Firestore pool index (a count query returned 0 before the fill, and 30 prioritization cases were written), Upstash Redis (ping, pool counts), and Cloud Run logs after each deploy.
 
-Not yet tested: the evaluation harness on the real model (`backend/evals`, prompts are untuned), grading fairness against human scores, the Firestore newest-first grade read (`order_by` with a limit) in production, a retake end to end on the live site, serving a pooled non-prioritization case to a signed-in learner, voice with a real microphone, and whether the Upstash host used for the pool is the one Vercel uses. Expect to edit the prompts after your first five sessions.
+Not yet tested: the evaluation harness on the real model (`backend/evals`, prompts are untuned), grading fairness against human scores, the Firestore newest-first grade read and the sync transaction in production (both pass on the emulator, which does not enforce indexes), the Vercel forwarding with a signed-in learner, sync on a physical phone, a retake end to end on the live site, serving a pooled non-prioritization case to a signed-in learner, and voice with a real microphone. Expect to edit the prompts after your first five sessions.
 
 ## Web app and API
 
@@ -198,11 +199,11 @@ A practice case runs in this order: the model writes the case, a verify step che
 
 ## Hosting
 
-Both targets are deployed. Cloud Run serves `https://pm-tutor-71030894987.europe-west1.run.app` (revision `pm-tutor-00018-mh7` on Dec 21, 2026; up to 3 instances, none kept warm, so a cold start adds about 5 seconds). Vercel builds `main` as production at `https://pm-tutor-gamma.vercel.app`.
+There is one backend and one database. Cloud Run serves `https://pm-tutor-71030894987.europe-west1.run.app` (revision `pm-tutor-00018-mh7` on Dec 21, 2026; up to 3 instances, none kept warm, so a cold start adds about 5 seconds). Vercel builds `main` as production at `https://pm-tutor-gamma.vercel.app`: the same web app, with `/api` forwarded to Cloud Run. Redeploy Cloud Run before merging web changes to `main`. This setup and the sync are not deployed as of Dec 22, 2026.
 
 | Target | What it uses |
 | --- | --- |
-| Vercel demo | The web app as static files, plus the same FastAPI app as one Python function under `/api`. A push to `main` redeploys. Serverless instances do not share memory, so shared storage needs the Upstash Redis integration and `PM_TUTOR_STORE=redis`. |
+| Vercel | The web app as static files only. `vercel.json` forwards `/api/*` to Cloud Run, so Vercel holds no data and no model key. A push to `main` redeploys. |
 | Google Cloud | `Dockerfile` (web app and API in one image), `deploy/setup.sh` and `deploy/deploy.sh`. Cloud Run hosts it, Firestore holds learner state, BigQuery receives tutor events with learner ids hashed, Firebase Authentication handles sign-in, and Gemini is the model. A service account with only the roles it needs replaces keys, except that the Gemini API-key option keeps its key in Secret Manager. Deployed in project `project-2d119a4f-ef43-463b-969`, region `europe-west1`; the case-pool composite index is created. |
 
 Not built: course uploads (Cloud Storage with Vertex AI Search), background jobs (Cloud Tasks or Pub/Sub), and a code sandbox, which PM cases do not need. Free-tier Gemini inputs may be used by Google to improve its products, so use a billed key before real learners rely on it. Set a billing budget alert.
@@ -217,10 +218,11 @@ The tutor’s quality on a real model is still the open question: the tests use 
 | Built | Six practice kinds, mock interviews, quote-backed grading | Tested with a fake model |
 | Built | Goal and countdown plan, coach dock, timer, voice in mocks and pushback | On screen |
 | Built | Retakes with first-and-latest-three retention, gains on Progress | Live on Cloud Run |
-| Built | Case pool for five kinds (Firestore and Redis) | Prioritization filled; the other four being filled |
+| Built | Case pool for five kinds | Prioritization filled; the other four being filled |
 | Built | HTTP API, web app, Google sign-in, Cloud Run, Vercel, BigQuery event copy | Deployed |
-| Next, 1 | Run the evaluation harness on the real model, then tune prompts and rubrics | Not started |
-| Next, 2 | Copy the filled pool to the Vercel Redis store; keep one Cloud Run instance warm | Not started |
-| Next, 3 | Retakes for mock interviews and pushback | Not started |
-| Next, 4 | Desktop layout with a sidebar | Six mockups done |
+| Next, 1 | Deploy device sync and the single Firestore backend | Built and tested, not deployed |
+| Next, 2 | Run the evaluation harness on the real model, then tune prompts and rubrics | Not started |
+| Next, 3 | Keep one Cloud Run instance warm | Not started |
+| Next, 4 | Retakes for mock interviews and pushback | Not started |
+| Next, 5 | Desktop layout with a sidebar | Six mockups done |
 | Later | Streak and level, private notes, course uploads, certificates | Not started |
