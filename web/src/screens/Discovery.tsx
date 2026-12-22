@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { askCustomer } from "../api";
-import { Label } from "../components/ui";
+import { Label, TaskCard } from "../components/ui";
 import type { Saved } from "./Practice";
 
 type Props = { state: Saved; update: (p: Partial<Saved>) => void; busy: boolean; err: string; setErr: (e: string) => void; send: (answer: string) => void };
@@ -30,6 +30,7 @@ export default function Discovery({ state, update, busy, err, setErr, send }: Pr
           <p className="aside" style={{ margin: 0 }}>{pub.persona_intro}</p>
         </div>
       </div>
+      <TaskCard>Find out what is really going wrong. {left > 0 ? `You have ${left} question${left === 1 ? "" : "s"} left.` : "You are out of questions."}</TaskCard>
       <div className="rule"><Label>The conversation</Label></div>
       <div className="stack" aria-live="polite">
         {chat.length === 0 && <p className="aside" style={{ margin: 0 }}>Ask about what happened, not what they want. Try &ldquo;Tell me about the last time&hellip;&rdquo;</p>}

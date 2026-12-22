@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useCoach } from "../coach/Coach";
 import { finishMock, LEARNER, mockAnswer, MockKind, MockResult, MOCK_KINDS, startMock, startPushback } from "../api";
-import { Bar, Label, Pill } from "../components/ui";
+import { Bar, Label, Pill, TaskCard } from "../components/ui";
 import { scoreHeadline } from "../lib";
 import { MicButton, ReadAloudToggle, ReadControl } from "../components/Voice";
 import { join, useDictation, useReadAloud } from "../voice";
@@ -76,14 +76,18 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
   const n = s.turns.length;
   return <div className="split">
     <div className="main">
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>
-        {!push && <Pill>{kindLabel(s.kind)}</Pill>}<Pill>{s.role}</Pill>
+      <div className="pushtop" style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>
+        {!push && <Pill>{kindLabel(s.kind)}</Pill>}<Pill className="rolepill">{s.role}</Pill>
         <Pill live>{s.done ? (push ? `All ${MAX} sent` : `All ${MAX} answered`) : push ? `Reply ${n + 1} of ${MAX}` : `Answer ${n + 1} of ${MAX}`}</Pill>
+        {aloud.supported && !s.done && <span className="pushaloud"><ReadAloudToggle on={aloud.on} onChange={aloud.setOn} /></span>}
       </div>
-      {aloud.supported && !s.done && <div><ReadAloudToggle on={aloud.on} onChange={aloud.setOn} /></div>}
       <section className="sheet stack" aria-label={push ? "Stakeholder pushback" : "Mock interview"} style={{ gap: 18 }}>
         <h1 style={{ fontSize: 28 }}>{push ? s.title : "Mock interview"}</h1>
-        <p className="lead">{s.setting} {push ? `Reply as you would in the meeting. ${who} gives no hints, and you get feedback after reply ${MAX}.` : `The interviewer asks ${MAX} questions and gives no hints until the end.`}</p>
+        <div className="intro stack" style={{ gap: 10 }}>
+          <p className="lead">{s.setting}</p>
+          <p className="aside" style={{ margin: 0 }}>{push ? `You are speaking with ${who}, the ${s.role.toLowerCase()}. No hints, and you get feedback after reply ${MAX}.` : `The interviewer asks ${MAX} questions and gives no hints until the end.`}</p>
+        </div>
+        <TaskCard>{push ? "Reply as you would in the meeting: hold your position with evidence and name the trade-off." : "Answer each question as you would in the interview: be specific about what you did and why."}</TaskCard>
         <div className="stack" style={{ gap: 14 }} aria-live="polite">
           {s.turns.map((t, i) => <div key={i} className="stack" style={{ gap: 10 }}>
             <div className="reply"><Label>{who}</Label><div>{t.q}</div></div>

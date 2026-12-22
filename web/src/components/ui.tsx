@@ -5,9 +5,12 @@ export const Squiggle = ({ w = 36 }: { w?: number }) => {
   return <svg width={w} height="8" viewBox={`0 0 ${w} 8`} aria-hidden="true" style={{ display: "block" }}><path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>;
 };
 export const Bar = ({ pct }: { pct: number }) => <div className="bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></div>;
-export const Pill = ({ children, live }: { children: ReactNode; live?: boolean }) => <span className={"pill" + (live ? " live" : "")}>{children}</span>;
+export const Pill = ({ children, live, className = "" }: { children: ReactNode; live?: boolean; className?: string }) => <span className={"pill" + (live ? " live" : "") + (className ? " " + className : "")}>{children}</span>;
 export const Link = ({ children, onClick }: { children: string; onClick?: () => void }) => <button className="link" onClick={onClick}>{children}<Squiggle w={children.length * 8} /></button>;
 export const Title = ({ title, sub }: { title: string; sub?: string }) => <div><h1>{title}</h1>{sub && <p className="aside">{sub}</p>}</div>;
+/** The one thing the learner is being asked to do, set apart from the brief. */
+export const TaskCard = ({ children, label = "Your task" }: { children: ReactNode; label?: string }) =>
+  <div className="taskcard"><span className="label green">{label}</span><span className="serif">{children}</span></div>;
 export const Label = ({ children }: { children: ReactNode }) => <span className="label">{children}</span>;
 
 /** Pen-line squiggle on a butter circle (butter only ever sits behind a line drawing). */

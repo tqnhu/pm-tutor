@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Case, Kind } from "../api";
-import { Label } from "../components/ui";
+import { Label, TaskCard } from "../components/ui";
 
 export const PRD_FIELDS = [
   { key: "problem", label: "Problem", rows: 3, hint: "Who has it, what happens today, how you know." },
@@ -24,9 +24,9 @@ const SCORED: Record<"strategy" | "prd" | "critique", string[]> = {
 export const LABELS: Record<Kind, [string, string, string]> = {
   prioritization: ["Read", "Answer", "Feedback"],
   interview: ["Read", "Ask", "Feedback"],
-  strategy: ["Read the case", "Write your recommendation", "Get feedback"],
-  prd: ["Read the request", "Write the one-pager", "Get feedback"],
-  critique: ["Read the material", "Find the flaws", "Get feedback"],
+  strategy: ["Read", "Write", "Feedback"],
+  prd: ["Read", "Draft", "Feedback"],
+  critique: ["Read", "Review", "Feedback"],
 };
 export const KIND_NAME: Record<Kind, string> = {
   prioritization: "Prioritization", interview: "Customer interview", strategy: "Strategy", prd: "Write a PRD", critique: "Spot the flaw",
@@ -45,28 +45,27 @@ export default function Written({ kind, c, text, parts, setText, setPart, busy, 
   const pub = c.public;
   const ready = kind === "prd" ? prdReady(parts) : text.trim().length >= 40;
   const total = kind === "prd" ? parts.join(" ") : text;
+  const filled = PRD_FIELDS.filter((_, i) => (parts[i] ?? "").trim().length >= MIN_PART).length;
   const brief: ReactNode = kind === "strategy" ? <>
     <p className="lead">{pub.context}</p>
-    <div className="rule"><Label>The question</Label></div>
-    <p className="serif" style={{ fontSize: 20, margin: 0 }}>{pub.question}</p></>
+    <TaskCard>{pub.question}</TaskCard></>
     : kind === "prd" ? <>
       <p className="lead">A message from a colleague: <i>&ldquo;{pub.request}&rdquo;</i></p>
       <p className="aside" style={{ margin: 0 }}>{pub.context}</p>
-      <div className="rule"><Label>The task</Label></div>
-      <p className="serif" style={{ fontSize: 20, margin: 0 }}>Write a one-page PRD for this request.</p></>
+      <TaskCard>Write a one-page PRD for this request.</TaskCard></>
       : <>
         <p className="lead">{pub.intro}</p>
-        <div className="sticker" style={{ borderRadius: 8 }}><Label>The material</Label><p style={{ margin: "6px 0 0", fontSize: 16, whiteSpace: "pre-wrap" }}>{pub.artifact}</p></div>
-        <div className="rule"><Label>The task</Label></div>
-        <p className="serif" style={{ fontSize: 20, margin: 0 }}>What is wrong with this, why does it matter, and what would you change?</p></>;
+        <div className="sticker material" style={{ borderRadius: 8 }}><Label>The material</Label><p style={{ margin: "6px 0 0", fontSize: 16, whiteSpace: "pre-wrap" }}>{pub.artifact}</p></div>
+        <TaskCard>Find what is wrong, say why it matters, and what you would change.</TaskCard></>;
   return <div className="split">
     <section className="sheet main stack" aria-labelledby="case-title">
       <h1 id="case-title">{pub.title}</h1>
       {brief}
+      <p className="scoredline"><b>Scored on</b> &middot; {SCORED[kind].map((s) => s.toLowerCase()).join(" \u00b7 ")}</p>
     </section>
     <div className="side">
       <section className="sheet stack" aria-labelledby="ans-h">
-        <h2 id="ans-h" style={{ fontSize: 26 }}>{kind === "strategy" ? "Your recommendation" : kind === "prd" ? "Your one-pager" : "What is wrong, and what would you do?"}</h2>
+        <h2 id="ans-h" className="asklabel" style={{ fontSize: 26 }}>{kind === "strategy" ? "Your recommendation" : kind === "prd" ? "Your one-pager" : "What is wrong, and what would you do?"}</h2>
         {kind === "prd"
           ? PRD_FIELDS.map((f, i) => <div key={f.key} className="stack" style={{ gap: 6 }}>
               <label className="label" htmlFor={`prd-${f.key}`}>{f.label}</label>
@@ -74,11 +73,16 @@ export default function Written({ kind, c, text, parts, setText, setPart, busy, 
             </div>)
           : <textarea aria-labelledby="ans-h" rows={kind === "critique" ? 8 : 7} maxLength={3000} value={text} onChange={(e) => setText(e.target.value)}
               placeholder={kind === "strategy" ? "Start with your answer in one sentence. Then name the assumptions and what you would leave out." : "List the problems, say why each one matters, and what you would change."} />}
-        <p className="aside" style={{ margin: 0, fontSize: 14 }}>{words(total)} words &middot; draft saved on this device{ready ? "." : kind === "prd" ? ". Fill all four boxes to submit." : ". Write a few sentences to submit."}</p>
-        {err && <p className="err" role="alert">{err}</p>}
-        <button className="btn" disabled={!ready || busy} onClick={submit}>{busy ? "Grading…" : "Submit answer"}</button>
+        <div className="submitbar">
+          <p className="aside" style={{ margin: 0, fontSize: 14 }}>{kind === "prd" && filled < 4 ? <><b className="gt">{filled} of 4 boxes filled</b> &middot; fill all four to submit</> : <>{words(total)} words &middot; draft saved on this device{ready ? "." : ". Write a few sentences to submit."}</>}</p>
+          {err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}
+          <div className="subrow">
+            <button type="button" className="btn2 askcoach" onClick={() => window.dispatchEvent(new Event("coach:open"))}>Ask the coach</button>
+            <button className="btn" disabled={!ready || busy} onClick={submit}>{busy ? "Grading…" : "Submit answer"}</button>
+          </div>
+        </div>
       </section>
-      <section className="sticker stack" aria-label="What you are scored on"><Label>You are scored on</Label>
+      <section className="sticker stack scoredbox" aria-label="What you are scored on"><Label>You are scored on</Label>
         <ol className="aside" style={{ margin: 0, paddingLeft: 20, fontSize: 15, fontStyle: "normal" }}>{SCORED[kind].map((s) => <li key={s}>{s}</li>)}</ol>
       </section>
     </div>

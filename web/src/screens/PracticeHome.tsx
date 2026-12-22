@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { getToday, PRACTICE_KINDS, type PracticeKind } from "../api";
+import { clockText } from "../timer";
+import { draftSecs, hasDraft } from "./Practice";
+import { hasSavedPushback } from "./Mock";
 
 const BLURB: Record<PracticeKind, string> = {
   prioritization: "Rank requests and defend the order.",
@@ -13,13 +16,20 @@ const BLURB: Record<PracticeKind, string> = {
 /** The Practice tab's first screen: pick a kind of case. Nothing is written by the model until one is picked. */
 export default function PracticeHome({ onPick }: { onPick: (k: PracticeKind) => void }) {
   const [due, setDue] = useState<Set<string>>(new Set());
+  /** A case waiting for you: a clock time for a written case in progress, "In progress" for a conversation. */
+  const waiting = (k: PracticeKind): string | null => {
+    if (k === "pushback") return hasSavedPushback() ? "In progress" : null;
+    if (!hasDraft(k)) return null;
+    const s = draftSecs(k);
+    return s ? clockText(s) : "In progress";
+  };
   useEffect(() => { getToday().then((t) => setDue(new Set(t.due.map((s) => s.kind)))).catch(() => {}); }, []);
   return <>
     <div><h1>Practice</h1><p className="aside">Pick a kind of case. The tutor writes a fresh one each time and grades it against a rubric.</p></div>
     <ul className="kinds" aria-label="Case types">
       {PRACTICE_KINDS.map(({ id, label }) => <li key={id}>
         <button className="kind" onClick={() => onPick(id)}>
-          <span><b className="serif">{label}</b><span className="blurb">{BLURB[id]}</span>{due.has(id) && <span className="dueflag">Review due</span>}</span>
+          <span><b className="serif">{label}{due.has(id) && <span className="kdot due"><i aria-hidden="true" />Due<span className="sr"> for review</span></span>}{waiting(id) && <span className="kdot go"><i aria-hidden="true" />{waiting(id)}<span className="sr"> case in progress</span></span>}</b><span className="blurb">{BLURB[id]}</span></span>
           <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
       </li>)}

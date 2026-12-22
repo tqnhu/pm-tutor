@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Case, Kind, LEARNER, newCase, Result, submitAnswer } from "../api";
-import { Bar, Doodle, Label, Steps, Title } from "../components/ui";
+import { Bar, Doodle, Label, Steps, TaskCard, Title } from "../components/ui";
 import Timer from "../components/Timer";
 import { suggestedFor, useClock } from "../timer";
 import Discovery from "./Discovery";
@@ -20,6 +20,10 @@ function submitHint(picked: number, why: string): string {
   return "Write a sentence or two to submit.";
 }
 
+/** Seconds on the clock of a case in progress, or null when none is saved. */
+export const draftSecs = (type: string): number | null => {
+  try { const s = JSON.parse(localStorage.getItem(keyFor(type)) || "null") as Saved | null; return s ? Math.max(0, Math.round(s.elapsed ?? 0)) : null; } catch { return null; }
+};
 /** Whether a case of this type is already in progress, so a retake does not silently replace it. */
 export const hasDraft = (type: string): boolean => { try { return localStorage.getItem(keyFor(type)) !== null; } catch { return false; } };
 /** Put a retake in the place Practice reads its case from. */
@@ -109,6 +113,7 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
           <h1 id="case-title">{state.case.public.title}</h1>
           <p className="lead">{state.case.public.context}</p>
         </div>
+        <TaskCard>Pick your top three in order, then say why.{state.case.public.question ? ` ${state.case.public.question}` : ""}</TaskCard>
         <div className="rule"><Label>Pick your top three, in order ({picks.length}/3)</Label></div>
         <div className="stack" style={{ gap: 12 }}>
           {items.map((it) => {
@@ -129,7 +134,7 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
             : <li key={i} className="empty"><b>{i + 1}</b>{i === picks.length ? "Choose an item" : "\u2013"}</li>)}</ol>
         </section>
         <section className="sheet stack" aria-labelledby="why-h">
-          <div><h2 id="why-h" className="asklabel" style={{ fontSize: 26 }}>Write your answer</h2><p className="aside askq" style={{ fontSize: 16, marginTop: 4 }}>{state.case.public.question ?? "What are you leaving out, and what does it cost?"}</p></div>
+          <div><h2 id="why-h" className="asklabel" style={{ fontSize: 26 }}>Write your answer</h2></div>
           <textarea id="why-text" value={why} onChange={(e) => update({ why: e.target.value })} rows={6} maxLength={3000} aria-labelledby="why-h" placeholder="Name the trade-off. What did you leave out, and why?" />
           <p className="aside" style={{ margin: 0, fontSize: 14 }}>{why.trim().split(/\s+/).filter(Boolean).length} words &middot; draft saved on this device{why.trim().length < 20 ? ". Write a sentence or two to submit." : "."}</p>
           {err && <p className="err" role="alert">{err}</p>}
