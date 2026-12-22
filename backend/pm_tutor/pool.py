@@ -1,7 +1,7 @@
 """Fill the case pool ahead of time, so starting a practice needs no model call.
 
     cd backend
-    PM_TUTOR_STORE=redis LLM_BACKEND=gemini GEMINI_API_KEY=... python -m pm_tutor.pool --target 10 --pause 4.5
+    PM_TUTOR_STORE=firestore GOOGLE_CLOUD_PROJECT=... LLM_BACKEND=gemini GEMINI_API_KEY=... python -m pm_tutor.pool --target 10 --pause 4.5
     ... --kind strategy --kind prd        (only some case types; default is every pooled type)
 
 Each missing case is written and verified exactly as a live one is. On the Gemini free tier

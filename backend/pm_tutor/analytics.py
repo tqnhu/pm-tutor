@@ -21,7 +21,7 @@ class BigQuerySink:
     def __init__(self, table: str, client=None):
         self.table = table
         if client is None:
-            from google.cloud import bigquery  # lazy: tests and Vercel need no GCP libraries
+            from google.cloud import bigquery  # lazy: tests need no GCP libraries
             client = bigquery.Client()
         self.client = client
 

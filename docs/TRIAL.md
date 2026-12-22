@@ -2,11 +2,11 @@
 
 Run each new case type, the coach and a real sign-in against the real Gemini model, and read what comes out. Until this is done, everything new has only been tested against a scripted model. This is rank 1 on the [roadmap](ROADMAP.md).
 
-**Where:** the Cloud Run site, signed in with Google, so the real login and the real Gemini key are in use. The Vercel address uses the same backend once the sync change is deployed.
+**Where:** either address (Cloud Run or Vercel), signed in with Google, so the real login and the real Gemini key are in use. Both use the same backend.
 
 ## 0. Before you start
 
-- [ ] Open the app on Cloud Run, not Vercel.
+- [ ] Open the app and sign in.
 - [ ] Use made-up content only. On the free tier, Google may use inputs, so do not paste real company or personal details.
 - [ ] Budget about 60-80 model calls. A case takes 2-4 calls to write and verify and 1-2 to grade. A mock or pushback takes about 6-8, and each coach message takes 1. These are estimates.
 - [ ] Spread it over two sittings if you hit a quota message.
