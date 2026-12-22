@@ -11,3 +11,6 @@ export const NAV_ICONS: Record<string, ReactNode> = {
   Progress: <Svg><path d="M5 20V12M12 20V5M19 20V9" /></Svg>,
   History: <Svg><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4M12 8v4l3 2" /></Svg>,
 };
+
+/** A pencil for "edit this". Always paired with an accessible name on the button that holds it. */
+export const PencilIcon = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19l-4 1zM14 7l3 3" /></svg>;
