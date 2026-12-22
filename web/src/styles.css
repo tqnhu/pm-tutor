@@ -313,7 +313,7 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
   .fb { flex-direction: column; flex-wrap: nowrap; gap: var(--space-section); }
   .fb > .main, .fb > .side { display: contents; }
   .fb .hero { order: 1; } .fb .score { order: 2; } .fb .actions { order: 3; } .fb .sheet { order: 4; }
-  .goalcard { order: 1; } .mockrow { order: 2; } .plan { order: 3; }
+  .goalcard { order: 1; } .plan { order: 2; } .mockrow { order: 3; }
 }
 @media (max-width: 700px) {
   .cal:not(.all) .late { display: none; }
@@ -513,3 +513,23 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
 .goalacts { display: inline-flex; gap: 16px; align-items: baseline; }
 .rmlink { color: var(--color-brick-text); min-height: 44px; }
 .btn2.danger { border-color: var(--color-brick); color: var(--color-brick-text); }
+
+.askcoach { flex: none; }
+@media (max-width: 899px) {
+  .startbar { display: flex; gap: 10px; align-items: stretch; }
+  .startbar .btn { flex: 1; width: auto; }
+  .startbar .askcoach { min-height: 54px; padding: 0 20px; font-family: var(--font-serif); font-weight: 700; font-size: 16px; }
+  body:has(.startbar) .coach-fab { display: none; }
+}
+
+.backlink { align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; color: var(--color-ink); }
+.goalform h1 { font-size: 30px; }
+@media (max-width: 899px) {
+  .goalform { background: transparent; border: 0; box-shadow: none; padding: 0; }
+  .goalform .savebar { position: sticky; bottom: 76px; background: var(--color-paper); padding: 12px 0 14px; z-index: 5; }
+}
+@media (max-width: 899px) {
+  .startbar .btn, .startbar .askcoach { white-space: nowrap; font-size: 15px; padding: 0 16px; }
+  .startbar .askcoach { min-height: 54px; }
+  body:has(.goalform) .coach-fab { display: none; }
+}

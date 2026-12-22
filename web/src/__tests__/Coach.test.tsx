@@ -120,10 +120,14 @@ describe("Coach dock in Interview prep", () => {
     expect((post.body as { sid?: string }).sid).toBeUndefined();
   });
 
-  it("does not offer the coach before a goal with a date exists", async () => {
-    stubApi({ "GET /goal": { goal: null, days_left: null, crunch_days: 14 }, "GET /progress": progress });
+  it("offers the coach before a goal exists, with a note that there is no plan", async () => {
+    const calls = stubApi({ "GET /goal": { goal: null, days_left: null, crunch_days: 14 }, "GET /progress": progress, "GET /coach": thread({ phase: "plan" }),
+      "POST /coach": { reply: "Start with a behavioral mock.", hint: null, asks: 1, left_today: 19, phase: "plan" } });
     render(<CoachProvider><Interview onChange={() => {}} /></CoachProvider>);
     await screen.findByRole("heading", { name: /interview coming up/i });
-    expect(screen.queryByRole("button", { name: /Coach/ })).toBeNull();
+    await userEvent.click(await screen.findByRole("button", { name: "Coach" }));
+    await userEvent.click(await within(dock()).findByRole("button", { name: "Can I skip a mock?" }));
+    expect(await within(dock()).findByText("Start with a behavioral mock.")).toBeTruthy();
+    expect((calls.find((c) => c.method === "POST")!.body as { plan: string }).plan).toContain("no interview date");
   });
 });

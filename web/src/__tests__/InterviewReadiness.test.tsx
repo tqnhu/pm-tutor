@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { CoachProvider } from "../coach/Coach";
 import Interview from "../screens/Interview";
 import { stubApi } from "../test-utils";
 import { progress, sk } from "./fixtures";
@@ -42,5 +43,14 @@ describe("Interview goal", () => {
     await userEvent.click(screen.getByRole("button", { name: "Remove" }));
     await userEvent.click(screen.getByRole("button", { name: "Remove goal" }));
     expect(calls.some((c: { method?: string; path?: string } | string) => JSON.stringify(c).includes("DELETE"))).toBe(true);
+  });
+});
+
+describe("Interview Ask coach", () => {
+  it("has an Ask coach button next to Start mock that opens the coach, even with no goal", async () => {
+    stubApi({ "GET /progress": { ...progress, skills }, "GET /goal": { goal: null, days_left: null, crunch_days: 7 }, "GET /coach": { messages: [], asks: 0, phase: "plan" } });
+    render(<CoachProvider><Interview onChange={() => {}} /></CoachProvider>);
+    await userEvent.click(await screen.findByRole("button", { name: "Ask coach" }));
+    expect(await screen.findByRole("complementary", { name: "Coach" })).toBeTruthy();
   });
 });
