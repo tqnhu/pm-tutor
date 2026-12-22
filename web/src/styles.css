@@ -610,3 +610,9 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
 @media (max-width: 899px) { .mockfb .score { display: none; } }
 @media (max-width: 899px) { .mockfb .nextstep { flex: 0 0 auto !important; min-height: 0 !important; height: auto !important; align-self: flex-start; width: 100%; } }
 @media (max-width: 899px) { body:has(.submitbar) .mockfb > .side > .nextstep { padding-bottom: var(--space-card-pad); } }
+
+.answerfold .who { display: block; font: 600 11px var(--font-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--color-secondary); margin-bottom: 2px; }
+.answerfold .qtext { display: block; font: italic 15px/1.4 var(--font-serif); color: var(--color-secondary); }
+.answerfold summary { align-items: flex-start; padding: 8px 0; }
+.answerfold .ans { margin: 4px 0 4px 26px; padding: 8px 0 8px 12px; border-left: 3px solid var(--color-green); background: var(--color-sticker); border-radius: 0 8px 8px 0; }
+.answerfold .ans .who { color: var(--color-green); }
