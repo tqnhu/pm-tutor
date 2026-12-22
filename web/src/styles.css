@@ -242,17 +242,14 @@ mark sup { display: inline-flex; align-items: center; justify-content: center; m
 @keyframes vwave { 50% { transform: scaleY(.45); } }
 .note2 { margin: 0; font-size: 14px; color: var(--color-secondary); }
 
-/* Top-three strip: only where the side column drops below the case (phone and tablet). */
-.t3strip { display: none; }
+/* Top three: on phones and tablets the list folds into one summary row once three are picked. */
+.t3sum { display: none; }
 @media (max-width: 899px) {
-  .t3strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; position: sticky; top: 0; z-index: 5; background: var(--color-paper); padding: 8px 0; border-bottom: 1px solid var(--color-hairline); }
-  .t3pill { display: inline-flex; gap: 6px; align-items: center; max-width: 150px; border: 1px solid var(--color-ink); border-radius: 999px; padding: 3px 10px; font-size: 13px; }
-  .t3pill > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .t3pill { background: none; color: var(--color-ink); font-family: inherit; cursor: pointer; }
-  .t3pill.empty { cursor: default; }
-  .t3pill.on { background: var(--color-ink); color: var(--color-sticker); }
-  .t3pill.empty { border-style: dashed; border-color: var(--color-secondary); color: var(--color-secondary); }
-  .t3strip .link { margin-left: auto; }
+  .t3sum { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; text-align: left; background: var(--color-sticker); border: 2px solid var(--color-green); border-radius: var(--radius-plate); padding: 10px 14px; font-family: var(--font-serif); color: var(--color-ink); cursor: pointer; min-height: 44px; }
+  .t3names { display: grid; gap: 2px; font-size: 16px; font-weight: 700; }
+  .t3names b { color: var(--color-green-text); display: inline-block; width: 16px; }
+  .t3act { flex: none; font-size: 14px; font-weight: 700; }
+  .itemlist.folded { display: none; }
 }
 
 /* Retakes: attempt chips, trend, and the note that retakes never move mastery. */
@@ -466,5 +463,3 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
   .pushaloud .sp { padding: 0; width: 44px; justify-content: center; }
   body:has(.submitbar) .split > .side > .sheet { padding-bottom: 150px; }
 }
-
-.peekpop { flex-basis: 100%; display: grid; gap: 6px; }

@@ -46,7 +46,7 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
   const [state, setState] = useState<Saved | null>(load);
   const [busy, setBusy] = useState<"" | "case" | "submit">("");
   const [err, setErr] = useState("");
-  const [peek, setPeek] = useState<string | null>(null);
+  const [listOpen, setListOpen] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const seenKey = `pm-tutor.seen.${LEARNER}${slot}`;
   const timer = useClock(state, (c) => update({ startedAt: c.startedAt, elapsed: c.elapsed, paused: c.paused, auto: c.auto }), !result, LEARNER, seenKey);
@@ -72,7 +72,12 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
   const { picks, why } = state;
   const items = state.case.public.items ?? [];
   const name = (id: string) => items.find((i) => i.id === id)?.name ?? id;
-  const toggle = (id: string) => update({ picks: picks.includes(id) ? picks.filter((p) => p !== id) : picks.length < 3 ? [...picks, id] : picks });
+  const toggle = (id: string) => {
+    const next = picks.includes(id) ? picks.filter((p) => p !== id) : picks.length < 3 ? [...picks, id] : picks;
+    update({ picks: next });
+    if (next.length === 3) setListOpen(false); // three picked: fold the list away
+  };
+  const folded = picks.length === 3 && !listOpen; // phones and tablets only; the desktop list is always shown
   const ready = picks.length === 3 && why.trim().length >= 20;
   const send = async (answer: string) => {
     setBusy("submit"); setErr("");
@@ -102,19 +107,6 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
   const slots = [0, 1, 2].map((i) => picks[i]);
   return <>
     {timerRow}
-    <div className="t3strip" role="group" aria-label="Your top three so far">
-      <span className="label">Your top 3</span>
-      {slots.map((id, i) => id ? <button type="button" key={i} className={"t3pill" + (peek === id ? " on" : "")} aria-expanded={peek === id} aria-controls="peek-pop" onClick={() => setPeek(peek === id ? null : id)}><b>{i + 1}</b><span>{name(id)}</span></button> : <span key={i} className="t3pill empty"><b>{i + 1}</b></span>)}
-      {peek && items.find((x) => x.id === peek) && (() => { const it = items.find((x) => x.id === peek)!; const rank = picks.indexOf(it.id) + 1; return <div id="peek-pop" className="peekpop" role="region" aria-label="Picked item">
-        <button type="button" className="item" aria-pressed="true" onClick={() => { toggle(it.id); setPeek(null); }}>
-          <span className="rank" aria-hidden="true">{rank}</span>
-          <span><b className="serif" style={{ fontSize: 19 }}>{it.name}</b><br /><span style={{ fontSize: 14, color: "var(--color-secondary)" }}>{it.detail}</span></span>
-          <span className="sr">Rank {rank}. Tap to remove it from your top three.</span>
-        </button>
-        <p className="aside" style={{ margin: 0, fontSize: 13 }}>Tap it to take it out of your top three, then pick another below.</p>
-      </div>; })()}
-      {picks.length === 3 && <button type="button" className="link" onClick={() => { const el = document.getElementById("why-text"); el?.scrollIntoView({ block: "center", behavior: "smooth" }); el?.focus({ preventScroll: true }); }}>Write why &darr;</button>}
-    </div>
     <div className="split">
       <section className="sheet main" aria-labelledby="case-title">
         <div className="stack" style={{ gap: 10 }}>
@@ -123,7 +115,11 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
         </div>
         <TaskCard>Pick your top three in order, then say why.{state.case.public.question ? ` ${state.case.public.question}` : ""}</TaskCard>
         <div className="rule"><Label>Pick your top three, in order ({picks.length}/3)</Label></div>
-        <div className="stack" style={{ gap: 12 }}>
+        {picks.length === 3 && <button type="button" className="t3sum" aria-expanded={!folded} aria-controls="item-list" onClick={() => setListOpen((o) => !o)}>
+          <span className="t3names">{slots.map((id, i) => <span key={i}><b>{i + 1}</b> {name(id)}</span>)}</span>
+          <span className="t3act">{folded ? "Change" : "Done"} <span aria-hidden="true">{folded ? "\u25be" : "\u25b4"}</span></span>
+        </button>}
+        <div id="item-list" className={"stack itemlist" + (folded ? " folded" : "")} style={{ gap: 12 }}>
           {items.map((it) => {
             const rank = picks.indexOf(it.id) + 1;
             return <button key={it.id} className="item" aria-pressed={rank > 0} onClick={() => toggle(it.id)}>

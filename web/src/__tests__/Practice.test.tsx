@@ -58,15 +58,22 @@ describe("Practice submit", () => {
     expect(submit.disabled).toBe(false);
   });
 
-  it("shows the picks in a strip and its button leads to the reason box", async () => {
+  it("folds the list once three are picked, and opening it lets you change a pick", async () => {
     seed();
     open();
-    const strip = screen.getByRole("group", { name: "Your top three so far" });
-    expect(within(strip).queryByRole("button", { name: /Write why/ })).toBeNull();
+    const list = () => document.getElementById("item-list")!;
+    expect(screen.queryByRole("button", { name: /Change/ })).toBeNull();
     for (const n of ["CSV export", "Single sign-on", "Mobile app"]) await userEvent.click(screen.getByText(n).closest("button")!);
-    expect(strip.textContent).toContain("CSV export");
-    await userEvent.click(within(strip).getByRole("button", { name: /Write why/ }));
-    expect(document.activeElement).toBe(screen.getByPlaceholderText(/Name the trade-off/));
+    expect(list().className).toContain("folded");
+    const sum = screen.getByRole("button", { name: /Change/ });
+    expect(sum.textContent).toContain("CSV export");
+    await userEvent.click(sum);
+    expect(list().className).not.toContain("folded");
+    await userEvent.click(within(list()).getByText("Single sign-on").closest("button")!); // take one out
+    expect(screen.getByText("Pick your top three, in order (2/3)")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Done|Change/ })).toBeNull();
+    await userEvent.click(within(list()).getByText("Single sign-on").closest("button")!); // pick again: folds
+    expect(list().className).toContain("folded");
   });
 
   it("sends the ranked picks and the reason, then clears the saved draft", async () => {
@@ -107,21 +114,5 @@ describe("Ask the coach beside Submit", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Ask the coach" }));
     expect(heard).toHaveBeenCalled();
     window.removeEventListener("coach:open", heard);
-  });
-});
-
-describe("Top-three circles", () => {
-  it("open the picked item, and tapping that item takes it out of the top three", async () => {
-    seed({ picks: ["c", "a", "b"] });
-    open();
-    const strip = screen.getByRole("group", { name: "Your top three so far" });
-    const pill = within(strip).getByRole("button", { name: /Single sign-on/ });
-    await userEvent.click(pill);
-    expect(pill.getAttribute("aria-expanded")).toBe("true");
-    const region = screen.getByRole("region", { name: "Picked item" });
-    expect(within(region).getByText("Blocks two deals.")).toBeTruthy();
-    await userEvent.click(within(region).getByRole("button"));
-    expect(screen.queryByRole("region", { name: "Picked item" })).toBeNull();
-    expect(screen.getByText("Pick your top three, in order (2/3)")).toBeTruthy();
   });
 });
