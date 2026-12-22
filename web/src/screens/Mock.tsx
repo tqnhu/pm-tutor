@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useCoach } from "../coach/Coach";
 import { discard, pull, readLocal, Synced, useSync, writeLocal, type Note } from "../sync";
 import { finishMock, LEARNER, mockAnswer, MockKind, MockResult, MOCK_KINDS, startMock, startPushback } from "../api";
-import { Bar, Label, Pill, TaskCard } from "../components/ui";
+import { Bar, Label, Num, Pill, TaskCard } from "../components/ui";
 import { scoreHeadline } from "../lib";
 import { MicButton, ReadAloudToggle, ReadControl } from "../components/Voice";
 import { join, useDictation, useReadAloud } from "../voice";
@@ -219,8 +219,8 @@ export function MockFeedback({ r, onDone, onAgain }: { r: MockResult; onDone: ()
           <h1 id="mf" style={{ fontSize: 26, lineHeight: 1.3 }}>{scoreHeadline(r.scores)}</h1>
           <p className="lead" style={{ whiteSpace: "pre-wrap" }}>{r.feedback}</p></section>
         <section className="scoreover" aria-label="Your scores"><Label>Your scores</Label>
-          {r.scores.map((s, i) => <details key={s.skill} className="srow"><summary><div className="top"><span className="serif"><span style={{ color: "var(--color-green)" }}>{i + 1}</span>&nbsp; {s.name}</span><b className="serif" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></b></div><Bar pct={s.after} /></summary>
-            <div className="sbody stack" style={{ gap: 8 }}><p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p><q>{s.quote}</q>
+          {r.scores.map((s, i) => <details key={s.skill} className="srow"><summary><div className="top"><span className="serif"><Num n={i + 1} /> {s.name}</span><b className="serif" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></b></div><Bar pct={s.after} /></summary>
+            <div className="sbody stack" style={{ gap: 8 }}><p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p><div className="qrow"><Num n={i + 1} /><q>{s.quote}</q></div>
               <div className="mastery"><span>{s.first ? "First graded answer" : `Mastery ${s.before}%`}</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b></div></div></details>)}
         </section>
         <section className="answerfold stack" aria-label={push ? "Your replies" : "Your answers"} style={{ gap: 0 }}>

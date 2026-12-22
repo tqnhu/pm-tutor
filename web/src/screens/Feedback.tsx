@@ -1,6 +1,7 @@
 import FeedbackFooter from "./FeedbackFooter";
 import { Item, Result } from "../api";
-import { Bar, Label, Pill } from "../components/ui";
+import { Bar, Label, Num, Pill } from "../components/ui";
+import { Marked } from "./Mock";
 import { KIND_NAME } from "./Written";
 import { clockText } from "../timer";
 import { scoreHeadline } from "../lib";
@@ -13,7 +14,7 @@ const timeLine = (t: TimeUsed) => {
     : { over: false, text: <>Time <b>{clockText(t.secs)}</b> of {t.suggestedMin} min suggested</> };
 };
 
-export default function Feedback({ result, items, time, onNext, onDone }: { result: Result; items: Item[]; time?: TimeUsed | null; onNext: () => void; onDone: () => void }) {
+export default function Feedback({ result, items, time, answer, onNext, onDone }: { result: Result; answer?: string; items: Item[]; time?: TimeUsed | null; onNext: () => void; onDone: () => void }) {
   const name = (id: string) => items.find((i) => i.id === id)?.name ?? id;
   const k = result.answer_key;
   const list = (title: string, xs?: string[]) => xs && xs.length > 0 && <div className="stack" style={{ gap: 4 }}><b style={{ fontSize: 14 }}>{title}</b>
@@ -34,9 +35,12 @@ export default function Feedback({ result, items, time, onNext, onDone }: { resu
           {!!result.coach_asks && <p className="aside" style={{ margin: 0, fontSize: 14 }}>You asked the coach {result.coach_asks} time{result.coach_asks === 1 ? "" : "s"} on this case.</p>}
         </section>
         <section className="scoreover" aria-label="Your scores"><Label>Your scores</Label>
-          {result.scores.map((s, i) => <details key={s.skill} className="srow"><summary><div className="top"><span className="serif"><span style={{ color: "var(--color-green)" }}>{i + 1}</span>&nbsp; {s.name}</span><b className="serif" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></b></div>{!result.retake && <Bar pct={s.after} />}</summary>
-            <div className="sbody stack" style={{ gap: 8 }}><p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p><q>{s.quote}</q>{mastery(s)}</div></details>)}
+          {result.scores.map((s, i) => <details key={s.skill} className="srow"><summary><div className="top"><span className="serif"><Num n={i + 1} /> {s.name}</span><b className="serif" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></b></div>{!result.retake && <Bar pct={s.after} />}</summary>
+            <div className="sbody stack" style={{ gap: 8 }}><p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p><div className="qrow"><Num n={i + 1} /><q>{s.quote}</q></div>{mastery(s)}</div></details>)}
         </section>
+        {answer && answer.trim() && <section className="answerfold stack" aria-label="Your answer" style={{ gap: 0 }}><Label>Your answer</Label>
+          <details open><summary><span className="qtext">{result.type === "prioritization" ? "Your picks and reasons" : result.type === "interview" ? "Your summary" : "What you wrote"}</span></summary><div className="ans"><Marked text={answer} quotes={result.scores.map((s) => s.quote)} /></div></details>
+          <p className="aside" style={{ margin: "10px 0 0", fontSize: 14 }}>The numbered marks show which words earned which score.</p></section>}
         <section className="sheet stack answerkey" aria-label="The answer key">
           <h2 style={{ fontSize: 22 }}>The answer key</h2>
           {k.top3

@@ -628,3 +628,8 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
 @media (max-width: 899px) { .mockfb .backrow { order: 6; align-self: stretch; box-sizing: border-box; flex: none; } }
 
 body:has(.pushfbtop) .back { display: none; }
+
+.num { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; margin-right: 6px; border-radius: 50%; background: var(--color-green); color: var(--color-sticker); font: 700 12px var(--font-sans); vertical-align: middle; flex: none; }
+.qrow { display: flex; gap: 6px; align-items: flex-start; } .qrow .num { margin: 2px 0 0; }
+.scoreover .top span.serif { display: inline-flex; align-items: center; }
+@media (max-width: 899px) { .mockfb .answerfold { order: 4; } }
