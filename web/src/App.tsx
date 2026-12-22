@@ -129,8 +129,8 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
             <button key={id} aria-pressed={kind === id} onClick={() => setKind(id)}>{label}</button>)}
         </div>
         {kind === "pushback"
-          ? <Mock key={`push${pushRun}`} kind="pushback" onExit={() => go("Progress")} onAgain={() => setPushRun((n) => n + 1)} />
-          : <Practice key={kind} kind={kind} goList={() => setKind(null)} onResult={setFinished} />}
+          ? <Mock key={`push${pushRun}`} kind="pushback" onExit={() => { setKind(null); refresh(); }} onAgain={() => { setPushRun((n) => n + 1); refresh(); }} />
+          : <Practice key={kind} kind={kind} goList={() => { setKind(null); refresh(); }} onResult={(shown) => { setFinished(shown); if (shown) refresh(); }} />}
       </>}
       {tab === "Interview prep" && <Interview onChange={refresh} />}
       {tab === "Progress" && <Progress goPractice={(k) => { setKind(k); go("Practice"); }} goInterview={() => go("Interview prep")} />}
