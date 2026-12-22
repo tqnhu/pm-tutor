@@ -162,7 +162,7 @@ export TUTOR_MODEL=<model id from Model Garden>
 python -m pm_tutor.main --learner me --store firestore
 ```
 
-The web app has its own tests (`cd web && npm test`, 115 tests) and a type check (`npx tsc --noEmit`). `TUTOR_MODEL` is required because Vertex model ids vary by project and region. Without `--store firestore` the learner model lives in memory only. To host it, wrap `Tutor.turn` in an HTTP handler; api.py already does this (see Web app and API).
+The web app has its own tests (`cd web && npm test`, 139 tests) and a type check (`npx tsc --noEmit`). `TUTOR_MODEL` is required because Vertex model ids vary by project and region. Without `--store firestore` the learner model lives in memory only. To host it, wrap `Tutor.turn` in an HTTP handler; api.py already does this (see Web app and API).
 
 ### What has and has not been tested
 
