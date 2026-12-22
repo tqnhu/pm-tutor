@@ -1,5 +1,6 @@
 import { Item, Result } from "../api";
-import { Bar, Label } from "../components/ui";
+import { Bar, Label, Pill } from "../components/ui";
+import { KIND_NAME } from "./Written";
 import { clockText } from "../timer";
 import { scoreHeadline } from "../lib";
 
@@ -16,17 +17,26 @@ export default function Feedback({ result, items, time, onNext, onDone }: { resu
   const k = result.answer_key;
   const list = (title: string, xs?: string[]) => xs && xs.length > 0 && <div className="stack" style={{ gap: 4 }}><b style={{ fontSize: 14 }}>{title}</b>
     <ul style={{ margin: 0, paddingLeft: 20, fontSize: 15, color: "var(--color-secondary)" }}>{xs.map((x) => <li key={x}>{x}</li>)}</ul></div>;
+  const weakest = [...result.scores].sort((a, b) => a.score - b.score)[0];
+  const mastery = (s: Result["scores"][number]) => result.retake
+    ? <div className="mastery"><span>First try {result.retake.first[s.skill] ?? "–"}</span><span aria-hidden="true">&rarr;</span><b>{s.score} of 5 now</b><span style={{ flex: 1 }} /><span className="aside" style={{ margin: 0, fontSize: 14 }}>Last try {result.retake.previous[s.skill] ?? "–"}</span></div>
+    : <div className="mastery"><span>{s.first ? "First graded answer" : `Mastery ${s.before}%`}</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b></div>;
   return <>
-    <div className="split fb">
+    <div className="fbtop mockfbtop" style={{ justifyContent: "flex-end" }}><Pill live>{KIND_NAME[result.type]}{result.retake ? ` · attempt ${result.retake.attempt_no}` : ""}</Pill></div>
+    <div className="split mockfb">
       <div className="main">
-        <section className="sticker hero stack" aria-labelledby="fb">
+        <section className="sheet hero stack" aria-labelledby="fb">
           <h1 id="fb" style={{ fontSize: 26, lineHeight: 1.3 }}>{scoreHeadline(result.scores)}</h1>
           {result.retake && <p className="note3" role="note"><b>Attempt {result.retake.attempt_no} of this case.</b> Retakes do not change your mastery or review dates. Only new cases count.</p>}
           {time && <p className={`timeline${timeLine(time).over ? " over" : ""}`}>{timeLine(time).text}</p>}
           <p className="lead" style={{ whiteSpace: "pre-wrap" }}>{result.feedback}</p>
           {!!result.coach_asks && <p className="aside" style={{ margin: 0, fontSize: 14 }}>You asked the coach {result.coach_asks} time{result.coach_asks === 1 ? "" : "s"} on this case.</p>}
         </section>
-        <section className="sheet stack" aria-label="The answer key">
+        <section className="scoreover" aria-label="Your scores"><Label>Your scores</Label>
+          {result.scores.map((s, i) => <details key={s.skill} className="srow"><summary><div className="top"><span className="serif"><span style={{ color: "var(--color-green)" }}>{i + 1}</span>&nbsp; {s.name}</span><b className="serif" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></b></div>{!result.retake && <Bar pct={s.after} />}</summary>
+            <div className="sbody stack" style={{ gap: 8 }}><p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p><q>{s.quote}</q>{mastery(s)}</div></details>)}
+        </section>
+        <section className="sheet stack answerkey" aria-label="The answer key">
           <h2 style={{ fontSize: 22 }}>The answer key</h2>
           {k.top3
             ? <><div className="serif" style={{ fontSize: 20 }}>{k.top3.map((id, i) => `${i + 1}. ${name(id)}`).join("  ·  ")}</div>
@@ -52,7 +62,11 @@ export default function Feedback({ result, items, time, onNext, onDone }: { resu
             ? <div className="mastery"><span>First try {result.retake.first[s.skill] ?? "–"}</span><span aria-hidden="true">&rarr;</span><b>{s.score} of 5 now</b><span style={{ flex: 1 }} /><span className="aside" style={{ margin: 0, fontSize: 14 }}>Last try {result.retake.previous[s.skill] ?? "–"}</span></div>
             : <div className="mastery"><span>{s.first ? "First graded answer" : `Mastery ${s.before}%`}</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b><span style={{ flex: 1 }} /><span className="aside" style={{ margin: 0, fontSize: 14 }}>Next review in {s.next_review_in_days} day{s.next_review_in_days === 1 ? "" : "s"}</span></div>}
         </section>)}
-        <div className="actions"><button className="btn inline" onClick={onNext}>Another case</button><button className="btn2" onClick={onDone}>Done for today</button></div>
+        <section className="sheet stack nextstep" aria-label="Next step"><Label>Next step</Label>
+          {weakest && <><div className="serif" style={{ fontSize: 20 }}>{weakest.name} is your weakest skill in this case.</div>
+          <div className="aside" style={{ fontSize: 14 }}>Practising it next is the fastest way to move it.</div></>}
+          <button type="button" className="link" style={{ alignSelf: "flex-start", fontWeight: 600 }} onClick={onDone}>Done for today</button></section>
+        <section className="submitbar stack nextbar" aria-label="Actions"><div className="actions subrow"><button className="btn2" onClick={() => window.dispatchEvent(new Event("coach:open"))}>Ask the coach</button><button className="btn inline" onClick={onNext}>Another case</button></div></section>
       </div>
     </div>
   </>;

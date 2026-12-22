@@ -617,3 +617,8 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
 .answerfold .ans { margin: 4px 0 4px 26px; padding: 8px 0 8px 12px; border-left: 3px solid var(--color-green); background: var(--color-sticker); border-radius: 0 8px 8px 0; }
 .answerfold .ans .who { color: var(--color-green); }
 .answerfold .ans { background: none; border-left: 2px solid var(--color-hairline); border-radius: 0; padding: 2px 0 2px 12px; font-size: 15px; }
+
+/* case feedback shares the mock feedback layout */
+@media (max-width: 899px) {
+  .mockfb .answerkey { order: 4; align-self: stretch; width: auto; max-width: none; box-sizing: border-box; flex: none; }
+}
