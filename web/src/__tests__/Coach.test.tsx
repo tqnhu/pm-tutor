@@ -24,7 +24,7 @@ describe("Coach dock in Practice", () => {
     openPractice();
     await screen.findByRole("heading", { name: "A free tier from a rival" });
     expect(screen.queryByRole("complementary")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Coach" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Coach" })); // the dock registers a tick after the heading
     expect(await within(dock()).findByRole("button", { name: "Where do I start?" })).toBeTruthy();
     expect(within(dock()).getByText(/answer key hidden until you submit/)).toBeTruthy();
     expect(calls.find((c) => c.method === "GET" && c.path.includes("/coach"))!.path).toContain("sid=c1");
