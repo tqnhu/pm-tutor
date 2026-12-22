@@ -66,7 +66,12 @@ describe("Practice submit", () => {
     for (const n of ["CSV export", "Single sign-on", "Mobile app"]) await userEvent.click(screen.getByText(n).closest("button")!);
     expect(list().className).toContain("folded");
     const sum = screen.getByRole("button", { name: /Change/ });
-    expect(sum.textContent).toContain("CSV export");
+    const group = screen.getByRole("group", { name: "Your top three" });
+    expect(group.textContent).toContain("CSV export");
+    await userEvent.click(within(group).getByRole("button", { name: /Mobile app/ })); // a circle shows that option
+    expect(within(screen.getByRole("region", { name: "Picked option" })).getByText("12 weeks.")).toBeTruthy();
+    await userEvent.click(within(group).getByRole("button", { name: /Mobile app/ }));
+    expect(screen.queryByRole("region", { name: "Picked option" })).toBeNull();
     await userEvent.click(sum);
     expect(list().className).not.toContain("folded");
     await userEvent.click(within(list()).getByText("Single sign-on").closest("button")!); // take one out
