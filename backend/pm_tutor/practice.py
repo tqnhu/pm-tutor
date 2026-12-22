@@ -345,6 +345,7 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
         raise PracticeError(409, f"You have retaken this case {MAX_ATTEMPTS - 1} times. Try a new case to keep learning.")
     learner = store.get_learner(lid)
     before = {k: round(v["mastery"] * 100) for k, v in learner["skills"].items()}
+    first = {k: v.get("evidence_count", 0) == 0 for k, v in learner["skills"].items()}  # no graded answer yet: the 30% is only a starting guess
     graded = tools.call("grade_answer", {"scenario_id": scenario_id, "learner_answer": answer})
     if "error" in graded:
         raise PracticeError(502, "Grading did not pass its checks. Your answer is kept, so try submitting again.")
@@ -374,7 +375,7 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
         "feedback": graded["feedback"],
         "scores": [{"skill": s["skill"], "name": _name(s["skill"]),
                     "score": s["score"], "quote": s["quote"], "reason": s["reason"],
-                    "before": before[s["skill"]], "after": round(applied["mastery"][s["skill"]] * 100),
+                    "before": before[s["skill"]], "first": first[s["skill"]], "after": round(applied["mastery"][s["skill"]] * 100),
                     "next_review_in_days": applied["next_review_in_days"][s["skill"]]}
                    for s in graded["scores"]],
         "answer_key": answer_key,
@@ -456,6 +457,7 @@ def mock_finish(tools: Tools, store, lid: str, scenario_id: str) -> dict:
     if len(sc["transcript"]) < need:
         raise PracticeError(409, f"Answer all {need} messages first.")
     before = {k: round(v["mastery"] * 100) for k, v in store.get_learner(lid)["skills"].items()}
+    first = {k: v.get("evidence_count", 0) == 0 for k, v in store.get_learner(lid)["skills"].items()}
     graded = tools.call("grade_answer", {"scenario_id": scenario_id, "learner_answer": ""})
     if "error" in graded:
         raise PracticeError(502, "Grading did not pass its checks. Your answers are kept, so try again.")
@@ -468,7 +470,7 @@ def mock_finish(tools: Tools, store, lid: str, scenario_id: str) -> dict:
         "type": sc["type"], "kind": sc["public"]["kind"], "feedback": graded["feedback"],
         "transcript": [{"q": e["q"], "a": e["a"]} for e in sc["transcript"]],
         "scores": [{"skill": s["skill"], "name": _name(s["skill"]), "score": s["score"],
-                    "quote": s["quote"], "reason": s["reason"], "before": before[s["skill"]],
+                    "quote": s["quote"], "reason": s["reason"], "before": before[s["skill"]], "first": first[s["skill"]],
                     "after": round(applied["mastery"][s["skill"]] * 100),
                     "next_review_in_days": applied["next_review_in_days"][s["skill"]]}
                    for s in graded["scores"]],

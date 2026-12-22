@@ -113,6 +113,7 @@ def test_submit_grades_applies_mastery_and_returns_before_after():
     out = r.json()
     assert out["answer_key"]["top3"] == ["a", "c", "e"]
     assert all(s["after"] > s["before"] == 30 for s in out["scores"])
+    assert all(s["first"] is True for s in out["scores"])  # the 30% was only a starting guess
     assert store.get_learner("a")["skills"][out["scores"][0]["skill"]]["evidence_count"] == 1
     # a second submit of the same case is refused
     again = c.post(f"/api/learners/a/practice/{case['scenario_id']}/submit", json={"answer": ans})
@@ -239,6 +240,18 @@ def test_goal_roundtrip_and_validation():
     out = c.put("/api/learners/a/goal", json={"role": "Senior PM", "level": "Senior", "interview_date": future}).json()
     assert out["goal"]["role"] == "Senior PM" and out["days_left"] == 21
     assert c.delete("/api/learners/a/goal").json()["goal"] is None
+
+
+def test_removing_a_goal_keeps_scores_and_history():
+    c = client()
+    future = (now() + timedelta(days=21)).date().isoformat()
+    c.put("/api/learners/a/goal", json={"role": "Senior PM", "interview_date": future})
+    before = c.get("/api/learners/a/progress").json()["skills"]
+    out = c.delete("/api/learners/a/goal").json()
+    assert out["goal"] is None and out["days_left"] is None
+    after = c.get("/api/learners/a/progress").json()["skills"]
+    assert [(s["id"], s["mastery"], s["evidence"]) for s in after] == [(s["id"], s["mastery"], s["evidence"]) for s in before]
+    assert c.delete("/api/learners/a/goal").status_code == 200  # removing twice is harmless
 
 
 def test_goal_keeps_practice_days_minutes_and_general_focus():
