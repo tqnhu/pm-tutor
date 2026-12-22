@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { getGoal, getProgress, GoalState, MOCK_KINDS, MockKind, Skill } from "../api";
+import { deleteGoal, getGoal, getProgress, GoalState, MOCK_KINDS, MockKind, Skill } from "../api";
 import { Bar } from "../components/ui";
 import GoalForm from "../components/GoalForm";
 import { buildPlan, fmtDate, parseDay, shortSkill } from "../lib";
@@ -16,6 +16,9 @@ export default function Interview({ onChange }: { onChange: () => void }) {
   const [mock, setMock] = useState(hasSavedMock);
   const [err, setErr] = useState("");
   const [allDays, setAllDays] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [rmErr, setRmErr] = useState("");
+  const removeGoal = () => deleteGoal().then(() => { setRemoving(false); setEditing(false); load(); onChange(); }, (e) => setRmErr(String(e.message)));
   const load = () => { getGoal().then(setGs).catch((e) => setErr(String(e.message))); };
   const loadSkills = () => getProgress().then((p) => { setSkills(p.skills.filter((x) => x.interview_only)); setMocks(p.mocks ?? {}); }).catch((e) => setErr(String(e.message)));
   // a mock started on another device opens here too
@@ -46,11 +49,12 @@ export default function Interview({ onChange }: { onChange: () => void }) {
           <h1 id="gf">{goal ? "Edit your interview" : "Do you have an interview coming up?"}</h1>
           <p className="aside" style={{ margin: "0 0 6px" }}>Optional. A goal tells the tutor what to practise and when.</p>
           <GoalForm initial={goal} onSaved={() => { setEditing(false); load(); onChange(); }} onSkip={goal ? () => setEditing(false) : undefined} skipLabel="Cancel" />
+          {goal && <button type="button" className="link rmlink" onClick={() => setRemoving(true)}>Remove this goal</button>}
         </section>
       : <section className="sheet stack goalcard" aria-labelledby="gh">
           <h1 className="pagetitle">Interview prep</h1>
           <div className="goalrow"><h2 id="gh" style={{ fontSize: 24, margin: 0 }}>{days !== null && days !== undefined && days >= 0 ? (days === 0 ? "Interview today" : `${days} day${days === 1 ? "" : "s"} to go`) : goal.role}</h2>
-            <button className="link" style={{ color: "var(--color-green-text)" }} onClick={() => setEditing(true)}>Change goal</button></div>
+            <span className="goalacts"><button className="link" style={{ color: "var(--color-green-text)" }} onClick={() => setEditing(true)}>Change</button><button className="link rmlink" onClick={() => setRemoving(true)}>Remove</button></span></div>
           <p className="aside" style={{ margin: 0 }}>{goal.role}{goal.interview_date ? `, ${parseDay(goal.interview_date).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}` : ""}</p>
           {(!goal.interview_date || days === null || days < 0) && <p className="aside" style={{ margin: 0 }}>{goal.interview_date && days !== null ? `Your interview date, ${fmtDate(parseDay(goal.interview_date))}, has passed.` : "No date set yet, so there is no countdown."}</p>}
           {crunchFrom && days !== null && days >= 0 && <p className="dot" style={{ margin: 0 }}>{days <= crunch ? "Practice is interview skills only now" : `From ${fmtDate(crunchFrom)}: interview skills only`}</p>}
@@ -90,5 +94,12 @@ export default function Interview({ onChange }: { onChange: () => void }) {
         </ul>
       </section>
     </div>
+    {removing && <div className="sheetwrap" onClick={() => setRemoving(false)} onKeyDown={(e) => { if (e.key === "Escape") setRemoving(false); }}>
+      <div className="leave" role="dialog" aria-modal="true" aria-labelledby="rg" onClick={(e) => e.stopPropagation()}>
+        <h2 id="rg" style={{ fontSize: 24, margin: 0 }}>Remove your interview goal?</h2>
+        <p style={{ margin: 0, fontSize: 17, lineHeight: 1.5 }}>Your plan goes away and practice goes back to all skills. Your scores and history stay.</p>
+        {rmErr && <p className="err" role="alert" style={{ margin: 0 }}>{rmErr}</p>}
+        <div className="leaveacts"><button className="btn2 danger" onClick={() => void removeGoal()}>Remove goal</button><button className="btn" autoFocus onClick={() => setRemoving(false)}>Keep goal</button></div>
+      </div></div>}
   </>;
 }

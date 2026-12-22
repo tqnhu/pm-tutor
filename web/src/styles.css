@@ -509,3 +509,7 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
   .kind svg { margin-top: 6px; }
   .klast { display: block; border-top: 1px solid var(--color-hairline); padding-top: 8px; margin-top: auto; font-size: 14px; color: var(--color-warm-ink); }
 }
+
+.goalacts { display: inline-flex; gap: 16px; align-items: baseline; }
+.rmlink { color: var(--color-brick-text); min-height: 44px; }
+.btn2.danger { border-color: var(--color-brick); color: var(--color-brick-text); }

@@ -242,6 +242,18 @@ def test_goal_roundtrip_and_validation():
     assert c.delete("/api/learners/a/goal").json()["goal"] is None
 
 
+def test_removing_a_goal_keeps_scores_and_history():
+    c = client()
+    future = (now() + timedelta(days=21)).date().isoformat()
+    c.put("/api/learners/a/goal", json={"role": "Senior PM", "interview_date": future})
+    before = c.get("/api/learners/a/progress").json()["skills"]
+    out = c.delete("/api/learners/a/goal").json()
+    assert out["goal"] is None and out["days_left"] is None
+    after = c.get("/api/learners/a/progress").json()["skills"]
+    assert [(s["id"], s["mastery"], s["evidence"]) for s in after] == [(s["id"], s["mastery"], s["evidence"]) for s in before]
+    assert c.delete("/api/learners/a/goal").status_code == 200  # removing twice is harmless
+
+
 def test_goal_keeps_practice_days_minutes_and_general_focus():
     c = client()
     g = c.put("/api/learners/a/goal", json={"role": "Senior PM"}).json()["goal"]

@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import Interview from "../screens/Interview";
 import { stubApi } from "../test-utils";
@@ -26,5 +27,20 @@ describe("Interview readiness", () => {
     await screen.findAllByText("Answer structure");
     expect(screen.queryByText(/weakest measured/)).toBeNull();
     expect(screen.queryByText(/at 30%/)).toBeNull();
+  });
+});
+
+describe("Interview goal", () => {
+  it("removes the goal after one confirmation", async () => {
+    const withDate = { goal: { ...goal.goal, interview_date: "2027-01-03" }, days_left: 12, crunch_days: 7 };
+    const calls = stubApi({ "GET /progress": { ...progress, skills }, "GET /goal": withDate, "DELETE /goal": { goal: null, days_left: null, crunch_days: 7 } });
+    render(<Interview onChange={() => {}} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Remove" }));
+    expect(await screen.findByRole("dialog", { name: /Remove your interview goal/ })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Keep goal" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove goal" }));
+    expect(calls.some((c: { method?: string; path?: string } | string) => JSON.stringify(c).includes("DELETE"))).toBe(true);
   });
 });
