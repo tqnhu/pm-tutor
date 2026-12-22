@@ -70,7 +70,7 @@ describe("buildPlan", () => {
   it("says why each day is there", () => {
     expect(plan[0].note).toBe("28% · due now");
     expect(plan[2].note).toBe("35% · weakest first");
-    expect(plan[4].note).toBe("41% · not practised yet");
+    expect(plan[4].note).toBe("not practised yet");
     expect(plan[1].note).toBe("not tried yet");
   });
   it("rotates the mock kind to the ones tried least, and names the weakest area once a kind has been tried", () => {

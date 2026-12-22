@@ -32,6 +32,7 @@ export default function Interview({ onChange }: { onChange: () => void }) {
   if (mock) return <Mock kind={kind} onExit={() => { setMock(false); onChange(); void loadSkills(); }} />;
 
   const weakest = [...skills].sort((a, b) => a.mastery - b.mastery);
+  const measured = weakest.filter((s) => s.evidence > 0);
   const { goal, days_left: days, crunch_days: crunch } = gs;
   const plan = goal?.interview_date && days !== null && days >= 0 ? buildPlan(goal.interview_date, skills, mocks, new Date(), goal.days) : null;
   const crunchFrom = goal?.interview_date ? new Date(parseDay(goal.interview_date).getTime() - crunch * 86400000) : null;
@@ -71,7 +72,7 @@ export default function Interview({ onChange }: { onChange: () => void }) {
     <div className="split mockrow" style={{ alignItems: "flex-start", gap: 28 }}>
       <section className="plate stack" style={{ flex: "1 1 380px", padding: "24px 28px", gap: 14 }} aria-labelledby="mk">
         <h2 id="mk" style={{ fontSize: 26 }}>Five questions, no hints until the end</h2>
-        <p className="aside" style={{ margin: 0, fontSize: 16 }}>{weakest[0] ? `Your weakest interview skill is ${shortSkill(weakest[0].name)}, at ${weakest[0].mastery}%. ` : ""}About 15 minutes. You get feedback on all four interview skills after answer five.</p>
+        <p className="aside" style={{ margin: 0, fontSize: 16 }}>{measured[0] ? `Your weakest measured interview skill is ${shortSkill(measured[0].name)}, at ${measured[0].mastery}%. ` : ""}About 15 minutes. You get feedback on all four interview skills after answer five.</p>
         <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }}>
           <legend className="label" style={{ padding: 0, marginBottom: 8 }}>Kind</legend>
           <div className="chips">{MOCK_KINDS.map((k) => <button type="button" key={k.id} className="chip" aria-pressed={kind === k.id} onClick={() => setKind(k.id)}>{k.label}</button>)}</div>
@@ -82,9 +83,9 @@ export default function Interview({ onChange }: { onChange: () => void }) {
         <h2 id="rd" style={{ fontSize: 26 }}>Readiness: weakest first</h2>
         <p className="aside" style={{ margin: "4px 0 18px", fontSize: 15 }}>Mastery of the four interview skills.</p>
         <ul className="stack" style={{ listStyle: "none", margin: 0, padding: 0, gap: 16 }}>
-          {weakest.map((s) => <li key={s.id} className="stack" style={{ gap: 6 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><span className="serif" style={{ fontSize: 17 }}>{s.name}</span><b className="serif" style={{ fontSize: 20 }}>{s.mastery}%</b></div>
-            <Bar pct={s.mastery} />{s.due && <span className="dot">due now</span>}
+          {weakest.map((s) => <li key={s.id} className={"stack" + (s.evidence > 0 ? "" : " unmeasured")} style={{ gap: 6 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><span className="serif" style={{ fontSize: 17 }}>{s.name}</span>{s.evidence > 0 ? <b className="serif" style={{ fontSize: 20 }}>{s.mastery}%</b> : <span className="notmeasured">Not measured yet</span>}</div>
+            <Bar pct={s.evidence > 0 ? s.mastery : 0} />{s.due && <span className="dot">due now</span>}
           </li>)}
         </ul>
       </section>

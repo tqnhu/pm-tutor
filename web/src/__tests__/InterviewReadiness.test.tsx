@@ -1,0 +1,30 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import Interview from "../screens/Interview";
+import { stubApi } from "../test-utils";
+import { progress, sk } from "./fixtures";
+
+const goal = { goal: { role: "PM", level: "Senior", company_style: "", interview_date: "", days: [0, 1, 2, 3, 4], minutes: 20, focus: "interview" }, days_left: null, crunch_days: 7 };
+const skills = [
+  sk("int.story_structure", "Answer structure", "Interview preparation", 30, { interview_only: true, evidence: 0, last_practiced: null }),
+  sk("int.specifics", "Concrete specifics", "Interview preparation", 28, { interview_only: true, evidence: 3 }),
+];
+
+describe("Interview readiness", () => {
+  it("shows an unmeasured skill as Not measured yet and only quotes a measured weakest skill", async () => {
+    stubApi({ "GET /progress": { ...progress, skills }, "GET /goal": goal });
+    render(<Interview onChange={() => {}} />);
+    const row = (await screen.findAllByText("Answer structure")).map((e) => e.closest("li")).find(Boolean)!;
+    expect(within(row).getByText("Not measured yet")).toBeTruthy();
+    expect(within(row).queryByText("30%")).toBeNull();
+    expect(screen.getByText(/weakest measured interview skill is concrete specifics, at 28%/i)).toBeTruthy();
+  });
+
+  it("leaves the weakest-skill sentence out when nothing is measured", async () => {
+    stubApi({ "GET /progress": { ...progress, skills: skills.map((s) => ({ ...s, evidence: 0 })) }, "GET /goal": goal });
+    render(<Interview onChange={() => {}} />);
+    await screen.findAllByText("Answer structure");
+    expect(screen.queryByText(/weakest measured/)).toBeNull();
+    expect(screen.queryByText(/at 30%/)).toBeNull();
+  });
+});

@@ -500,7 +500,7 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
   .nextbar .actions .btn2 { border-width: 1.5px; }
 }
 .notmeasured { font-size: 14px; color: var(--color-secondary); white-space: nowrap; flex: none; }
-.skill.unmeasured .bar { border-style: dashed; border-color: var(--color-secondary); background: transparent; }
+.unmeasured .bar { border-style: dashed; border-color: var(--color-secondary); background: transparent; }
 .klast { display: none; }
 @media (min-width: 900px) {
   .kinds { grid-template-columns: repeat(3, 1fr); gap: 16px; align-items: stretch; }

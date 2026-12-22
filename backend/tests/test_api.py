@@ -113,6 +113,7 @@ def test_submit_grades_applies_mastery_and_returns_before_after():
     out = r.json()
     assert out["answer_key"]["top3"] == ["a", "c", "e"]
     assert all(s["after"] > s["before"] == 30 for s in out["scores"])
+    assert all(s["first"] is True for s in out["scores"])  # the 30% was only a starting guess
     assert store.get_learner("a")["skills"][out["scores"][0]["skill"]]["evidence_count"] == 1
     # a second submit of the same case is refused
     again = c.post(f"/api/learners/a/practice/{case['scenario_id']}/submit", json={"answer": ans})

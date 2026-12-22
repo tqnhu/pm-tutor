@@ -44,6 +44,16 @@ describe("MockFeedback", () => {
   });
 });
 
+describe("MockFeedback first answers", () => {
+  it("says First graded answer instead of quoting the 30% starting guess", () => {
+    const r = { kind: "behavioral" as const, feedback: "ok", transcript: [{ q: "q", a: "a" }], scores: [{ ...mockScores[0], first: true }, mockScores[1]] };
+    render(<MockFeedback r={r} onDone={() => {}} />);
+    expect(screen.getByLabelText("Answer structure").textContent).toContain("First graded answer");
+    expect(screen.getByLabelText("Answer structure").textContent).not.toContain("Mastery 30%");
+    expect(screen.getByLabelText("Concrete specifics").textContent).toContain("Mastery 30%");
+  });
+});
+
 describe("Mock interview flow", () => {
   beforeEach(() => localStorage.clear());
   const start = { scenario_id: "m1", answers_left: 5, public: { kind: "behavioral", role: "Senior PM", level: "Senior", setting: "A 50-person SaaS company.", opening_question: questions[0] } };

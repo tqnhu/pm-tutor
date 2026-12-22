@@ -34,7 +34,7 @@ export type Case = { scenario_id: string; type: Kind; focus_skill: string; diffi
   public: { title: string; context?: string; items?: Item[]; situation?: string; persona_intro?: string;
     question?: string; request?: string; intro?: string; artifact?: string };
   retake?: { of: string; attempt_no: number; title: string }; version?: number };
-export type Score = { skill: string; name: string; score: number; quote: string; reason: string; before: number; after: number; next_review_in_days: number };
+export type Score = { skill: string; name: string; score: number; quote: string; reason: string; before: number; first?: boolean; after: number; next_review_in_days: number };
 export type Result = { type: Kind; feedback: string; scores: Score[];
   answer_key: { top3?: string[]; rationale?: string; underlying_problem?: string; stated_request?: string;
     strong_points?: string[]; pitfalls?: string[]; flaws?: { flaw: string; why: string }[]; fix_ideas?: string[] }; coach_asks?: number;

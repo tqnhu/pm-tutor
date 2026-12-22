@@ -204,7 +204,7 @@ export function MockFeedback({ r, onDone, onAgain }: { r: MockResult; onDone: ()
         {r.scores.map((s, i) => <section className="plate score" key={s.skill} aria-label={s.name}>
           <div className="head"><h3><span style={{ color: "var(--color-green)" }}>{i + 1}</span>&nbsp; {s.name}</h3><span className="big" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></span></div>
           <p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p><q>{s.quote}</q><Bar pct={s.after} />
-          <div className="mastery"><span>Mastery {s.before}%</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b></div>
+          <div className="mastery"><span>{s.first ? "First graded answer" : `Mastery ${s.before}%`}</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b></div>
         </section>)}
         {push
           ? <section className="submitbar stack nextbar" aria-label="Next step"><div className="actions subrow"><button className="btn inline" onClick={onAgain ?? onDone}>Another one</button><button className="btn2" onClick={() => window.dispatchEvent(new Event("coach:open"))}>Coach</button></div></section>

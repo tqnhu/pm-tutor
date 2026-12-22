@@ -55,11 +55,11 @@ export function buildPlan(interviewDate: string, skills: Skill[], mocks: Record<
     if (!days && i % 4 === 3) { out.push({ date, label: "Rest", note: "", kind: "rest", today: t }); continue; }
     if (work++ % 3 === 1 || !order.length) {
       const k = kinds[nextMock++ % kinds.length], tried = mocks[k.id] ?? 0;
-      out.push({ date, label: `Mock: ${k.label}`, note: tried === 0 ? "not tried yet" : weakest ? `weakest area: ${weakest.name.toLowerCase()}` : `tried ${tried} time${tried === 1 ? "" : "s"}`, kind: "mock", today: t, mock: k.id });
+      out.push({ date, label: `Mock: ${k.label}`, note: tried === 0 ? "not tried yet" : weakest && weakest.evidence > 0 ? `weakest area: ${weakest.name.toLowerCase()}` : `tried ${tried} time${tried === 1 ? "" : "s"}`, kind: "mock", today: t, mock: k.id });
     } else {
       const s = order[nextSkill % order.length], pass = Math.floor(nextSkill++ / order.length);
       const why = s.due ? "due now" : s.evidence === 0 ? "not practised yet" : "weakest first";
-      out.push({ date, label: s.name, note: pass > 0 ? `second pass · ${s.mastery}%` : `${s.mastery}% · ${why}`, kind: "skill", today: t, mock: MOCK_FOR[s.id] ?? "behavioral" });
+      out.push({ date, label: s.name, note: s.evidence === 0 ? "not practised yet" : pass > 0 ? `second pass · ${s.mastery}%` : `${s.mastery}% · ${why}`, kind: "skill", today: t, mock: MOCK_FOR[s.id] ?? "behavioral" });
     }
   }
   return out;
