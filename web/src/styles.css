@@ -464,8 +464,9 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
   .scoredline { display: block; }
   .split > .side > .scoredbox { display: none; }
   .pushtop .rolepill { display: none; }
-  .pushaloud .sp .sptxt { display: none; }
-  .pushaloud .sp { padding: 0; width: 44px; justify-content: center; }
+  .pushaloud .sp .sptxt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .pushaloud .sp { position: relative; padding: 0; width: 44px; height: 44px; justify-content: center; }
+  .pushaloud .sp svg { width: 20px; height: 20px; }
   body:has(.submitbar) .split > .side > .sheet { padding-bottom: 150px; }
 }
 

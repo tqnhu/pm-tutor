@@ -90,6 +90,7 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
           <p className="aside" style={{ margin: 0 }}>{push ? `You are speaking with ${who}, the ${s.role.toLowerCase()}. No hints, and you get feedback after reply ${MAX}.` : `The interviewer asks ${MAX} questions and gives no hints until the end.`}</p>
         </div>
         <TaskCard>{push ? "Reply as you would in the meeting: hold your position with evidence and name the trade-off." : "Answer each question as you would in the interview: be specific about what you did and why."}</TaskCard>
+        {push && <div className="rule"><Label>The conversation</Label></div>}
         <div className="stack" style={{ gap: 14 }} aria-live="polite">
           {s.turns.map((t, i) => <div key={i} className="stack" style={{ gap: 10 }}>
             <div className="reply"><Label>{who}</Label><div>{t.q}</div></div>
