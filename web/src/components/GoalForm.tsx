@@ -64,7 +64,7 @@ const GoalForm = forwardRef<GoalFormHandle, { initial?: Goal | null; onSaved: ()
         {DAYS.map((d, i) => <button type="button" key={d} className="dayb" aria-label={d} aria-pressed={days.includes(i)} onClick={() => toggleDay(i)}>{d[0]}</button>)}
       </div>
     </Section>
-    <Section title="Minutes a day" hint="Each case is sized to fit.">
+    <Section title="Minutes a day">
       <div className="seg" role="group" aria-label="Minutes a day">
         {MINUTES.map((m) => <button type="button" key={m} aria-pressed={minutes === m} onClick={() => setMinutes(m)}>{m}</button>)}
       </div>
