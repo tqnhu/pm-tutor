@@ -20,6 +20,3 @@ export const Doodle = () => <span className="doodle" aria-hidden="true"><svg wid
 export const Check = () => <svg width="20" height="20" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 12l5 5L19 5" fill="none" stroke="var(--color-green)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
 /** Read the case, Rank and explain, Get feedback. `at` is the 1-based current step. */
-export const Steps = ({ at, labels }: { at: number; labels: [string, string, string] }) => <ol className="steps" aria-label="Progress through this case">
-  {labels.map((l, i) => <li key={l} className={i + 1 < at ? "done" : i + 1 > at ? "todo" : ""} aria-current={i + 1 === at ? "step" : undefined}>{i + 1 < at && <Check />}{i + 1 === at ? `${i + 1} · ${l}` : i + 1 > at ? `${i + 1} · ${l}` : l}</li>)}
-</ol>;

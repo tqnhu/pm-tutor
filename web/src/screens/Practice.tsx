@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Case, Kind, LEARNER, newCase, Result, submitAnswer } from "../api";
-import { Bar, Doodle, Label, Steps, TaskCard, Title } from "../components/ui";
+import { Bar, Doodle, Label, TaskCard, Title } from "../components/ui";
 import Timer from "../components/Timer";
 import { suggestedFor, useClock } from "../timer";
 import Discovery from "./Discovery";
 import Feedback from "./Feedback";
-import Written, { KIND_NAME, LABELS, prdAnswer } from "./Written";
+import Written, { KIND_NAME, prdAnswer } from "./Written";
 import { useCoach } from "../coach/Coach";
 
 let slot = ""; // each case type keeps its own draft and clock
@@ -85,13 +85,13 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
     <Timer label={`${KIND_NAME[state.case.type]} · ${state.case.difficulty}`} secs={timer.secs} suggestedMin={suggestedFor(state.case.type)}
       paused={timer.paused} auto={timer.auto} stopped={timer.stopped} off={timer.off} onToggle={timer.toggle} onOff={timer.setOff} /></>;
   if (state.case.type === "interview") return <>
-    <Steps at={2} labels={LABELS.interview} />{timerRow}
+    {timerRow}
     <Discovery state={state} update={update} busy={busy === "submit"} err={err} setErr={setErr} send={send} /></>;
 
   if (state.case.type === "strategy" || state.case.type === "prd" || state.case.type === "critique") {
     const t = state.case.type, parts = state.parts ?? [];
     return <>
-      <Steps at={2} labels={LABELS[t]} />{timerRow}
+      {timerRow}
       <Written kind={t} c={state.case} text={why} parts={parts} busy={busy === "submit"} err={err}
         setText={(v) => update({ why: v })}
         setPart={(i, v) => update({ parts: PRD_BLANK.map((_, j) => (j === i ? v : parts[j] ?? "")) })}
@@ -101,7 +101,6 @@ export default function Practice({ goProgress, kind }: { goProgress: () => void;
 
   const slots = [0, 1, 2].map((i) => picks[i]);
   return <>
-    <Steps at={2} labels={LABELS.prioritization} />
     {timerRow}
     <div className="t3strip" role="group" aria-label="Your top three so far">
       <span className="label">Your top 3</span>

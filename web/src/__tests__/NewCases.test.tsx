@@ -116,13 +116,6 @@ describe("PRD helpers", () => {
   });
 });
 
-describe("Feedback for the new types", () => {
-  it("labels the steps for the case type", () => {
-    render(<Feedback result={{ type: "critique", feedback: "ok", scores, answer_key: { flaws: [], fix_ideas: [] } }} items={[]} onNext={() => {}} onDone={() => {}} />);
-    expect(screen.getByText("3 · Feedback")).toBeTruthy();
-    expect(screen.getByText("Review")).toBeTruthy();
-  });
-});
 
 describe("Stakeholder pushback", () => {
   beforeEach(() => localStorage.clear());

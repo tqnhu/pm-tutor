@@ -21,13 +21,6 @@ const SCORED: Record<"strategy" | "prd" | "critique", string[]> = {
   prd: ["Problem before solution", "Non-goals", "A success measure"],
   critique: ["The real flaws found", "Why each one matters", "A fix for each"],
 };
-export const LABELS: Record<Kind, [string, string, string]> = {
-  prioritization: ["Read", "Answer", "Feedback"],
-  interview: ["Read", "Ask", "Feedback"],
-  strategy: ["Read", "Write", "Feedback"],
-  prd: ["Read", "Draft", "Feedback"],
-  critique: ["Read", "Review", "Feedback"],
-};
 export const KIND_NAME: Record<Kind, string> = {
   prioritization: "Prioritization", interview: "Customer interview", strategy: "Strategy", prd: "Write a PRD", critique: "Spot the flaw",
 };

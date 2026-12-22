@@ -64,11 +64,6 @@ textarea { width: 100%; font: inherit; font-size: 16px; line-height: 1.55; paddi
 /* Progress */
 .bar { height: 6px; border-radius: 3px; border: 1px solid var(--color-hairline); background: var(--color-sticker); overflow: hidden; }
 .bar > i { display: block; height: 100%; background: var(--color-green); border-radius: 2px; }
-.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 32px; font-family: var(--font-serif); font-size: 18px; color: var(--color-secondary); }
-.steps li { display: flex; align-items: center; gap: 8px; }
-.steps li.done { color: var(--color-warm-ink); }
-.steps li[aria-current="step"] { font-weight: 700; color: var(--color-ink); text-decoration: underline wavy var(--color-ink) 2px; text-underline-offset: 8px; }
-.steps li.todo { font-style: italic; }
 
 /* Skills */
 .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 36px; }
@@ -416,9 +411,6 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
   .tmr .ibtn:first-of-type { width: auto; height: 44px; padding: 0 14px; border: 1.5px solid var(--color-ink); border-radius: 999px; gap: 6px; font: 700 14px var(--font-serif); }
   .tmr .ibtn:first-of-type svg { display: none; }
   .plab { display: inline; }
-  .steps { gap: 4px 16px; font: 500 12px var(--font-sans); letter-spacing: .13em; text-transform: uppercase; }
-  .steps li { padding-bottom: 3px; }
-  .steps li[aria-current="step"] { color: var(--color-ink); font-weight: 700; text-decoration: none; border-bottom: 2px solid var(--color-green); }
   .split > .sheet.main, .split > .side > .sheet:has(.submitbar) { background: none; border: 0; box-shadow: none; padding: 0; }
   .split > .side > .sheet:has(.submitbar) { padding-bottom: 150px; }
   .split { gap: 14px; }
