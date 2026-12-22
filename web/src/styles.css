@@ -651,6 +651,3 @@ body:has(.pushfbtop) .back { display: none; }
 .saveacts { display: flex; gap: 12px; }
 .saveacts .btn, .saveacts .btn2 { flex: 1; width: auto; padding: 0 12px; }
 
-.goalrow { justify-content: flex-start; gap: 6px; }
-.iconbtn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -6px 0 -6px -6px; border: 0; border-radius: 999px; background: transparent; color: var(--color-green-text); cursor: pointer; }
-.iconbtn:hover { background: var(--color-sticker); }

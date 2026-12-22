@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { DEFAULT_DAYS, Goal, putGoal } from "../api";
 import { sessionsBetween } from "../lib";
 
@@ -10,7 +10,9 @@ const Section = ({ title, hint, children }: { title: string; hint?: string; chil
   <section className="gsec"><span className="label">{title}</span>{children}{hint && <span className="ghint">{hint}</span>}</section>;
 
 /** Interview or general skills, role and level, date, practice days and minutes a day. Used after sign-up and from Interview prep. */
-export default function GoalForm({ initial, onSaved, onSkip, skipLabel = "Skip for now" }: { initial?: Goal | null; onSaved: () => void; onSkip?: () => void; skipLabel?: string }) {
+export type GoalFormHandle = { flush: () => Promise<void>; discard: () => void };
+/** With `auto`, there are no buttons: changes are stored when the person leaves (flush, or the form closing). */
+const GoalForm = forwardRef<GoalFormHandle, { initial?: Goal | null; onSaved: () => void; onSkip?: () => void; skipLabel?: string; auto?: boolean }>(function GoalForm({ initial, onSaved, onSkip, skipLabel = "Skip for now", auto = false }, ref) {
   const [focus, setFocus] = useState<"interview" | "general">(initial?.focus ?? "interview");
   const [level, setLevel] = useState(initial?.level || "Product manager");
   const [role, setRole] = useState(initial?.role === "General skills" ? "" : initial?.role || "");
@@ -25,6 +27,18 @@ export default function GoalForm({ initial, onSaved, onSkip, skipLabel = "Skip f
     setBusy(true); setErr("");
     try { await putGoal({ role: interview ? role : "", level: interview ? level : "", interview_date: interview ? date : "", focus, days, minutes }); onSaved(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
+  const payload = () => ({ role: interview ? role : "", level: interview ? level : "", interview_date: interview ? date : "", focus, days, minutes });
+  const stored = useRef(JSON.stringify(payload()));
+  const latest = useRef(payload); latest.current = payload;
+  const flush = async () => {
+    const body = latest.current(), key = JSON.stringify(body);
+    if (!auto || key === stored.current || !(body.focus !== "interview" || body.role.trim())) return;
+    stored.current = key;
+    try { await putGoal(body); } catch { stored.current = ""; }
+  };
+  useImperativeHandle(ref, () => ({ flush, discard: () => { stored.current = JSON.stringify(latest.current()); } }));
+  const flushRef = useRef(flush); flushRef.current = flush;
+  useEffect(() => () => { void flushRef.current(); }, []);
   const sessions = interview && date ? sessionsBetween(date, days) : null;
   return <form className="stack goalform" style={{ gap: 0 }} onSubmit={(e) => { e.preventDefault(); void save(); }}>
     <Section title="Preparing for">
@@ -56,11 +70,12 @@ export default function GoalForm({ initial, onSaved, onSkip, skipLabel = "Skip f
       </div>
     </Section>
     {err && <p className="err" role="alert" style={{ margin: "8px 0 0" }}>{err}</p>}
-    <div className="savebar">
+    {auto ? <p className="aside autosum" style={{ margin: "14px 0 0" }}>{sessions !== null ? `About ${sessions} session${sessions === 1 ? "" : "s"}, ` : ""}{days.length} day{days.length === 1 ? "" : "s"} a week, {minutes} min. Changes are saved when you leave this page.</p> : <div className="savebar">
       <div className="savesum"><b className="serif">{sessions !== null ? `About ${sessions} session${sessions === 1 ? "" : "s"}` : "Your plan"}</b>
         <span>{days.length} day{days.length === 1 ? "" : "s"} a week, {minutes} min</span></div>
       <div className="actions saveacts">{onSkip && <button type="button" className="btn2" onClick={onSkip}>{skipLabel}</button>}
         <button className="btn inline" type="submit" disabled={busy || (interview && !role.trim())}>Save goal</button></div>
-    </div>
+    </div>}
   </form>;
-}
+});
+export default GoalForm;
