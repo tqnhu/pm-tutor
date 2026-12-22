@@ -210,7 +210,7 @@ export function MockFeedback({ r, onDone, onAgain }: { r: MockResult; onDone: ()
   const quotes = r.scores.map((s) => s.quote);
   return <>
     {push
-      ? <div className="fbtop mockfbtop" style={{ justifyContent: "flex-end" }}><Pill live>{r.transcript.length} of {MAX} replies sent</Pill></div>
+      ? <div className="fbtop mockfbtop pushfbtop"><button type="button" className="link backlink" onClick={onDone}>&larr; Practice</button><Pill live>{r.transcript.length} of {MAX} replies sent</Pill></div>
       : <div className="fbtop mockfbtop"><button type="button" className="link backlink" onClick={onDone}>&larr; Interview prep</button><Pill live>{kindLabel(r.kind)} &middot; {r.transcript.length} answers</Pill></div>}
     <div className="split mockfb">
       <div className="main">
@@ -236,6 +236,7 @@ export function MockFeedback({ r, onDone, onAgain }: { r: MockResult; onDone: ()
         </section>)}
         <section className="sheet stack nextstep" aria-label="Next step"><Label>Next step</Label>
           <div className="serif" style={{ fontSize: 20 }}>{weakest.name} is your weakest skill in this round.</div></section>
+        {push && <button type="button" className="backrow" onClick={onDone}>Back to practice</button>}
         <section className="submitbar stack nextbar" aria-label="Actions"><div className="actions subrow"><button className="btn2" onClick={() => window.dispatchEvent(new Event("coach:open"))}>Ask the coach</button><button className="btn inline" onClick={onAgain ?? onDone}>{push ? "Another one" : "Another mock"}</button></div></section>
       </div>
     </div>
