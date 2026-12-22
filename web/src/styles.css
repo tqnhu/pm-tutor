@@ -622,3 +622,7 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
 @media (max-width: 899px) {
   .mockfb .answerkey { order: 4; align-self: stretch; width: auto; max-width: none; box-sizing: border-box; flex: none; }
 }
+
+/* Back to practice: set apart from the Next step card */
+.backrow { display: block; width: 100%; min-height: 48px; padding: 0 18px; border: 1.5px solid var(--color-ink); border-radius: 999px; background: var(--color-butter); color: var(--color-ink); font: 700 16px var(--font-serif); cursor: pointer; }
+@media (max-width: 899px) { .mockfb .backrow { order: 6; align-self: stretch; box-sizing: border-box; flex: none; } }

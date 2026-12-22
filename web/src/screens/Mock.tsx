@@ -235,8 +235,7 @@ export function MockFeedback({ r, onDone, onAgain }: { r: MockResult; onDone: ()
           <div className="mastery"><span>{s.first ? "First graded answer" : `Mastery ${s.before}%`}</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b></div>
         </section>)}
         <section className="sheet stack nextstep" aria-label="Next step"><Label>Next step</Label>
-          <div className="serif" style={{ fontSize: 20 }}>{weakest.name} is your weakest skill in this round.</div>
-          <div className="aside" style={{ fontSize: 14 }}>Practising it next is the fastest way to move it.</div></section>
+          <div className="serif" style={{ fontSize: 20 }}>{weakest.name} is your weakest skill in this round.</div></section>
         <section className="submitbar stack nextbar" aria-label="Actions"><div className="actions subrow"><button className="btn2" onClick={() => window.dispatchEvent(new Event("coach:open"))}>Ask the coach</button><button className="btn inline" onClick={onAgain ?? onDone}>{push ? "Another one" : "Another mock"}</button></div></section>
       </div>
     </div>
