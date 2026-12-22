@@ -64,7 +64,7 @@ export default function Interview({ onChange }: { onChange: () => void }) {
       : <section className="sheet stack goalcard" aria-labelledby="gh">
           <h1 className="pagetitle">Interview prep</h1>
           <div className="goalrow"><h2 id="gh" style={{ fontSize: 24, margin: 0 }}>{days !== null && days !== undefined && days >= 0 ? (days === 0 ? "Interview today" : `${days} day${days === 1 ? "" : "s"} to go`) : goal.role}</h2>
-            <span className="goalacts"><button className="link" style={{ color: "var(--color-green-text)" }} onClick={() => setEditing(true)}>Change</button><button className="link rmlink" onClick={() => setRemoving(true)}>Remove</button></span></div>
+            <button className="link" style={{ color: "var(--color-green-text)" }} onClick={() => setEditing(true)}>Edit</button></div>
           <p className="aside" style={{ margin: 0 }}>{goal.role}{goal.interview_date ? `, ${parseDay(goal.interview_date).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}` : ""}</p>
           {(!goal.interview_date || days === null || days < 0) && <p className="aside" style={{ margin: 0 }}>{goal.interview_date && days !== null ? `Your interview date, ${fmtDate(parseDay(goal.interview_date))}, has passed.` : "No date set yet, so there is no countdown."}</p>}
           {crunchFrom && days !== null && days >= 0 && <p className="dot" style={{ margin: 0 }}>{days <= crunch ? "Practice is interview skills only now" : `From ${fmtDate(crunchFrom)}: interview skills only`}</p>}
@@ -91,7 +91,7 @@ export default function Interview({ onChange }: { onChange: () => void }) {
           <legend className="label" style={{ padding: 0, marginBottom: 8 }}>Kind</legend>
           <div className="chips">{MOCK_KINDS.map((k) => <button type="button" key={k.id} className="chip" aria-pressed={kind === k.id} onClick={() => setKind(k.id)}>{k.label}</button>)}</div>
         </fieldset>
-        <div className="actions startbar"><button className="btn2 askcoach" onClick={() => window.dispatchEvent(new Event("coach:open"))}>Ask coach</button><button className="btn inline" onClick={() => setMock(true)}>Start {MOCK_KINDS.find((k) => k.id === kind)?.label.toLowerCase()} mock</button></div>
+        <div className="actions startbar"><button className="btn2 askcoach" onClick={() => window.dispatchEvent(new Event("coach:open"))}>Ask the coach</button><button className="btn inline" onClick={() => setMock(true)}>Start {MOCK_KINDS.find((k) => k.id === kind)?.label.toLowerCase()} mock</button></div>
       </section>
       <section className="sheet" aria-labelledby="rd" style={{ flex: "1 1 380px" }}>
         <h2 id="rd" style={{ fontSize: 26 }}>Readiness: weakest first</h2>

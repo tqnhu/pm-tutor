@@ -533,3 +533,7 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
   .startbar .askcoach { min-height: 54px; }
   body:has(.goalform) .coach-fab { display: none; }
 }
+
+@media (max-width: 899px) {
+  .startbar .btn, .startbar .askcoach { flex: 1 1 0; min-width: 0; width: auto; }
+}
