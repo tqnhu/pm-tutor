@@ -10,7 +10,7 @@ const Section = ({ title, hint, children }: { title: string; hint?: string; chil
   <section className="gsec"><span className="label">{title}</span>{children}{hint && <span className="ghint">{hint}</span>}</section>;
 
 /** Interview or general skills, role and level, date, practice days and minutes a day. Used after sign-up and from Interview prep. */
-export default function GoalForm({ initial, onSaved, onSkip, skipLabel = "Skip, I\u2019ll set it later" }: { initial?: Goal | null; onSaved: () => void; onSkip?: () => void; skipLabel?: string }) {
+export default function GoalForm({ initial, onSaved, onSkip, skipLabel = "Skip for now" }: { initial?: Goal | null; onSaved: () => void; onSkip?: () => void; skipLabel?: string }) {
   const [focus, setFocus] = useState<"interview" | "general">(initial?.focus ?? "interview");
   const [level, setLevel] = useState(initial?.level || "Product manager");
   const [role, setRole] = useState(initial?.role === "General skills" ? "" : initial?.role || "");
@@ -59,8 +59,8 @@ export default function GoalForm({ initial, onSaved, onSkip, skipLabel = "Skip, 
     <div className="savebar">
       <div className="savesum"><b className="serif">{sessions !== null ? `About ${sessions} session${sessions === 1 ? "" : "s"}` : "Your plan"}</b>
         <span>{days.length} day{days.length === 1 ? "" : "s"} a week, {minutes} min</span></div>
-      <div className="actions"><button className="btn inline" type="submit" disabled={busy || (interview && !role.trim())}>Save goal</button>
-        {onSkip && <button type="button" className="link" onClick={onSkip}>{skipLabel}</button>}</div>
+      <div className="actions saveacts">{onSkip && <button type="button" className="btn2" onClick={onSkip}>{skipLabel}</button>}
+        <button className="btn inline" type="submit" disabled={busy || (interview && !role.trim())}>Save goal</button></div>
     </div>
   </form>;
 }
