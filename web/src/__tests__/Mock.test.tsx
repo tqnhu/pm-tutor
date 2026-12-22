@@ -71,11 +71,11 @@ describe("Mock interview flow", () => {
     const onExit = vi.fn();
     render(<Mock kind="behavioral" onExit={onExit} />);
     expect(await screen.findByText(questions[0])).toBeTruthy();
-    expect(screen.getByText("Answer 1 of 5")).toBeTruthy();
+    expect(screen.getByText("Question 1 of 5")).toBeTruthy();
     for (let i = 0; i < 5; i++) {
       await userEvent.type(screen.getByRole("textbox"), answers[i]);
       await userEvent.click(screen.getByRole("button", { name: "Send answer" }));
-      if (i < 4) await screen.findByText(`Answer ${i + 2} of 5`); else await screen.findByRole("button", { name: "Get my feedback" });
+      if (i < 4) await screen.findByText(`Question ${i + 2} of 5`); else await screen.findByRole("button", { name: "Get my feedback" });
     }
     expect(screen.getByText("All 5 answered")).toBeTruthy();
     expect(screen.queryByRole("textbox")).toBeNull();
@@ -92,7 +92,7 @@ describe("Mock interview flow", () => {
     const calls = stubApi(routes());
     localStorage.setItem("pm-tutor.mock.me", JSON.stringify({ sid: "m1", kind: "behavioral", role: "Senior PM", setting: "S.", turns: [{ q: questions[0], a: answers[0] }], pending: questions[1], done: false }));
     render(<Mock kind="behavioral" onExit={() => {}} />);
-    expect(await screen.findByText("Answer 2 of 5")).toBeTruthy();
+    expect(await screen.findByText("Question 2 of 5")).toBeTruthy();
     expect(screen.getByText(answers[0])).toBeTruthy();
     expect(calls.filter((c) => c.path.includes("/mock?"))).toHaveLength(0);
   });
@@ -121,6 +121,6 @@ describe("Mock interview flow", () => {
     await userEvent.click(screen.getByRole("button", { name: "Send answer" }));
     expect((await screen.findByRole("alert")).textContent).toBe("The interviewer did not reply");
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("My answer");
-    await waitFor(() => expect(screen.getByText("Answer 1 of 5")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Question 1 of 5")).toBeTruthy());
   });
 });

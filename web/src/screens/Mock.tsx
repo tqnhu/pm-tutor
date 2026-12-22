@@ -37,6 +37,7 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
   useCoach(s ? { sid: s.sid, phase: result ? "feedback" : "case", label: s.title ?? kindLabel(kind),
     locked: result ? null : "The coach opens again after your score, so the exercise stays fair." } : null);
   const end = useRef<HTMLDivElement>(null);
+  const qref = useRef<HTMLDivElement>(null);
   const dict = useDictation((t) => setDraft((d) => join(d, t)));
   const aloud = useReadAloud(LEARNER);
   // Read each new question aloud when the learner has asked for it (never while they are speaking).
@@ -71,7 +72,7 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
     if (!s) void start();
     else void pull(slotFor(push)).then(adopt, () => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [s?.turns.length, busy]);
+  useEffect(() => { (qref.current ?? end.current)?.scrollIntoView({ block: "center" }); }, [s?.turns.length, busy]);
 
   const quiet = () => { dict.stop(); aloud.stop(); };
   const leave = () => { quiet(); discard(slotFor(push)); onExit(); };
@@ -106,16 +107,22 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
     : <><h1>{push ? "Stakeholder pushback" : "Mock interview"}</h1><p className="err" role="alert">{err}</p><div className="actions"><button className="btn inline" onClick={start}>Try again</button><button className="btn2" onClick={leave}>Back</button></div></>;
 
   const n = s.turns.length;
-  return <div className={"split" + (push ? " pb" : "")}>
+  return <div className={"split" + (push ? " pb" : " mockint")}>
     <div className="main">
       {note === "updated" && <p className="note3" role="status">Updated with what you did on your other device.</p>}
-      <div className={"pushtop" + (push ? " trow" : "")} style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>
-        {!push && <Pill>{kindLabel(s.kind)}</Pill>}<Pill className="rolepill">{s.role}</Pill>
-        <Pill live>{s.done ? (push ? `All ${MAX} sent` : `All ${MAX} answered`) : push ? `Reply ${n + 1} of ${MAX}` : `Answer ${n + 1} of ${MAX}`}</Pill>
-        {aloud.supported && !s.done && <span className="pushaloud"><ReadAloudToggle on={aloud.on} onChange={aloud.setOn} /></span>}
-      </div>
+      {push
+        ? <div className="pushtop trow" style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>
+            <Pill className="rolepill">{s.role}</Pill>
+            <Pill live>{s.done ? `All ${MAX} sent` : `Reply ${n + 1} of ${MAX}`}</Pill>
+            {aloud.supported && !s.done && <span className="pushaloud"><ReadAloudToggle on={aloud.on} onChange={aloud.setOn} /></span>}
+          </div>
+        : <div className="mocktop">
+            <button type="button" className="link backlink" onClick={leave}>&larr; Interview prep</button>
+            <Pill live>{s.done ? `All ${MAX} answered` : `Question ${n + 1} of ${MAX}`}</Pill>
+          </div>}
       <section className="sheet stack" aria-label={push ? "Stakeholder pushback" : "Mock interview"} style={{ gap: 18 }}>
-        <h1 style={{ fontSize: 28 }}>{push ? s.title : "Mock interview"}</h1>
+        <h1 style={{ fontSize: 28 }}>{push ? s.title : `${kindLabel(s.kind)} mock`}</h1>
+        {!push && <div className="mockdots" role="img" aria-label={`${s.done ? MAX : n} of ${MAX} answered`}>{Array.from({ length: MAX }, (_, i) => <i key={i} className={i < (s.done ? MAX : n) ? "on" : i === n ? "now" : ""} />)}</div>}
         <div className="intro stack" style={{ gap: 10 }}>
           <p className="lead">{s.setting}</p>
           <p className="aside" style={{ margin: 0 }}>{push ? `You are speaking with ${who}, the ${s.role.toLowerCase()}. No hints, and you get feedback after reply ${MAX}.` : `The interviewer asks ${MAX} questions and gives no hints until the end.`}</p>
@@ -123,10 +130,14 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
         <TaskCard>{push ? "Reply as you would in the meeting: hold your position with evidence and name the trade-off." : "Answer each question as you would in the interview: be specific about what you did and why."}</TaskCard>
         {push && <div className="rule"><Label>The conversation</Label></div>}
         <div className="stack" style={{ gap: 14 }} aria-live="polite">
-          {s.turns.map((t, i) => <div key={i} className="stack" style={{ gap: 10 }}>
-            <div className="reply"><Label>{who}</Label><div>{t.q}</div></div>
-            <div className="note"><Label>You</Label><div style={{ whiteSpace: "pre-wrap" }}>{t.a}</div></div></div>)}
-          {s.pending && <div className="reply"><Label>{who}</Label><div>{s.pending}</div>{aloud.supported && !s.done && <ReadControl speaking={aloud.speaking} onPlay={() => { dict.stop(); aloud.say(s.pending); }} onStop={aloud.stop} />}</div>}
+          {push
+            ? <>{s.turns.map((t, i) => <div key={i} className="stack" style={{ gap: 10 }}>
+                <div className="reply"><Label>{who}</Label><div>{t.q}</div></div>
+                <div className="note"><Label>You</Label><div style={{ whiteSpace: "pre-wrap" }}>{t.a}</div></div></div>)}
+              {s.pending && <div className="reply"><Label>{who}</Label><div>{s.pending}</div>{aloud.supported && !s.done && <ReadControl speaking={aloud.speaking} onPlay={() => { dict.stop(); aloud.say(s.pending); }} onStop={aloud.stop} />}</div>}</>
+            : <>{s.turns.length > 0 && <div className="earlier"><Label>Earlier ({s.turns.length} answered)</Label>
+                {s.turns.map((t, i) => <details key={i}><summary><b className="serif">{i + 1}.</b> {t.q}</summary><div className="note"><Label>You</Label><div style={{ whiteSpace: "pre-wrap" }}>{t.a}</div></div></details>)}</div>}
+              {s.pending && <div className="qcard" ref={qref}><Label>Interviewer</Label><div className="q">{s.pending}</div></div>}</>}
           {busy === "send" && <p className="aside" aria-busy="true" style={{ margin: 0 }}>{push ? `${who} is typing…` : "The interviewer is thinking…"}</p>}
           <div ref={end} />
         </div>
@@ -141,18 +152,18 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
             <label className="label" htmlFor="mock-answer">{push ? `Your reply \u00b7 ${MAX - n} left` : "Your answer"}</label>
             {dict.listening
               ? <div className="vlive" role="textbox" aria-readonly="true" aria-label="What you are saying" aria-live="polite">{draft}{draft && dict.interim.trim() ? " " : ""}<span className="interim">{dict.interim.trim()}</span><span className="caret" aria-hidden="true" /></div>
-              : <textarea id="mock-answer" rows={6} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={push ? "Listen, hold your position with evidence, and say what the trade-off is." : "Be specific: what you did, what the numbers were, what happened next."} disabled={busy === "send"} />}
+              : <textarea id="mock-answer" rows={push ? 6 : 3} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={push ? "Listen, hold your position with evidence, and say what the trade-off is." : "Be specific: what you did, what the numbers were, what happened next."} disabled={busy === "send"} />}
             {dict.listening
               ? <span className="recnow"><i aria-hidden="true" />Listening…</span>
               : dict.supported
                 ? <span className="note2 pbnote">{draft.trim() ? "Check the text and fix any mis-heard words, then send. Tap the mic to add more." : "Tap the mic and speak. You can still type."} Your browser may send your voice to its speech service.</span>
                 : <p className="note2 pbnote">Voice answers need Chrome, Edge or Safari. You can still type.</p>}
             {(err || dict.error) && <p className="err" role="alert" style={{ margin: 0 }}>{err || dict.error}</p>}
-            <p className="aside pbnote" style={{ margin: 0, fontSize: 14 }}>{push ? `After reply ${MAX} you get feedback on three stakeholder skills.` : `After answer ${MAX} you get feedback on all four interview skills.`}</p>
+            {push && <p className="aside pbnote" style={{ margin: 0, fontSize: 14 }}>{`After reply ${MAX} you get feedback on three stakeholder skills.`}</p>}
             <div className="actions subrow">
               {dict.supported && <MicButton listening={dict.listening} onStart={() => { aloud.stop(); dict.start(); }} onStop={dict.stop} label={draft.trim() ? "Add to your answer by voice" : "Answer by voice"} />}
               <button className="btn inline" disabled={!draft.trim() || busy === "send" || dict.listening} onClick={send}>{push ? "Send reply" : "Send answer"}</button>
-              <button className="link quitlink" onClick={leave}>{push ? "Quit" : "Quit this interview"}</button>
+              {push && <button className="link quitlink" onClick={leave}>Quit</button>}
             </div>
           </div>
           </section>}

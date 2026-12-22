@@ -74,7 +74,7 @@ describe("voice in the mock interview", () => {
     await userEvent.type(box, " and I showed the numbers.");
     expect(screen.getByRole("button", { name: "Add to your answer by voice" })).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Send answer" }));
-    await screen.findByText("Answer 2 of 5");
+    await screen.findByText("Question 2 of 5");
     expect((calls.find((c) => c.path.endsWith("/answer"))!.body as { answer: string }).answer).toBe("I said no to the bulk import and I showed the numbers.");
   });
 
@@ -88,27 +88,13 @@ describe("voice in the mock interview", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("microphone is blocked");
   });
 
-  it("reads questions aloud only when switched on, remembers the choice, and can replay or stop", async () => {
+  it("does not read interview questions aloud: the question is on screen, with no speaker button", async () => {
     withSpeech();
     stubApi(routes());
-    const { unmount } = render(<Mock kind="behavioral" onExit={() => {}} />);
+    render(<Mock kind="behavioral" onExit={() => {}} />);
     await screen.findByText(questions[0]);
-    expect(spoken).toEqual([]); // off by default
-    await userEvent.click(screen.getByRole("button", { name: /read questions aloud: off/i }));
-    expect(spoken).toEqual([questions[0]]);
-    expect(localStorage.getItem("pm-tutor.readaloud.me")).toBe("1");
-    await userEvent.click(screen.getByRole("button", { name: "Stop reading" }));
-    expect(synth.cancel).toHaveBeenCalled();
-    await userEvent.type(screen.getByRole("textbox"), "My answer.");
-    await userEvent.click(screen.getByRole("button", { name: "Send answer" }));
-    await screen.findByText("Answer 2 of 5");
-    await waitFor(() => expect(spoken).toEqual([questions[0], questions[1]])); // the next question is read automatically
-    unmount();
-    synth.cancel.mockClear();
-    render(<Mock kind="behavioral" onExit={() => {}} />); // reload: the interview resumes and the toggle is still on
-    await screen.findByText(questions[1]);
-    expect(screen.getByRole("button", { name: /read questions aloud: on/i })).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: /^Stop reading$|Read this question again/ }));
+    expect(screen.queryByRole("button", { name: /read questions aloud/i })).toBeNull();
+    expect(spoken).toEqual([]);
   });
 
   it("stops the interviewer before the mic opens, so the mic does not hear it", async () => {
