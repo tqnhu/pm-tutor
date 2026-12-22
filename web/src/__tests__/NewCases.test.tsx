@@ -160,7 +160,7 @@ describe("Stakeholder pushback", () => {
     const onDone = vi.fn(), heard = vi.fn();
     window.addEventListener("coach:open", heard);
     render(<MockFeedback r={{ kind: "pushback", feedback: "ok", transcript: [{ q: "q", a: "a" }], scores: mockScores }} onDone={onDone} />);
-    await userEvent.click(screen.getByRole("button", { name: "Coach" }));
+    await userEvent.click(screen.getByRole("button", { name: "Ask the coach" }));
     window.removeEventListener("coach:open", heard);
     expect(heard).toHaveBeenCalled();
     expect(onDone).not.toHaveBeenCalled();
