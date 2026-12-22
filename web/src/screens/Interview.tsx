@@ -35,7 +35,7 @@ export default function Interview({ onChange }: { onChange: () => void }) {
   useCoach(planText !== null && !mock ? { phase: "plan", label: "Your interview plan", plan: planText } : null);
   if (err) return <p className="err">Could not load interview prep: {err}</p>;
   if (!skills || !gs) return <p className="aside">Loading…</p>;
-  if (mock) return <Mock kind={kind} onExit={() => { setMock(false); onChange(); void loadSkills(); }} />;
+  if (mock) return <Mock kind={kind} onExit={() => { setMock(false); onChange(); void loadSkills(); }} onAgain={() => { setMock(false); onChange(); void loadSkills(); setTimeout(() => setMock(true), 0); }} />;
 
   const weakest = [...skills].sort((a, b) => a.mastery - b.mastery);
   const measured = weakest.filter((s) => s.evidence > 0);

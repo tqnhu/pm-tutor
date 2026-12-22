@@ -40,7 +40,21 @@ describe("MockFeedback", () => {
     expect(screen.getByLabelText("Concrete specifics").textContent).toContain("Mastery 30%");
     expect(container.querySelectorAll("mark")).toHaveLength(2); // one quote sits in each answer
     expect(screen.getByLabelText("Next step").textContent).toContain("Concrete specifics is your weakest skill");
-    expect(screen.getByText("2 of 5 answers sent")).toBeTruthy();
+    expect(screen.getByText("Behavioral · 2 answers")).toBeTruthy();
+  });
+});
+
+describe("MockFeedback layout", () => {
+  it("shows the scores overview, folds the answers, and offers Ask the coach and Another mock", async () => {
+    const calls: string[] = [];
+    const r = { kind: "behavioral" as const, feedback: "ok", transcript: [{ q: "q1", a: "first answer" }, { q: "q2", a: "second answer" }], scores: mockScores };
+    render(<MockFeedback r={r} onDone={() => calls.push("done")} onAgain={() => calls.push("again")} />);
+    expect(screen.getByRole("region", { name: "Your scores" })).toBeTruthy();
+    expect(document.querySelectorAll(".answerfold details").length).toBe(2);
+    await userEvent.click(screen.getByRole("button", { name: "Another mock" }));
+    await userEvent.click(screen.getByRole("button", { name: "← Interview prep" }));
+    expect(calls).toEqual(["again", "done"]);
+    expect(screen.getByRole("button", { name: "Ask the coach" })).toBeTruthy();
   });
 });
 
@@ -84,7 +98,7 @@ describe("Mock interview flow", () => {
     await userEvent.click(screen.getByRole("button", { name: "Get my feedback" }));
     expect(await screen.findByRole("heading", { level: 1, name: /^(Strongest: .+\. Work on: .+\.|Even across all \d+ skills\.)$/ })).toBeTruthy();
     expect(localStorage.getItem("pm-tutor.mock.me")).toBeNull(); // graded, so nothing left to resume
-    await userEvent.click(screen.getByRole("button", { name: "Back to interview prep" }));
+    await userEvent.click(screen.getByRole("button", { name: "← Interview prep" }));
     expect(onExit).toHaveBeenCalled();
   });
 

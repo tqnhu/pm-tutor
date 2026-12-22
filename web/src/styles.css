@@ -575,3 +575,40 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
 /* Mock interview: title, progress and context stay on screen; only the conversation scrolls */
 .mockhead { position: sticky; top: 0; z-index: 4; background: var(--color-paper); display: flex; flex-direction: column; gap: 12px; padding: 4px 0 10px; box-shadow: 0 6px 6px -6px rgba(56,51,44,.25); max-height: 55vh; overflow-y: auto; }
 .mockhead h1 { font-size: 26px !important; }
+
+/* Mock interview feedback: scores first, answers folded, pinned actions */
+.mockfbtop { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; }
+.scoreover { display: none; }
+.answerfold details { border-top: 1px solid var(--color-hairline); padding: 2px 0 10px; }
+.answerfold summary { min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 15px; }
+.scoreover .srow { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-top: 1px solid var(--color-hairline); }
+.scoreover .top { display: flex; justify-content: space-between; align-items: baseline; }
+.scoreover .top .serif { font-size: 17px; } .scoreover .top b { font-size: 20px; } .scoreover small { font: 14px var(--font-sans); color: var(--color-secondary); }
+@media (max-width: 899px) {
+  .mockfb { flex-direction: column; flex-wrap: nowrap; gap: var(--space-section); padding-bottom: 110px; }
+  .mockfb > .main, .mockfb > .side { display: contents; }
+  .mockfb .hero { order: 1; background: var(--color-sheet); } .mockfb .scoreover { order: 2; display: block; }
+  .mockfb .score { order: 3; } .mockfb .answerfold { order: 4; } .mockfb .nextstep { order: 5; }
+  body:has(.mockfbtop) .acct.top, body:has(.mockfbtop) .coach-fab, body:has(.mockfbtop) .tabbar { display: none; }
+  .mockfbtop { margin-top: 0; }
+}
+@media (max-width: 899px) {
+  .mockfb .hero, .mockfb .scoreover, .mockfb .score, .mockfb .answerfold, .mockfb .nextstep { align-self: stretch; width: auto; max-width: none; box-sizing: border-box; flex: none; }
+  .mockfb .hero { box-shadow: none; transform: none; }
+}
+@media (max-width: 899px) {
+  .mockfb .nextstep { min-height: 0; height: auto; align-self: stretch; }
+  .mockfb .hero h1 { font-size: 21px !important; line-height: 1.2 !important; }
+  .mockfb .hero .lead { font-size: 15px; line-height: 1.5; }
+}
+
+.scoreover summary { list-style: none; cursor: pointer; display: flex; flex-direction: column; gap: 6px; min-height: 44px; }
+.scoreover summary::-webkit-details-marker { display: none; }
+.scoreover details.srow { padding: 8px 0; }
+.scoreover .sbody { padding: 8px 0 6px; }
+.scoreover summary .top::after { content: "\2193"; color: var(--color-secondary); margin-left: 10px; font-size: 14px; }
+.scoreover details[open] summary .top::after { content: "\2191"; }
+.scoreover .top { align-items: baseline; }
+@media (max-width: 899px) { .mockfb .score { display: none; } }
+@media (max-width: 899px) { .mockfb .nextstep { flex: 0 0 auto !important; min-height: 0 !important; height: auto !important; align-self: flex-start; width: 100%; } }
+@media (max-width: 899px) { body:has(.submitbar) .mockfb > .side > .nextstep { padding-bottom: var(--space-card-pad); } }
