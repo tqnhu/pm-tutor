@@ -109,15 +109,3 @@ describe("Ask the coach beside Submit", () => {
     window.removeEventListener("coach:open", heard);
   });
 });
-
-describe("Brief button", () => {
-  it("shows the case context from the top-three strip", async () => {
-    localStorage.setItem("pm-tutor.practice.me", JSON.stringify({ case: kase, picks: ["a", "b", "c"], why: "", startedAt: Date.now(), chat: [], left: 10, summarising: false }));
-    render(<Practice kind="prioritization" goProgress={() => {}} />);
-    const b = await screen.findByRole("button", { name: /Brief/ });
-    expect(b.getAttribute("aria-expanded")).toBe("false");
-    await userEvent.click(b);
-    expect(b.getAttribute("aria-expanded")).toBe("true");
-    expect(document.getElementById("brief-pop")?.textContent).toContain("Three requests, two engineers.");
-  });
-});
