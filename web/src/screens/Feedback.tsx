@@ -1,3 +1,4 @@
+import FeedbackFooter from "./FeedbackFooter";
 import { Item, Result } from "../api";
 import { Bar, Label, Pill } from "../components/ui";
 import { KIND_NAME } from "./Written";
@@ -62,10 +63,7 @@ export default function Feedback({ result, items, time, onNext, onDone }: { resu
             ? <div className="mastery"><span>First try {result.retake.first[s.skill] ?? "–"}</span><span aria-hidden="true">&rarr;</span><b>{s.score} of 5 now</b><span style={{ flex: 1 }} /><span className="aside" style={{ margin: 0, fontSize: 14 }}>Last try {result.retake.previous[s.skill] ?? "–"}</span></div>
             : <div className="mastery"><span>{s.first ? "First graded answer" : `Mastery ${s.before}%`}</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b><span style={{ flex: 1 }} /><span className="aside" style={{ margin: 0, fontSize: 14 }}>Next review in {s.next_review_in_days} day{s.next_review_in_days === 1 ? "" : "s"}</span></div>}
         </section>)}
-        <section className="sheet stack nextstep" aria-label="Next step"><Label>Next step</Label>
-          {weakest && <><div className="serif" style={{ fontSize: 20 }}>{weakest.name} is your weakest skill in this case.</div></>}</section>
-        <button type="button" className="backrow" onClick={onDone}>Back to practice</button>
-        <section className="submitbar stack nextbar" aria-label="Actions"><div className="actions subrow"><button className="btn2" onClick={() => window.dispatchEvent(new Event("coach:open"))}>Ask the coach</button><button className="btn inline" onClick={onNext}>Another case</button></div></section>
+        <FeedbackFooter unit="case" weakest={weakest?.name} onAgain={onNext} onBack={onDone} />
       </div>
     </div>
   </>;

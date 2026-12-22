@@ -1,3 +1,4 @@
+import FeedbackFooter from "./FeedbackFooter";
 import { useEffect, useRef, useState } from "react";
 import { useCoach } from "../coach/Coach";
 import { discard, pull, readLocal, Synced, useSync, writeLocal, type Note } from "../sync";
@@ -234,10 +235,7 @@ export function MockFeedback({ r, onDone, onAgain }: { r: MockResult; onDone: ()
           <p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p><q>{s.quote}</q><Bar pct={s.after} />
           <div className="mastery"><span>{s.first ? "First graded answer" : `Mastery ${s.before}%`}</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b></div>
         </section>)}
-        <section className="sheet stack nextstep" aria-label="Next step"><Label>Next step</Label>
-          <div className="serif" style={{ fontSize: 20 }}>{weakest.name} is your weakest skill in this round.</div></section>
-        {push && <button type="button" className="backrow" onClick={onDone}>Back to practice</button>}
-        <section className="submitbar stack nextbar" aria-label="Actions"><div className="actions subrow"><button className="btn2" onClick={() => window.dispatchEvent(new Event("coach:open"))}>Ask the coach</button><button className="btn inline" onClick={onAgain ?? onDone}>{push ? "Another one" : "Another mock"}</button></div></section>
+        <FeedbackFooter unit={push ? "case" : "mock"} weakest={weakest.name} onAgain={onAgain ?? onDone} onBack={push ? onDone : undefined} />
       </div>
     </div>
   </>;

@@ -150,7 +150,7 @@ describe("Stakeholder pushback", () => {
     await userEvent.click(screen.getByRole("button", { name: "Get my feedback" }));
     expect(await screen.findByText("You listened first.")).toBeTruthy();
     expect(screen.getByText("1 of 4 replies sent")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Another one" }));
+    await userEvent.click(screen.getByRole("button", { name: "Another case" }));
     expect(onAgain).toHaveBeenCalled();
     expect(onExit).not.toHaveBeenCalled();
     expect(localStorage.getItem("pm-tutor.pushback.me")).toBeNull();
