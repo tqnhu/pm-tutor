@@ -230,7 +230,7 @@ export function MockFeedback({ r, onDone, onAgain }: { r: MockResult; onDone: ()
             </section>
           : <section className="answerfold stack" aria-label="Your answers" style={{ gap: 0 }}>
               <Label>Your answers</Label>
-              {r.transcript.map((t, i) => <details key={i} open={i === 0 || wide()}><summary><b className="serif">{i + 1}.</b><span><span className="who">Interviewer</span><span className="qtext">{t.q}</span></span></summary><div className="ans"><span className="who">You</span><Marked text={t.a} quotes={quotes} /></div></details>)}
+              {r.transcript.map((t, i) => <details key={i} open={i === 0 || wide()}><summary><b className="serif">{i + 1}.</b><span className="qtext">{t.q}</span></summary><div className="ans"><Marked text={t.a} quotes={quotes} /></div></details>)}
               <p className="aside" style={{ margin: "10px 0 0", fontSize: 14 }}>The numbered marks show which words earned which score.</p>
             </section>}
       </div>
