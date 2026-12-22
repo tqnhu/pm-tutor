@@ -125,20 +125,16 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
         {!push && <div className="mockdots" role="img" aria-label={`${s.done ? MAX : n} of ${MAX} answered`}>{Array.from({ length: MAX }, (_, i) => <i key={i} className={i < (s.done ? MAX : n) ? "on" : i === n ? "now" : ""} />)}</div>}
         {(() => { const ctx = <><div className="intro stack" style={{ gap: 10 }}>
           <p className="lead">{s.setting}</p>
-          <p className="aside" style={{ margin: 0 }}>{push ? `You are speaking with ${who}, the ${s.role.toLowerCase()}. No hints, and you get feedback after reply ${MAX}.` : `The interviewer asks ${MAX} questions and gives no hints until the end. After answer ${MAX} you get feedback on all four interview skills.`}</p>
+          <p className="aside" style={{ margin: 0 }}>{push ? `You are speaking with ${who}, the ${s.role.toLowerCase()}. No hints, and you get feedback after reply ${MAX}.` : `The interviewer asks ${MAX} questions and gives no hints until the end.`}</p>
         </div>
         <TaskCard>{push ? "Reply as you would in the meeting: hold your position with evidence and name the trade-off." : "Answer each question as you would in the interview: be specific about what you did and why."}</TaskCard></>;
           return push || n === 0 ? ctx : <details className="ctxfold"><summary>Context and your task</summary><div className="stack" style={{ gap: 14 }}>{ctx}</div></details>; })()}
-        {push && <div className="rule"><Label>The conversation</Label></div>}
+        <div className="rule"><Label>The conversation</Label></div>
         <div className="stack" style={{ gap: 14 }} aria-live="polite">
-          {push
-            ? <>{s.turns.map((t, i) => <div key={i} className="stack" style={{ gap: 10 }}>
-                <div className="reply"><Label>{who}</Label><div>{t.q}</div></div>
-                <div className="note"><Label>You</Label><div style={{ whiteSpace: "pre-wrap" }}>{t.a}</div></div></div>)}
-              {s.pending && <div className="reply"><Label>{who}</Label><div>{s.pending}</div>{aloud.supported && !s.done && <ReadControl speaking={aloud.speaking} onPlay={() => { dict.stop(); aloud.say(s.pending); }} onStop={aloud.stop} />}</div>}</>
-            : <>{s.turns.length > 0 && <div className="earlier"><Label>Earlier ({s.turns.length} answered)</Label>
-                {s.turns.map((t, i) => <details key={i}><summary><b className="serif">{i + 1}.</b> {t.q}</summary><div className="note"><Label>You</Label><div style={{ whiteSpace: "pre-wrap" }}>{t.a}</div></div></details>)}</div>}
-              {s.pending && <div className="qcard" ref={qref}><Label>Interviewer</Label><div className="q">{s.pending}</div></div>}</>}
+          {s.turns.map((t, i) => <div key={i} className="stack" style={{ gap: 10 }}>
+            <div className="reply"><Label>{who}</Label><div>{t.q}</div></div>
+            <div className="note"><Label>You</Label><div style={{ whiteSpace: "pre-wrap" }}>{t.a}</div></div></div>)}
+          {s.pending && <div className="reply" ref={qref}><Label>{who}</Label><div>{s.pending}</div>{push && aloud.supported && !s.done && <ReadControl speaking={aloud.speaking} onPlay={() => { dict.stop(); aloud.say(s.pending); }} onStop={aloud.stop} />}</div>}
           {busy === "send" && <p className="aside" aria-busy="true" style={{ margin: 0 }}>{push ? `${who} is typing…` : "The interviewer is thinking…"}</p>}
           <div ref={end} />
         </div>
