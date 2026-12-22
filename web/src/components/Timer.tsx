@@ -28,7 +28,7 @@ export default function Timer({ label, secs, suggestedMin, paused, auto, stopped
           <span className="tdot" aria-hidden="true" />
           <span className="ttime" aria-hidden="true">{clockText(secs)}{stopped ? "+" : ""}</span>
           <span className="tbar" aria-hidden="true"><i style={{ width: `${pct}%` }} /><em className="t0">0</em><em className="t1">{suggestedMin}</em></span>
-          <button className="ibtn" aria-label={action} title={action} onClick={onToggle}>{paused ? <Play /> : <Pause />}</button>
+          <button className="ibtn" aria-label={action} title={action} onClick={onToggle}>{paused ? <Play /> : <Pause />}<span className="plab" aria-hidden="true">{paused ? "Resume" : "Pause"}</span></button>
           <button className="ibtn" aria-label="Turn the timer off" title="Turn the timer off" onClick={() => onOff(true)}><Stopwatch off /></button>
         </span>}
   </div>;

@@ -7,7 +7,7 @@ const SPK_OFF = <Svg><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M17 9l5 6M22 9l-
 
 export const ReadAloudToggle = ({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) =>
   <button type="button" className={"sp" + (on ? " on" : "")} aria-pressed={on} onClick={() => onChange(!on)}>
-    {on ? SPK : SPK_OFF}Read questions aloud: {on ? "on" : "off"}</button>;
+    {on ? SPK : SPK_OFF}<span className="sptxt">Read questions aloud: {on ? "on" : "off"}</span></button>;
 
 /** Sits under a question: replay it, or stop it while it is being read. */
 export const ReadControl = ({ speaking, onPlay, onStop }: { speaking: boolean; onPlay: () => void; onStop: () => void }) =>

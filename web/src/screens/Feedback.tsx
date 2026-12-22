@@ -1,8 +1,7 @@
 import { Item, Result } from "../api";
-import { Bar, Label, Steps } from "../components/ui";
+import { Bar, Label } from "../components/ui";
 import { clockText } from "../timer";
 import { scoreHeadline } from "../lib";
-import { LABELS } from "./Written";
 
 export type TimeUsed = { secs: number; suggestedMin: number; stopped: boolean };
 const timeLine = (t: TimeUsed) => {
@@ -14,12 +13,10 @@ const timeLine = (t: TimeUsed) => {
 
 export default function Feedback({ result, items, time, onNext, onDone }: { result: Result; items: Item[]; time?: TimeUsed | null; onNext: () => void; onDone: () => void }) {
   const name = (id: string) => items.find((i) => i.id === id)?.name ?? id;
-  const labels = LABELS[result.type];
   const k = result.answer_key;
   const list = (title: string, xs?: string[]) => xs && xs.length > 0 && <div className="stack" style={{ gap: 4 }}><b style={{ fontSize: 14 }}>{title}</b>
     <ul style={{ margin: 0, paddingLeft: 20, fontSize: 15, color: "var(--color-secondary)" }}>{xs.map((x) => <li key={x}>{x}</li>)}</ul></div>;
   return <>
-    <Steps at={3} labels={labels} />
     <div className="split fb">
       <div className="main">
         <section className="sticker hero stack" aria-labelledby="fb">

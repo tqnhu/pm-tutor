@@ -56,7 +56,7 @@ describe("Strategy, PRD and spot-the-flaw cases", () => {
     const fill = ["Agency leads miss deadlines.", "Cut missed deadlines by 20% in Q2.", "No SMS, no recurring rules.", "Email reminders a day before."];
     for (let i = 0; i < 3; i++) await userEvent.type(boxes[i], fill[i]);
     expect(submit.disabled).toBe(true); // the fourth box is still empty
-    expect(screen.getByText(/Fill all four boxes/)).toBeTruthy();
+    expect(screen.getByText(/3 of 4 boxes filled/)).toBeTruthy();
     await userEvent.type(boxes[3], fill[3]);
     expect(submit.disabled).toBe(false);
     await userEvent.click(submit);
@@ -116,13 +116,6 @@ describe("PRD helpers", () => {
   });
 });
 
-describe("Feedback for the new types", () => {
-  it("labels the steps for the case type", () => {
-    render(<Feedback result={{ type: "critique", feedback: "ok", scores, answer_key: { flaws: [], fix_ideas: [] } }} items={[]} onNext={() => {}} onDone={() => {}} />);
-    expect(screen.getByText("3 · Get feedback")).toBeTruthy();
-    expect(screen.getByText("Find the flaws")).toBeTruthy();
-  });
-});
 
 describe("Stakeholder pushback", () => {
   beforeEach(() => localStorage.clear());
@@ -182,5 +175,16 @@ describe("Stakeholder pushback", () => {
     stubApi({ "POST /pushback": fail(502, "Could not write a sound exercise just now. Try again in a moment.") });
     render(<Mock kind="pushback" onExit={() => {}} />);
     expect((await screen.findByRole("alert")).textContent).toContain("sound exercise");
+  });
+});
+
+describe("Practice list tags", () => {
+  it("marks a case in progress with its clock time beside the name", async () => {
+    const { default: PracticeHome } = await import("../screens/PracticeHome");
+    stubApi({ "GET /learners/me/today": { pick: null, due: [{ kind: "prioritization" }], has_goal: true } });
+    localStorage.setItem("pm-tutor.practice.me.strategy", JSON.stringify({ case: { id: "c", type: "strategy", public: {} }, picks: [], why: "", startedAt: 1, elapsed: 370, chat: [], left: 5, summarising: false }));
+    render(<PracticeHome onPick={() => {}} />);
+    expect(await screen.findByText(/6:10/)).toBeTruthy();
+    expect(await screen.findByText("Due")).toBeTruthy();
   });
 });

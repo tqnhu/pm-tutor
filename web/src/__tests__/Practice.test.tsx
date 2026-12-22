@@ -58,15 +58,27 @@ describe("Practice submit", () => {
     expect(submit.disabled).toBe(false);
   });
 
-  it("shows the picks in a strip and its button leads to the reason box", async () => {
+  it("folds the list once three are picked, and opening it lets you change a pick", async () => {
     seed();
     open();
-    const strip = screen.getByRole("group", { name: "Your top three so far" });
-    expect(within(strip).queryByRole("button")).toBeNull();
+    const list = () => document.getElementById("item-list")!;
+    expect(screen.queryByRole("button", { name: /Change/ })).toBeNull();
     for (const n of ["CSV export", "Single sign-on", "Mobile app"]) await userEvent.click(screen.getByText(n).closest("button")!);
-    expect(strip.textContent).toContain("CSV export");
-    await userEvent.click(within(strip).getByRole("button", { name: /Write why/ }));
-    expect(document.activeElement).toBe(screen.getByPlaceholderText(/Name the trade-off/));
+    expect(list().className).toContain("folded");
+    const sum = screen.getByRole("button", { name: /Change/ });
+    const group = screen.getByRole("group", { name: "Your top three" });
+    expect(group.textContent).toContain("CSV export");
+    await userEvent.click(within(group).getByRole("button", { name: /Mobile app/ })); // a circle shows that option
+    expect(within(screen.getByRole("region", { name: "Picked option" })).getByText("12 weeks.")).toBeTruthy();
+    await userEvent.click(within(group).getByRole("button", { name: /Mobile app/ }));
+    expect(screen.queryByRole("region", { name: "Picked option" })).toBeNull();
+    await userEvent.click(sum);
+    expect(list().className).not.toContain("folded");
+    await userEvent.click(within(list()).getByText("Single sign-on").closest("button")!); // take one out
+    expect(screen.getByText("Pick your top three, in order (2/3)")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Done|Change/ })).toBeNull();
+    await userEvent.click(within(list()).getByText("Single sign-on").closest("button")!); // pick again: folds
+    expect(list().className).toContain("folded");
   });
 
   it("sends the ranked picks and the reason, then clears the saved draft", async () => {
@@ -90,10 +102,22 @@ describe("Practice submit", () => {
   it("picking a fourth item does nothing, and picking a chosen one again removes it", async () => {
     seed({ picks: ["a", "b", "c"] });
     open();
-    const sso = screen.getByRole("button", { name: /Single sign-on/ });
+    const sso = screen.getAllByRole("button", { name: /Single sign-on/ }).find((b) => b.hasAttribute("aria-pressed"))!;
     expect(sso.getAttribute("aria-pressed")).toBe("true");
     await userEvent.click(sso);
     expect(sso.getAttribute("aria-pressed")).toBe("false");
     expect(screen.getByText("Pick your top three, in order (2/3)")).toBeTruthy();
+  });
+});
+
+describe("Ask the coach beside Submit", () => {
+  it("opens the coach from the button next to Submit", async () => {
+    const heard = vi.fn();
+    window.addEventListener("coach:open", heard);
+    stubApi({ "GET /practice/case": { scenario_id: "p1", type: "prioritization", focus_skill: "prio.tradeoffs", difficulty: "medium", public: { title: "T", context: "C", items: [], question: "Q" } } });
+    render(<Practice goProgress={() => {}} kind="prioritization" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Ask the coach" }));
+    expect(heard).toHaveBeenCalled();
+    window.removeEventListener("coach:open", heard);
   });
 });
