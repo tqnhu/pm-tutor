@@ -156,11 +156,15 @@ describe("Stakeholder pushback", () => {
     expect(localStorage.getItem("pm-tutor.pushback.me")).toBeNull();
   });
 
-  it("Done for today leaves instead of starting another", async () => {
-    const onDone = vi.fn();
+  it("Coach opens the coach instead of leaving or starting another", async () => {
+    const onDone = vi.fn(), heard = vi.fn();
+    window.addEventListener("coach:open", heard);
     render(<MockFeedback r={{ kind: "pushback", feedback: "ok", transcript: [{ q: "q", a: "a" }], scores: mockScores }} onDone={onDone} />);
-    await userEvent.click(screen.getByRole("button", { name: "Done for today" }));
-    expect(onDone).toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Coach" }));
+    window.removeEventListener("coach:open", heard);
+    expect(heard).toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Next review/)).toBeNull();
   });
 
   it("picks up a saved exercise after a reload without writing a new one", async () => {

@@ -464,7 +464,38 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
   .scoredline { display: block; }
   .split > .side > .scoredbox { display: none; }
   .pushtop .rolepill { display: none; }
-  .pushaloud .sp .sptxt { display: none; }
-  .pushaloud .sp { padding: 0; width: 44px; justify-content: center; }
+  .pushaloud .sp .sptxt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .pushaloud .sp { position: relative; padding: 0; width: 44px; height: 44px; justify-content: center; }
+  .pushaloud .sp svg { width: 20px; height: 20px; }
   body:has(.submitbar) .split > .side > .sheet { padding-bottom: 150px; }
+}
+
+/* Stakeholder pushback on phones, as drawn: top row, intro card, bubbles, reply box and mic pinned */
+@media (max-width: 700px) {
+  .pb > .main { gap: 14px; padding-bottom: 170px; }
+  .pb > .main > .sheet { background: none; border: 0; box-shadow: none; padding: 0; }
+  .pb h1 { font-size: 26px !important; }
+  .pb .trow { justify-content: flex-end; gap: 10px; flex-wrap: nowrap; }
+  .pb .pushaloud { display: inline-flex; }
+  .pb .pbnote, .pb .quitlink { display: none; }
+  .pb .submitbar textarea { height: 64px; resize: none; }
+  .pb .subrow .vbtn { flex: none; width: 54px; height: 54px; min-height: 0; }
+  .pb .subrow .btn { flex: 1; }
+}
+.finishbar h2 { margin: 0; }
+@media (max-width: 700px) {
+  .finishbar { gap: 8px; }
+  .finishbar .actions .btn { flex: 1; }
+}
+@media (max-width: 700px) {
+  body:has(.fbtop) .acct.top { display: none; }
+  body:has(.fbtop) .back { position: absolute; top: 8px; left: var(--space-screen); z-index: 2; font-size: 15px; }
+  .fbtop { margin-top: 34px; }
+  .pbf .hero h1 { font-size: 23px !important; line-height: 1.12 !important; }
+  .pbf > .main { padding-bottom: 0; }
+  .pbf > .side { padding-bottom: 110px; }
+  .nextbar { gap: 0; }
+  .nextbar .actions { display: flex; gap: 12px; }
+  .nextbar .actions .btn, .nextbar .actions .btn2 { flex: 1; height: 54px; min-height: 0; padding: 0 18px; font: 700 16px var(--font-serif); border-radius: 999px; }
+  .nextbar .actions .btn2 { border-width: 1.5px; }
 }

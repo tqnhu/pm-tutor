@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import GoalForm from "./components/GoalForm";
 import History from "./screens/History";
 import Interview from "./screens/Interview";
-import Mock from "./screens/Mock";
+import Mock, { discardPushback, hasSavedPushback } from "./screens/Mock";
 import Practice, { hasDraft } from "./screens/Practice";
 import PracticeHome from "./screens/PracticeHome";
 import Today from "./screens/Today";
@@ -122,7 +122,7 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
       {tab === "Today" && <Today go={{ practice: (k) => { setKind(k); go("Practice"); }, interview: () => go("Interview prep"), progress: () => go("Progress") }} />}
       {tab === "Practice" && !kind && <PracticeHome onPick={setKind} />}
       {tab === "Practice" && kind && <>
-        <button className="link back" onClick={() => (hasDraft(kind) ? setLeaving(true) : setKind(null))}>&larr; Practice</button>
+        <button className="link back" onClick={() => (hasDraft(kind) || (kind === "pushback" && hasSavedPushback()) ? setLeaving(true) : setKind(null))}>&larr; Practice</button>
         <div className="switch" role="group" aria-label="Case type">
           {PRACTICE_KINDS.map(({ id, label }) =>
             <button key={id} aria-pressed={kind === id} onClick={() => setKind(id)}>{label}</button>)}
@@ -138,8 +138,9 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
     {leaving && <div className="sheetwrap" onClick={() => setLeaving(false)}>
       <div className="leave" role="dialog" aria-modal="true" aria-labelledby="lv" onClick={(e) => e.stopPropagation()}>
         <h2 id="lv" style={{ fontSize: 24, margin: 0 }}>Leave this case?</h2>
-        <p style={{ margin: 0, fontSize: 17, lineHeight: 1.5 }}>Your answer so far is kept as a draft, and the timer keeps its place. You can pick the case up from Practice.</p>
+        <p style={{ margin: 0, fontSize: 17, lineHeight: 1.5 }}>{kind === "pushback" ? "Your replies so far are kept. You can pick the exercise up from Practice." : "Your answer so far is kept as a draft, and the timer keeps its place. You can pick the case up from Practice."}</p>
         <div className="leaveacts"><button className="btn2" onClick={() => { setLeaving(false); setKind(null); }}>Leave</button><button className="btn" autoFocus onClick={() => setLeaving(false)}>Keep writing</button></div>
+        {kind === "pushback" && <button className="link" onClick={() => { discardPushback(); setLeaving(false); setKind(null); }}>Quit and discard this exercise</button>}
       </div></div>}
     <nav className="tabbar" aria-label="Main">
       {TABS.map((t) => <button key={t} className="tab" aria-current={t === tab ? "page" : undefined} onClick={() => go(t)}>{t === "Interview prep" ? "Interview" : t}{t === tab && <Squiggle />}</button>)}

@@ -13,6 +13,8 @@ const read = (push: boolean): Saved | null => { try { return JSON.parse(localSto
 const write = (push: boolean, s: Saved | null) => { try { s ? localStorage.setItem(key(push), JSON.stringify(s)) : localStorage.removeItem(key(push)); } catch { /* storage unavailable */ } };
 export const hasSavedMock = () => read(false) !== null;
 export const hasSavedPushback = () => read(true) !== null;
+/** Throw away a saved pushback exercise (the Quit choice in the leave sheet). */
+export const discardPushback = () => write(true, null);
 const kindLabel = (k: Mode) => k === "pushback" ? "Stakeholder pushback" : MOCK_KINDS.find((x) => x.id === k)?.label ?? k;
 const maxFor = (k: Mode) => (k === "pushback" ? 4 : 5);
 
@@ -74,9 +76,9 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
     : <><h1>{push ? "Stakeholder pushback" : "Mock interview"}</h1><p className="err" role="alert">{err}</p><div className="actions"><button className="btn inline" onClick={begin}>Try again</button><button className="btn2" onClick={leave}>Back</button></div></>;
 
   const n = s.turns.length;
-  return <div className="split">
+  return <div className={"split" + (push ? " pb" : "")}>
     <div className="main">
-      <div className="pushtop" style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>
+      <div className={"pushtop" + (push ? " trow" : "")} style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>
         {!push && <Pill>{kindLabel(s.kind)}</Pill>}<Pill className="rolepill">{s.role}</Pill>
         <Pill live>{s.done ? (push ? `All ${MAX} sent` : `All ${MAX} answered`) : push ? `Reply ${n + 1} of ${MAX}` : `Answer ${n + 1} of ${MAX}`}</Pill>
         {aloud.supported && !s.done && <span className="pushaloud"><ReadAloudToggle on={aloud.on} onChange={aloud.setOn} /></span>}
@@ -88,6 +90,7 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
           <p className="aside" style={{ margin: 0 }}>{push ? `You are speaking with ${who}, the ${s.role.toLowerCase()}. No hints, and you get feedback after reply ${MAX}.` : `The interviewer asks ${MAX} questions and gives no hints until the end.`}</p>
         </div>
         <TaskCard>{push ? "Reply as you would in the meeting: hold your position with evidence and name the trade-off." : "Answer each question as you would in the interview: be specific about what you did and why."}</TaskCard>
+        {push && <div className="rule"><Label>The conversation</Label></div>}
         <div className="stack" style={{ gap: 14 }} aria-live="polite">
           {s.turns.map((t, i) => <div key={i} className="stack" style={{ gap: 10 }}>
             <div className="reply"><Label>{who}</Label><div>{t.q}</div></div>
@@ -98,22 +101,29 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
         </div>
       </section>
       {s.done
-        ? <section className="sticker stack" aria-label="Finish"><h2>{push ? "That was the last reply" : "That was the last question"}</h2>
-            <p className="aside" style={{ margin: 0 }}>{push ? "Your replies are saved." : "Your answers are saved."} Grading takes about 20 seconds.</p>
+        ? <section className="submitbar stack finishbar" aria-label="Finish"><h2>{push ? "That was the last reply" : "That was the last question"}</h2>
+            <p className="aside" style={{ margin: 0 }}>{push ? "Your replies are saved." : "Your answers are saved."} Grading takes about 20 seconds. The coach opens again after your score.</p>
             {err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}
             <div className="actions"><button className="btn inline" disabled={busy === "finish"} onClick={finish}>{busy === "finish" ? "Grading…" : "Get my feedback"}</button></div></section>
         : <section className="stack" aria-label="Your answer" style={{ gap: 10 }}>
-            <label className="label" htmlFor="mock-answer">{push ? "Your reply" : "Your answer"}</label>
+          <div className="submitbar stack" style={{ gap: 10 }}>
+            <label className="label" htmlFor="mock-answer">{push ? `Your reply \u00b7 ${MAX - n} left` : "Your answer"}</label>
             {dict.listening
               ? <div className="vlive" role="textbox" aria-readonly="true" aria-label="What you are saying" aria-live="polite">{draft}{draft && dict.interim.trim() ? " " : ""}<span className="interim">{dict.interim.trim()}</span><span className="caret" aria-hidden="true" /></div>
               : <textarea id="mock-answer" rows={6} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={push ? "Listen, hold your position with evidence, and say what the trade-off is." : "Be specific: what you did, what the numbers were, what happened next."} disabled={busy === "send"} />}
-            {dict.supported
-              ? <div className="vtools"><MicButton listening={dict.listening} onStart={() => { aloud.stop(); dict.start(); }} onStop={dict.stop} label={draft.trim() ? "Add to your answer by voice" : "Answer by voice"} />
-                  {dict.listening ? <span className="recnow"><i aria-hidden="true" />Listening…</span> : <span className="note2">{draft.trim() ? "Check the text and fix any mis-heard words, then send. Tap the mic to add more." : "Tap the mic and speak. You can still type."} Your browser may send your voice to its speech service.</span>}</div>
-              : <p className="note2">Voice answers need Chrome, Edge or Safari. You can still type.</p>}
+            {dict.listening
+              ? <span className="recnow"><i aria-hidden="true" />Listening…</span>
+              : dict.supported
+                ? <span className="note2 pbnote">{draft.trim() ? "Check the text and fix any mis-heard words, then send. Tap the mic to add more." : "Tap the mic and speak. You can still type."} Your browser may send your voice to its speech service.</span>
+                : <p className="note2 pbnote">Voice answers need Chrome, Edge or Safari. You can still type.</p>}
             {(err || dict.error) && <p className="err" role="alert" style={{ margin: 0 }}>{err || dict.error}</p>}
-            <p className="aside" style={{ margin: 0, fontSize: 14 }}>{push ? `After reply ${MAX} you get feedback on three stakeholder skills.` : `After answer ${MAX} you get feedback on all four interview skills.`}</p>
-            <div className="actions"><button className="btn inline" disabled={!draft.trim() || busy === "send" || dict.listening} onClick={send}>{push ? "Send reply" : "Send answer"}</button><button className="link" onClick={leave}>{push ? "Quit" : "Quit this interview"}</button></div>
+            <p className="aside pbnote" style={{ margin: 0, fontSize: 14 }}>{push ? `After reply ${MAX} you get feedback on three stakeholder skills.` : `After answer ${MAX} you get feedback on all four interview skills.`}</p>
+            <div className="actions subrow">
+              {dict.supported && <MicButton listening={dict.listening} onStart={() => { aloud.stop(); dict.start(); }} onStop={dict.stop} label={draft.trim() ? "Add to your answer by voice" : "Answer by voice"} />}
+              <button className="btn inline" disabled={!draft.trim() || busy === "send" || dict.listening} onClick={send}>{push ? "Send reply" : "Send answer"}</button>
+              <button className="link quitlink" onClick={leave}>{push ? "Quit" : "Quit this interview"}</button>
+            </div>
+          </div>
           </section>}
     </div>
   </div>;
@@ -147,8 +157,8 @@ export function MockFeedback({ r, onDone, onAgain }: { r: MockResult; onDone: ()
   const weakest = [...r.scores].sort((a, b) => a.score - b.score)[0];
   const quotes = r.scores.map((s) => s.quote);
   return <>
-    <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>{!push && <Pill>{kindLabel(r.kind)}</Pill>}<Pill live>{r.transcript.length} of {MAX} {push ? "replies" : "answers"} sent</Pill></div>
-    <div className="split">
+    <div className={push ? "fbtop" : undefined} style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>{!push && <Pill>{kindLabel(r.kind)}</Pill>}<Pill live>{r.transcript.length} of {MAX} {push ? "replies" : "answers"} sent</Pill></div>
+    <div className={"split" + (push ? " pbf" : "")}>
       <div className="main">
         <section className="sticker hero stack" aria-labelledby="mf">
           <h1 id="mf" style={{ fontSize: 26, lineHeight: 1.3 }}>{scoreHeadline(r.scores)}</h1>
@@ -163,11 +173,13 @@ export function MockFeedback({ r, onDone, onAgain }: { r: MockResult; onDone: ()
         {r.scores.map((s, i) => <section className="plate score" key={s.skill} aria-label={s.name}>
           <div className="head"><h3><span style={{ color: "var(--color-green)" }}>{i + 1}</span>&nbsp; {s.name}</h3><span className="big" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></span></div>
           <p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p><q>{s.quote}</q><Bar pct={s.after} />
-          <div className="mastery"><span>Mastery {s.before}%</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b><span style={{ flex: 1 }} /><span className="aside" style={{ margin: 0, fontSize: 14 }}>Next review in {s.next_review_in_days} day{s.next_review_in_days === 1 ? "" : "s"}</span></div>
+          <div className="mastery"><span>Mastery {s.before}%</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b></div>
         </section>)}
-        <section className="sheet stack" aria-label="Next step"><Label>Next step</Label>
-          <div className="serif" style={{ fontSize: 20 }}>{weakest.name} is your weakest skill in this round.</div>
-          <div className="actions">{push ? <><button className="btn inline" onClick={onAgain ?? onDone}>Another one</button><button className="btn2" onClick={onDone}>Done for today</button></> : <button className="btn inline" onClick={onDone}>Back to interview prep</button>}</div></section>
+        {push
+          ? <section className="submitbar stack nextbar" aria-label="Next step"><div className="actions subrow"><button className="btn inline" onClick={onAgain ?? onDone}>Another one</button><button className="btn2" onClick={() => window.dispatchEvent(new Event("coach:open"))}>Coach</button></div></section>
+          : <section className="sheet stack" aria-label="Next step"><Label>Next step</Label>
+            <div className="serif" style={{ fontSize: 20 }}>{weakest.name} is your weakest skill in this round.</div>
+            <div className="actions"><button className="btn inline" onClick={onDone}>Back to interview prep</button></div></section>}
       </div>
     </div>
   </>;
