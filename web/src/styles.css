@@ -569,3 +569,5 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
 .ctxfold { border-top: 1px solid var(--color-hairline); border-bottom: 1px solid var(--color-hairline); }
 .ctxfold summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font: 700 15px var(--font-serif); }
 .ctxfold[open] > summary { margin-bottom: 8px; }
+/* Mock interview: the page itself is the surface, no card around title, context and conversation */
+.mockint .main > .sheet { background: transparent; border: 0; box-shadow: none; padding: 0; border-radius: 0; }
