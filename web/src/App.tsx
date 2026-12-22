@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import GoalForm from "./components/GoalForm";
 import History from "./screens/History";
 import Interview from "./screens/Interview";
@@ -113,7 +113,14 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
     <header className="topbar">
       <Logo onClick={() => go("Today")} />
       <nav className="topnav" aria-label="Main">
-        {TABS.map((t) => <button key={t} aria-current={t === tab ? "page" : undefined} onClick={() => go(t)}>{NAV_ICONS[t]}{t}</button>)}
+        {TABS.map((t) => <Fragment key={t}>
+          {/* In the sidebar, "Practice" always opens the list: the case types have their own links under it */}
+          <button aria-current={t === tab ? "page" : undefined} onClick={() => { if (t === "Practice") setKind(null); go(t); }}>{NAV_ICONS[t]}{t}</button>
+          {t === "Practice" && <div className="subnav" role="group" aria-label="Practice case types">
+            {PRACTICE_KINDS.map(({ id, label }) =>
+              <button key={id} aria-current={tab === "Practice" && kind === id ? "page" : undefined} onClick={() => { setKind(id); go("Practice"); }}>{label}</button>)}
+          </div>}
+        </Fragment>)}
       </nav>
       <AccountMenu name={name} week={week} out={out} className="side" />
     </header>

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -128,7 +128,8 @@ describe("the case-type switch", () => {
 
   const openKind = async (label: string) => {
     await userEvent.click((await screen.findAllByRole("button", { name: "Practice" }))[0]);
-    await userEvent.click(await screen.findByRole("button", { name: new RegExp(`^${label}`) }));
+    const list = await screen.findByRole("list", { name: "Case types" });
+    await userEvent.click(within(list).getByRole("button", { name: new RegExp(`^${label}`) }));
   };
 
   it("lists the six case types on the Practice tab before opening one", async () => {
@@ -146,6 +147,16 @@ describe("the case-type switch", () => {
     expect(await screen.findByRole("heading", { name: c.name })).toBeTruthy();
     expect(screen.getByRole("button", { name: `Review ${a.name}` })).toBeTruthy();
     expect(screen.getByRole("button", { name: `Review ${b.name}` })).toBeTruthy();
+  });
+
+  it("lists the case types under Practice in the sidebar, and Practice goes back to the list", async () => {
+    stubApi({ ...routes(), "POST /practice/case": new Response("{}", { status: 502 }) });
+    render(<App />);
+    const side = await screen.findByRole("group", { name: "Practice case types" });
+    await userEvent.click(within(side).getByRole("button", { name: "Strategy" }));
+    expect(within(side).getByRole("button", { name: "Strategy" }).getAttribute("aria-current")).toBe("page");
+    await userEvent.click(screen.getAllByRole("button", { name: "Practice" })[0]);
+    expect(await screen.findByRole("list", { name: "Case types" })).toBeTruthy();
   });
 
   it("offers all six, with the first selected", async () => {
@@ -168,7 +179,7 @@ describe("the case-type switch", () => {
     await openKind("Strategy");
     expect(await screen.findByRole("heading", { name: "A free tier from a rival" })).toBeTruthy();
     expect(calls.some((c) => c.path.includes("kind=strategy"))).toBe(true);
-    await userEvent.click(screen.getByRole("button", { name: "Stakeholder pushback" }));
+    await userEvent.click(within(screen.getByRole("group", { name: "Case type" })).getByRole("button", { name: "Stakeholder pushback" }));
     expect(await screen.findByText("Why was I not asked?")).toBeTruthy();
     expect(calls.some((c) => c.path.endsWith("/pushback"))).toBe(true);
   });

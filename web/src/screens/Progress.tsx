@@ -22,8 +22,6 @@ export default function Progress({ goPractice, goInterview }: { goPractice: (kin
     <div><h1>Your progress</h1><p className="aside">Mastery is estimated from graded answers. Skills you have not practised for a while come back for review.</p></div>
     <div className="split" style={{ alignItems: "stretch", gap: 20 }}>
       <div className="stats" style={{ flex: "1 1 520px" }}>
-        <div className="sheet stat"><b>{data.sessions_30d}</b><span>session{data.sessions_30d === 1 ? "" : "s"} in the last 30 days</span></div>
-        <div className="sheet stat"><b>{data.due.length}</b><span>skill{data.due.length === 1 ? "" : "s"} due for review</span></div>
         <div className="sheet stat"><b style={{ fontSize: data.strongest ? 24 : undefined }}>{data.strongest ? data.strongest.name : "None yet"}</b><span>{data.strongest ? `your strongest skill, at ${data.strongest.mastery}%` : "practise a case to find out"}</span></div>
       </div>
       {pick && <section className="sticker stack" style={{ flex: "1 1 340px", gap: 10 }} aria-label="Today's 10 minutes">

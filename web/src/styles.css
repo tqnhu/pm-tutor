@@ -35,8 +35,8 @@ a { color: inherit; }
 @media (min-width: 900px) { .sheet { padding: 28px 32px; } }
 .stack { display: flex; flex-direction: column; gap: 12px; }
 .split { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
-.split > .main { flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
-.split > .side { flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 28px; }
+.split > .main { flex: 999 1 500px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+.split > .side { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 28px; }
 .aside { font-family: var(--font-serif); font-style: italic; color: var(--color-secondary); font-size: 17px; line-height: 1.4; margin: 8px 0 0; }
 .label { font-size: var(--size-label); font-weight: 600; letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--color-secondary); }
 .rule { display: flex; align-items: center; gap: 12px; }
@@ -319,7 +319,7 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
   .cal:not(.all) .late { display: none; }
   .showall { display: inline-flex; }
 }
-@media (min-width: 900px) { .plan { order: 0; } }
+@media (min-width: 900px) { .plan { order: 1; } } /* desktop: the plan comes after the mock interview */
 
 /* Desktop: navigation moves to a left sidebar */
 @media (min-width: 900px) {
@@ -503,7 +503,7 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
 .unmeasured .bar { border-style: dashed; border-color: var(--color-secondary); background: transparent; }
 .klast { display: none; }
 @media (min-width: 900px) {
-  .kinds { grid-template-columns: repeat(3, 1fr); gap: 16px; align-items: stretch; }
+  .kinds { grid-template-columns: repeat(2, 1fr); gap: 16px; align-items: stretch; }
   .kind { align-items: flex-start; padding: 16px 18px; }
   .kind > span { flex: 1; display: flex; flex-direction: column; gap: 8px; }
   .kind svg { margin-top: 6px; }
@@ -617,3 +617,14 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
 .answerfold .ans { margin: 4px 0 4px 26px; padding: 8px 0 8px 12px; border-left: 3px solid var(--color-green); background: var(--color-sticker); border-radius: 0 8px 8px 0; }
 .answerfold .ans .who { color: var(--color-green); }
 .answerfold .ans { background: none; border-left: 2px solid var(--color-hairline); border-radius: 0; padding: 2px 0 2px 12px; font-size: 15px; }
+
+/* Desktop: case types sit under Practice in the sidebar, so a case needs no back link or type switch; Today is two columns */
+.subnav { display: none; }
+.today-grid { display: contents; }
+@media (min-width: 900px) {
+  .topnav { min-height: 0; overflow-y: auto; }
+  .subnav { display: flex; flex-direction: column; flex: none; margin: 0 0 4px 20px; padding-left: 8px; border-left: 1.5px solid var(--color-hairline); }
+  .topnav .subnav button { min-height: 38px; padding: 4px 10px; font-size: 15px; text-align: left; }
+  .app > .back, .app > .switch { display: none; }
+  .today-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 28px; align-items: start; }
+}

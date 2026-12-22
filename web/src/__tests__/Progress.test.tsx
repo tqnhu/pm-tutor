@@ -8,13 +8,12 @@ import { progress, skills } from "./fixtures";
 const today = (pick = skills[2], has_goal = true) => ({ pick, due: progress.due, has_goal });
 
 describe("Progress", () => {
-  it("shows the three headline numbers", async () => {
+  it("shows the strongest skill, without the session and due-review counters", async () => {
     stubApi({ "GET /progress": progress, "GET /today": today() });
     render(<Progress goPractice={() => {}} goInterview={() => {}} />);
-    expect(await screen.findByText("sessions in the last 30 days")).toBeTruthy();
-    expect(screen.getByText("9")).toBeTruthy();
-    expect(screen.getByText("skills due for review")).toBeTruthy();
-    expect(screen.getByText("your strongest skill, at 65%")).toBeTruthy();
+    expect(await screen.findByText("your strongest skill, at 65%")).toBeTruthy();
+    expect(screen.queryByText("sessions in the last 30 days")).toBeNull();
+    expect(screen.queryByText("skills due for review")).toBeNull();
   });
 
   it("says Due now once per due skill, and gives last practised and next review for the rest", async () => {
