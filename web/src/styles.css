@@ -662,3 +662,6 @@ body:has(.pushfbtop) .back { display: none; }
 .saveacts { display: flex; gap: 12px; }
 .saveacts .btn, .saveacts .btn2 { flex: 1; width: auto; padding: 0 12px; }
 
+
+/* Desktop feedback: the sidebar leads back to Practice and the Coach button is always there, so neither is repeated */
+@media (min-width: 900px) { .backrow.topractice, .nextbar .actions .btn2 { display: none; } }
