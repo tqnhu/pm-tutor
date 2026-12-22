@@ -54,12 +54,12 @@ const GoalForm = forwardRef<GoalFormHandle, { initial?: Goal | null; onSaved: ()
         <fieldset className="chips" style={{ border: 0, padding: 0, margin: 0 }}><legend className="sr">Level</legend>
           {LEVELS.map((l) => <button type="button" key={l} className="chip" aria-pressed={level === l} onClick={() => setLevel(l)}>{l}</button>)}</fieldset>
       </Section>
-      <Section title="Interview date" hint="Your phone shows the date in its own format.">
+      <Section title="Interview date">
         <div className="field"><label className="sr" htmlFor="idate">Interview date (optional)</label>
           <input id="idate" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
       </Section>
     </>}
-    <Section title="Days you can practise" hint={interview ? "Reviews and mocks are planned only on these days." : "The tutor suggests practice on these days."}>
+    <Section title="Days you can practise">
       <div className="daysrow" role="group" aria-label="Days you can practise">
         {DAYS.map((d, i) => <button type="button" key={d} className="dayb" aria-label={d} aria-pressed={days.includes(i)} onClick={() => toggleDay(i)}>{d[0]}</button>)}
       </div>
