@@ -33,6 +33,9 @@
   .kind { align-items: flex-start; padding: 16px 18px; }
   .kind > span { flex: 1; display: flex; flex-direction: column; gap: 8px; }
   .kind svg { margin-top: 6px; }
+  /* The Coach button sits in the sidebar, above the account button, so it never covers the page. */
+  .coach-fab { right: auto; left: 20px; bottom: 88px; width: 192px; justify-content: center; box-shadow: none; }
+  body:has(.coach-fab) .topnav { margin-bottom: 64px; }
   .klast { display: block; border-top: 1px solid var(--color-hairline); padding-top: 8px; margin-top: auto; font-size: 14px; color: var(--color-warm-ink); }
   .startnote { display: block; font: italic 14px var(--font-serif); color: var(--color-secondary); align-self: center; }
   /* Desktop: case types under Practice in the sidebar */

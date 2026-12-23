@@ -10,11 +10,11 @@ const UNIT = {
 export default function FeedbackFooter({ unit, weakest, onAgain, onBack }: { unit: keyof typeof UNIT; weakest?: string; onAgain: () => void; onBack?: () => void }) {
   const u = UNIT[unit];
   const desktop = useIsDesktop();
-  // On desktop the sidebar leads back to Practice and the Coach button is always there, so neither is repeated.
+  // On desktop the sidebar, or the link at the top of mock feedback, leads back, and the Coach button is always there.
   return <>
     <section className="sheet stack nextstep" aria-label="Next step"><Label>Next step</Label>
       {weakest && <div className="serif" style={{ fontSize: 20 }}>{weakest} is your weakest skill in {u.weakest}.</div>}</section>
-    {onBack && !(desktop && unit === "case") && <button type="button" className="backrow" onClick={onBack}>{u.back}</button>}
+    {onBack && !desktop && <button type="button" className="backrow" onClick={onBack}>{u.back}</button>}
     <section className="submitbar stack nextbar" aria-label="Actions"><div className="actions subrow">
       {!desktop && <button className="btn2" onClick={() => window.dispatchEvent(new Event("coach:open"))}>Ask the coach</button>}
       <button className="btn inline" onClick={onAgain}>{u.again}</button></div></section>

@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import Feedback from "../screens/Feedback";
 import { MockFeedback } from "../screens/Mock";
 import { mockScores } from "./fixtures";
+import { setScreen } from "../test-screen";
 
 const names = () => screen.getAllByRole("button").map((b) => b.textContent);
 const caseResult = { type: "strategy" as const, feedback: "ok", answer_key: { strong_points: ["x"] }, scores: mockScores };
@@ -21,5 +22,10 @@ describe("feedback screens end the same way", () => {
     render(<MockFeedback r={{ kind: "behavioral", feedback: "ok", transcript: [{ q: "q", a: "a" }], scores: mockScores }} onDone={() => {}} />);
     expect(screen.getByRole("button", { name: "Another mock" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Back to interview" })).toBeTruthy();
+  });
+  it("desktop mock feedback has one way back, the link at the top", () => {
+    setScreen("desktop");
+    render(<MockFeedback r={{ kind: "behavioral", feedback: "ok", transcript: [{ q: "q", a: "a" }], scores: mockScores }} onDone={() => {}} />);
+    expect(names().filter((n) => /back to|interview prep/i.test(n ?? ""))).toEqual(["\u2190 Interview prep"]);
   });
 });
