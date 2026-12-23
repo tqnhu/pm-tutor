@@ -296,6 +296,13 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
     def history(lid: str):
         return {"sessions": cases(lid, graded_sessions(lid))[:50]}
 
+    @app.get("/api/learners/{lid}/activity", dependencies=[Depends(guard)])
+    def activity(lid: str):
+        """Every graded attempt as its date, case type and scores, for the weekly and monthly review. Unlike /history
+        it is not cut to 50 cases, and it carries no answers or feedback."""
+        return {"attempts": [{"at": a["at"], "type": c["type"], "first": a["no"] == 1, "scores": a["scores"]}
+                             for c in cases(lid, graded_sessions(lid)) for a in c["attempts"] if a["at"]]}
+
     @app.get("/api/learners/{lid}/progress", dependencies=[Depends(guard)])
     def progress(lid: str):
         rows = skill_rows(app.state.store.get_learner(lid))

@@ -189,21 +189,32 @@ The loop is about 100 lines in `loop.py`: it sends the conversation and tool sch
 
 ```
 pip install -r requirements.txt
-python -m pytest -q                      # 114 backend tests, scripted fake model, no cloud
+python -m pytest -q                      # 138 backend tests, scripted fake model, no cloud
 export GOOGLE_CLOUD_PROJECT=your-project VERTEX_REGION=us-east5
 export TUTOR_MODEL=<model id from Model Garden>
 python -m pm_tutor.main --learner me --store firestore
 ```
 
-The web app has its own tests (`cd web && npm test`, 163 tests) and a type check (`npx tsc --noEmit`). `TUTOR_MODEL` is required because Vertex model ids vary by project and region. Without `--store firestore` the learner model lives in memory only. To host it, wrap `Tutor.turn` in an HTTP handler; api.py already does this (see Web app and API).
+The web app has its own tests (`cd web && npm test`, 175 tests) and a type check (`npx tsc --noEmit`). `TUTOR_MODEL` is required because Vertex model ids vary by project and region. Without `--store firestore` the learner model lives in memory only. To host it, wrap `Tutor.turn` in an HTTP handler; api.py already does this (see Web app and API).
 
 ### What has and has not been tested
 
-The 114 backend tests exercise the HTTP API and the in-memory store, and with `FIRESTORE_EMULATOR_HOST` set more run the store, retake and sync tests on the Firestore emulator. They cover the pool and its fill, retakes and pruning, the BigQuery event copy and the real loop, tools, mastery rule, quote validation, verification guard, step cap and every practice flow against a scripted fake model. The 163 web tests cover the screens.
+The 138 backend tests exercise the HTTP API and the in-memory store, and with `FIRESTORE_EMULATOR_HOST` set more run the store, retake and sync tests on the Firestore emulator. They cover the pool and its fill, retakes and pruning, the BigQuery event copy and the real loop, tools, mastery rule, quote validation, verification guard, step cap and every practice flow against a scripted fake model. The 175 web tests cover the screens.
 
 Checked against real services: the Gemini backend, the Cloud Run deploy and Firestore pool index (a count query returned 0 before the fill, and 30 prioritization cases were written), and Cloud Run logs after each deploy. On Dec 22, 2026 the owner confirmed that sync works between their two devices.
 
 Not yet tested: the evaluation harness on the real model (`backend/evals`, prompts are untuned), grading fairness against human scores, the Firestore newest-first grade read in production (it passes on the emulator, which does not enforce indexes), a retake end to end on the live site, serving a pooled non-prioritization case to a signed-in learner, and voice with a real microphone. Expect to edit the prompts after your first five sessions.
+
+## Weekly and monthly review
+
+Opened from the "This week" card on Today. No model call; the rules are in `web/src/review.ts`.
+
+- Weeks run Monday to Sunday and months by the calendar, in the learner's local time.
+- A skill improved or slipped when its average in the period differs by 0.5 or more from its last three scores before the period. Only first attempts count, never retakes.
+- Planned days are the goal's practice days; without a goal the review shows the number of days practised.
+- The streak is consecutive days with a graded attempt. Any missed day breaks it, days off included.
+- The week lists skills due now or within 7 days; the month shows a calendar and the number of cases of each type.
+- It reads the newest 400 grades.
 
 ## Web app and API
 
@@ -212,7 +223,7 @@ The web app and an HTTP API are built. The web screens call the tools in a fixed
 | Endpoint | What it does |
 | --- | --- |
 | `GET /api/health` | Liveness check |
-| `GET /api/learners/{id}/skills`, `/today`, `/progress`, `/history` | Skill map with due flags, today’s pick, progress (with `gains` from retakes) and past cases grouped by case, with attempts |
+| `GET /api/learners/{id}/skills`, `/today`, `/progress`, `/history`, `/activity` | Skill map with due flags, today’s pick, progress (with `gains` from retakes) and past cases grouped by case, with attempts; every graded attempt (date, type, scores) for the weekly and monthly review |
 | `GET, PUT, DELETE /api/learners/{id}/goal` | Role, level, interview date and company style |
 | `POST /api/learners/{id}/chat` | Open conversation through the agent loop |
 | `POST /api/learners/{id}/practice/case?kind=` | A new verified case (from the pool when possible), for `prioritization`, `interview`, `strategy`, `prd`, `critique` or `pushback` |
@@ -225,7 +236,7 @@ The web app and an HTTP API are built. The web screens call the tools in a fixed
 
 **Sync between devices.** The server keeps one unfinished item per slot (each practice case type, stakeholder pushback, the mock interview), registered when the case is created. It holds a pointer to the scenario and the draft: picks, text, timer, unsent reply. The case and conversation are always read from the scenario. Every draft save names the version it was made on top of, and an older one is refused (409), so a device that fell behind cannot overwrite newer work. If both devices changed the text, the server's copy wins; if the other changed only the timer, the local text is kept. The web app keeps a localStorage copy for offline use, saves about a second after a change, and reloads when it comes back into view. A mock reply also says how many turns the device had seen. Storage: Firestore `learners/{lid}/work/{slot}`, written in a transaction.
 
-The web app is React 18, TypeScript and Vite, in the Butter Hatch style, with two layouts that switch at 900px: on a phone, one column with a tab bar; on a desktop, a sidebar and two-column screens (details in `design/DESIGN.md`). Tabs: Today, Practice (with a timer that can pause and resume, a coach dock for hints, and voice input in mocks and pushback through the browser), Interview prep (with the mock interview), Progress and History (grouped by case, with retake and attempt trend). A goal form asks for role, level, company style and interview date. Sign-in is Google through Firebase Authentication; the API then accepts only a valid token and serves only that learner. Theme values live in one file, `design/tokens.json`.
+The web app is React 18, TypeScript and Vite, in the Butter Hatch style, with two layouts that switch at 900px: on a phone, one column with a tab bar; on a desktop, a sidebar and two-column screens (details in `design/DESIGN.md`). Tabs: Today, Practice (with a timer that can pause and resume, a coach dock for hints, and voice input in mocks and pushback through the browser), Interview prep (with the mock interview), Progress and History (grouped by case, with retake and attempt trend). Today also opens the weekly and monthly review. A goal form asks for role, level, company style and interview date. Sign-in is Google through Firebase Authentication; the API then accepts only a valid token and serves only that learner. Theme values live in one file, `design/tokens.json`.
 
 A practice case runs in this order: the model writes the case, a verify step checks it, the learner answers (or interviews the customer first), the grader scores each skill with an exact quote from the learner’s own words, and a fixed rule updates mastery. Up to 10 questions can be asked in a discovery case. The model is Gemini only (API key or Vertex AI service account); the deployed default is `gemini-3.5-flash-lite`.
 
@@ -254,6 +265,7 @@ The tutor’s quality on a real model is still the open question: the tests use 
 | Built | HTTP API, web app, Google sign-in, Cloud Run, Vercel, BigQuery event copy | Deployed |
 | Built | Sync between devices, one Firestore backend | Live |
 | Built | Desktop layout with a sidebar, kept apart from the phone design | Merged; live on Vercel |
+| Built | Weekly and monthly review | Tested locally; not yet deployed |
 | Next, 1 | Run the evaluation harness on the real model, then tune prompts and rubrics | Not started |
 | Next, 2 | Keep one Cloud Run instance warm | Not started |
 | Next, 3 | Retakes for mock interviews and pushback | Not started |
