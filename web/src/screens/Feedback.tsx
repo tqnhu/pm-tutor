@@ -32,13 +32,16 @@ export default function Feedback({ result, items, metrics, time, answer, onNext,
     return d !== 0 && <span className={`dl2 ${d > 0 ? "up" : "same"}`}>{d > 0 ? `+${d}` : `−${-d}`}</span>;
   };
   const mastery = (s: Result["scores"][number]) => rev ? null : result.retake
-    ? <div className="mastery"><span>First try {result.retake.first[s.skill] ?? "–"}</span><span aria-hidden="true">&rarr;</span><b>{s.score} of 5 now</b><span style={{ flex: 1 }} /><span className="aside" style={{ margin: 0, fontSize: 14 }}>Last try {result.retake.previous[s.skill] ?? "–"}</span></div>
+    ? <div className="mastery"><span>Last try {result.retake.previous[s.skill] ?? "–"}</span></div>
     : <div className="mastery"><span>{s.first ? "First graded answer" : `Mastery ${s.before}%`}</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b></div>;
   const slots = {
-    top: <div className="fbtop mockfbtop pushfbtop">{!desktop && <button type="button" className="link backlink" onClick={onDone}>&larr; Practice</button>}<Pill live>{KIND_NAME[result.type]}{rev ? " · revision" : result.retake ? ` · attempt ${result.retake.attempt_no}` : ""}</Pill></div>,
+    top: <><div className="fbtop mockfbtop pushfbtop">{!desktop && <button type="button" className="link backlink" onClick={onDone}>&larr; Practice</button>}<Pill live>{KIND_NAME[result.type]}{rev ? " · revision" : result.retake ? ` · attempt ${result.retake.attempt_no}` : ""}</Pill></div>
+      {result.retake && <div className="stack" style={{ gap: 8 }}>
+        <Label>Attempt {result.retake.attempt_no} of this case</Label>
+        <p className="note3" role="note">Retakes do not change your mastery or review dates. Only new cases count.</p>
+      </div>}</>,
     hero: <section className="sheet hero stack" aria-labelledby="fb">
           <h1 id="fb" style={{ fontSize: 26, lineHeight: 1.3 }}>{scoreHeadline(result.scores)}</h1>
-          {result.retake && <p className="note3" role="note"><b>Attempt {result.retake.attempt_no} of this case.</b> Retakes do not change your mastery or review dates. Only new cases count.</p>}
           {time && <p className={`timeline${timeLine(time).over ? " over" : ""}`}>{timeLine(time).text}</p>}
           <p className="lead" style={{ whiteSpace: "pre-wrap" }}>{result.feedback}</p>
           {!!result.coach_asks && <p className="aside" style={{ margin: 0, fontSize: 14 }}>You asked the coach {result.coach_asks} time{result.coach_asks === 1 ? "" : "s"} on this case.</p>}
@@ -71,7 +74,7 @@ export default function Feedback({ result, items, metrics, time, answer, onNext,
           <q>{s.quote}</q>
           {!again && <Bar pct={s.after} />}
           {rev ? null : result.retake
-            ? <div className="mastery"><span>First try {result.retake.first[s.skill] ?? "–"}</span><span aria-hidden="true">&rarr;</span><b>{s.score} of 5 now</b><span style={{ flex: 1 }} /><span className="aside" style={{ margin: 0, fontSize: 14 }}>Last try {result.retake.previous[s.skill] ?? "–"}</span></div>
+            ? <div className="mastery"><span>Last try {result.retake.previous[s.skill] ?? "–"}</span></div>
             : <div className="mastery"><span>{s.first ? "First graded answer" : `Mastery ${s.before}%`}</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b><span style={{ flex: 1 }} /><span className="aside" style={{ margin: 0, fontSize: 14 }}>Next review in {s.next_review_in_days} day{s.next_review_in_days === 1 ? "" : "s"}</span></div>}
         </section>)} />;
   return <FeedbackPhone {...slots} summary={<section className="scoreover" aria-label="Your scores"><Label>Your scores</Label>
