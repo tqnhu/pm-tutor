@@ -10,4 +10,19 @@ Notes on how it was applied (from a summary of the style; the exact values may n
 
 All theme values live in `design/tokens.json`. `web/scripts/gen-theme.mjs` turns them into CSS variables (`npm run tokens`). Change a value there, not in the components.
 
-Mock-ups (8 phone screens) are in a Claude design canvas: https://claude.ai/artifact/6mJXgFW1WgoZ9Jv1VDwgxW
+## Phone and desktop layouts
+
+The two layouts share colours, type and components, and are otherwise kept apart. They switch at 900px: the phone design applies up to 899px, the desktop design from 900px.
+
+| | Phone | Desktop |
+| --- | --- | --- |
+| Navigation | Tab bar at the bottom | Sidebar, with the case types listed under Practice and the Coach button below them |
+| Screens | One column, main action pinned at the bottom | Two columns on Today, the Practice list, a case, feedback and the customer interview |
+
+- Each screen's data and state live once, in `web/src/screens/`. Only the arrangement differs, in `web/src/layout/phone/` and `web/src/layout/desktop/`, chosen by `web/src/layout/useIsDesktop.ts`.
+- Styles are in `web/src/styles/`: `base.css` has no width queries, and everything in `phone.css` and `desktop.css` sits inside that side's one query. A test (`web/src/__tests__/layouts.test.ts`) checks this.
+
+## Mock-ups
+
+- Original phone mock-ups (8 screens): https://claude.ai/artifact/6mJXgFW1WgoZ9Jv1VDwgxW
+- Phone and desktop web mock-ups: https://claude.ai/artifact/EeW6jCtJmo1XmDNDpEiW4H

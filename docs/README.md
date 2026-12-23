@@ -5,6 +5,6 @@
 - The UI style guide (Butter Hatch) is in [`../design/DESIGN.md`](../design/DESIGN.md), next to the tokens in `design/tokens.json`.
 - Architecture board (Whiteboard): https://claude.ai/artifact/KktVQ85ippNTU3rBsmocLj
 - Customer journey and pain points (Whiteboard): https://claude.ai/artifact/8XTQSK4tgePqoVhFaLTdJD
-- Desktop web mockups (Design canvas): https://claude.ai/artifact/EeW6jCtJmo1XmDNDpEiW4H
+- Phone and desktop web mock-ups (Design canvas): https://claude.ai/artifact/EeW6jCtJmo1XmDNDpEiW4H
 
 The boards and mockups live in Claude and are private to the owner's account; `design.md` is a snapshot and can go stale. The README's Status table is the current state.
