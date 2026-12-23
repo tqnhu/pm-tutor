@@ -9,7 +9,7 @@ from pm_tutor.practice import KEEP_LATEST, MAX_ATTEMPTS
 from pm_tutor.skills import RUBRICS
 from pm_tutor.store import now
 from tests import stores
-from tests.fake_llm import FakeLLM, text
+from tests.fake_llm import NUMBERS_OK, FakeLLM, text
 
 OK = text(json.dumps({"verified": True, "notes": "fine"}))
 CASE = {"title": "A free tier from a rival", "context": "Churn is 2.1% a month.", "question": "Do you respond?",
@@ -30,7 +30,7 @@ def env(request):
 
 
 def first_case(c, llm, score=2):
-    llm.script = [text(json.dumps(CASE)), OK]
+    llm.script = [text(json.dumps(CASE)), NUMBERS_OK, OK]
     sid = c.post("/api/learners/a/practice/case?kind=strategy").json()["scenario_id"]
     llm.script = [grade(score)]
     r = c.post(f"/api/learners/a/practice/{sid}/submit", json={"answer": MY})

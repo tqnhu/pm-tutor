@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from pm_tutor.api import create_app
 from tests import stores
 from tests.fake_llm import FakeLLM, text
+from tests.fake_llm import NUMBERS_OK
 from tests.test_retake import CASE, MY, OK, grade
 
 
@@ -19,7 +20,7 @@ def env(request):
 
 
 def new_case(c, llm):
-    llm.script = [text(json.dumps(CASE)), OK]
+    llm.script = [text(json.dumps(CASE)), NUMBERS_OK, OK]
     return c.post("/api/learners/a/practice/case?kind=strategy").json()
 
 
@@ -71,7 +72,7 @@ def test_submitting_clears_the_work_and_a_stale_draft_cannot_bring_it_back(env):
 def test_a_newer_case_takes_the_slot_and_discard_only_removes_its_own(env):
     c, llm, _ = env
     old = new_case(c, llm)
-    llm.script = [text(json.dumps({**CASE, "title": "Another one"})), OK]
+    llm.script = [text(json.dumps({**CASE, "title": "Another one"})), NUMBERS_OK, OK]
     new = c.post("/api/learners/a/practice/case?kind=strategy").json()
     assert put(c, old["scenario_id"], old["version"], "x").json()["work"]["sid"] == new["scenario_id"]
     c.delete(f"/api/learners/a/work/strategy?sid={old['scenario_id']}")

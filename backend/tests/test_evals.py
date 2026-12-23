@@ -18,6 +18,8 @@ class Judge:
             skills = [l.split(":")[0][2:] for l in system.splitlines() if l.startswith("- ") and ":" in l]
             r = text(json.dumps({"scores": [{"skill": k, "score": score, "quote": quote, "reason": "x"} for k in skills],
                                  "feedback": "ok"}))
+        elif "arithmetic" in system:
+            r = text(json.dumps({"checks": [], "consistent": True, "mismatch": ""}))
         else:
             bad = "no small customers" in user or "has no refunds" in user or '"top3": ["d", "b", "f"]' in user
             r = text(json.dumps({"verified": not bad, "notes": "n"}))

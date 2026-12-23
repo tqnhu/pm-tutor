@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from pm_tutor.api import create_app
 from pm_tutor.skills import RUBRICS
 from pm_tutor.store import MemoryStore
-from tests.fake_llm import FakeLLM, text
+from tests.fake_llm import NUMBERS_OK, FakeLLM, text
 from tests.test_new_cases import CASES, MY, OK, PUSH, grade
 
 
@@ -17,7 +17,7 @@ def setup(script, store=None):
 
 
 def new_case(c, llm, kind="strategy"):
-    llm.script = [text(json.dumps(CASES[kind])), OK]
+    llm.script = [text(json.dumps(CASES[kind])), *([NUMBERS_OK] if kind == "strategy" else []), OK]
     return c.post(f"/api/learners/a/practice/case?kind={kind}").json()["scenario_id"]
 
 
@@ -79,7 +79,7 @@ def test_daily_cap_blank_and_long_questions_and_someone_elses_case(monkeypatch):
     assert c.post("/api/learners/a/coach", json={"text": "hi"}).status_code == 200
     assert c.post("/api/learners/a/coach", json={"text": "again"}).status_code == 429
     assert c.get("/api/learners/a/coach").json()["left_today"] == 0
-    llm.script = [text(json.dumps(CASES["strategy"])), OK]
+    llm.script = [text(json.dumps(CASES["strategy"])), NUMBERS_OK, OK]
     sid = c.post("/api/learners/b/practice/case?kind=strategy").json()["scenario_id"]
     assert c.post("/api/learners/a/coach", json={"text": "peek", "sid": sid}).status_code in (404, 429)
     monkeypatch.setenv("COACH_DAILY_CAP", "5")

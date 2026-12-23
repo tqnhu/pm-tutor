@@ -83,7 +83,8 @@ def test_every_text_kind_and_the_interview_are_served_from_the_pool_with_no_mode
     text = lambda t: {"stop_reason": "end_turn", "content": [{"type": "text", "text": t}]}
     ok = text(json.dumps({"verified": True, "notes": "ok"}))
     for kind, case in TEXT_CASES.items():
-        c, store, llm = setup([text(json.dumps(case)), ok])
+        numbers = [text(json.dumps({"checks": [], "consistent": True, "mismatch": ""}))] if kind == "strategy" else []
+        c, store, llm = setup([text(json.dumps(case)), *numbers, ok])
         first = c.post(f"/api/learners/a/practice/case?kind={kind}").json()
         llm.script = []  # a second learner must not need the model
         again = c.post(f"/api/learners/b/practice/case?kind={kind}")
@@ -101,7 +102,8 @@ def test_fill_all_tops_up_every_case_type_and_the_cli_can_pick_one():
     n = iter(range(100))
     def one(kind):
         case = {**TEXT_CASES[kind], "title": f"{kind} {next(n)}"}
-        return [text(json.dumps(case)), ok]
+        numbers = [text(json.dumps({"checks": [], "consistent": True, "mismatch": ""}))] if kind == "strategy" else []
+        return [text(json.dumps(case)), *numbers, ok]
     steps = [s for kind in ("strategy", "prd") for _ in range(3) for s in one(kind)]  # 1 case per difficulty, kinds in order
     store = MemoryStore()
     added = fill_all(store, FakeLLM(steps), target=1, kinds=("strategy", "prd"), say=lambda *_: None)
@@ -141,7 +143,8 @@ def test_fill_waits_and_carries_on_when_the_model_service_errors(monkeypatch):
                 raise RuntimeError("503 UNAVAILABLE")
             return super().create(**kw)
     case = {**TEXT_CASES["strategy"], "title": "After the error"}
-    llm = Flaky([text(json.dumps(case)), text(json.dumps({"verified": True, "notes": "ok"}))])
+    llm = Flaky([text(json.dumps(case)), text(json.dumps({"checks": [], "consistent": True, "mismatch": ""})),
+                   text(json.dumps({"verified": True, "notes": "ok"}))])
     store, said = MemoryStore(), []
     assert fill(store, llm, target=1, kind="strategy", difficulties=("easy",), say=said.append) == {"easy": 1}
     assert any("RuntimeError" in m for m in said)

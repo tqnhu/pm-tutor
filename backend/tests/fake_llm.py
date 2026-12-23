@@ -14,6 +14,9 @@ def text(t):
     return {"stop_reason": "end_turn", "content": [{"type": "text", "text": t}]}
 
 
+NUMBERS_OK = text('{"checks": [], "consistent": true, "mismatch": ""}')
+
+
 class FakeLLM:
     def __init__(self, script):
         self.script = list(script)
