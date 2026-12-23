@@ -79,7 +79,7 @@ What the learner does, sees and keeps.
 | --- | --- | --- | ---: |
 | 🟩 **BUILT** | **Coach dock** | A collapsible coach beside cases, feedback and the interview plan: a nudge, then an explanation; locked until graded conversations are scored; 20 messages a day |  |
 | 🟩 **BUILT** | **Quote-backed grading** | Every score quotes the learner's own words |  |
-| 🟩 **BUILT** | **Automated tests** | 140 backend and 177 web, run against a scripted model; plus an evaluation set for the grader and verifier (not yet run on the real model) |  |
+| 🟩 **BUILT** | **Automated tests** | 148 backend and 177 web, run against a scripted model; plus an evaluation set for the grader and verifier (not yet run on the real model) |  |
 | 🟩 **BUILT** | **Newest-first grade reads** | Grades are listed newest first with a limit, so History and Progress stay fast as practice history grows |  |
 | 🟩 **BUILT** | **Web tests in CI** | CI now runs the backend tests, the web tests and the web build on every push |  |
 | 🟩 **BUILT** | **Test Firestore chat save and restore** | Passes on the Firestore emulator, with the other store tests |  |
@@ -228,14 +228,14 @@ What it runs on and how it is checked.
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
-| 🟩 **BUILT** | **Automated tests** | 140 backend and 177 web, run against a scripted model; plus an evaluation set for the grader and verifier (not yet run on the real model) |  |
+| 🟩 **BUILT** | **Automated tests** | 148 backend and 177 web, run against a scripted model; plus an evaluation set for the grader and verifier (not yet run on the real model) |  |
 | 🟩 **BUILT** | **Web tests in CI** | CI now runs the backend tests, the web tests and the web build on every push |  |
 | 🟩 **BUILT** | **Test Firestore chat save and restore** | Passes on the Firestore emulator, with the other store tests |  |
 | ⬜ **LATER** | **Vertex AI evaluation** | Test the grader and verifier prompts | 10 |
 
 ## Plans for upcoming items
 
-### Cloud Tasks or Pub/Sub (rank 16)
+### Cloud Tasks or Pub/Sub (rank 13)
 
 Code written and tested locally, not deployed. The job moved off the request is writing new cases for the pool. A learner takes a pooled case when one is free; otherwise the case is written and verified while they wait.
 

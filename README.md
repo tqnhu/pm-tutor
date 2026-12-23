@@ -26,7 +26,7 @@ Phone or laptop browser
 # API
 cd backend && python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
-pytest                                   # 138 tests, no model calls
+pytest                                   # 148 tests, no model calls
 # With the store tests on Firestore too, with the emulator running: firebase emulators:start --only firestore --project demo-test
 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 pytest
 uvicorn pm_tutor.api:app --reload        # http://localhost:8000
@@ -45,7 +45,7 @@ The skill map and today's pick work without a model. "Start practice" calls the 
 | HTTP API: skills, today, chat, practice case/ask/submit, history, activity, progress, goal, mock interview (start, answer, finish), end | Built and tested |
 | Web (phone and desktop, Butter Hatch): Today, Practice with pause/resume timer, Feedback, customer discovery, Interview prep, Mock interview, Progress, History, weekly and monthly review, goal setup, revising a written answer from its feedback | Built |
 | Sync between devices: unfinished cases, drafts, timer, mock interviews | Live; storage tests run on the Firestore emulator |
-| Automated tests | 140 backend (more with the Firestore emulator), 177 web; CI runs without the emulator |
+| Automated tests | 148 backend (more with the Firestore emulator), 177 web; CI runs without the emulator |
 | Sign-in: Google through Firebase Authentication; the API checks the token and serves only that learner | Built; on only when `FIREBASE_PROJECT_ID` is set |
 | Model backends: Gemini API key, Gemini on Vertex AI | Built; default `gemini-3.5-flash` |
 | Google Cloud: Cloud Run, Firestore, BigQuery event copy | Deployed; the one backend and database |
@@ -76,6 +76,8 @@ gcloud auth login
 PROJECT=my-project REGION=europe-west1 ./deploy/setup.sh        # once
 FIREBASE_API_KEY=<web api key> PROJECT=my-project ./deploy/deploy.sh   # TUTOR_MODEL defaults to gemini-3.5-flash; set it to keep another model
 ```
+
+**Case pool.** `deploy.sh` also sets up a daily fill (a Cloud Run job started by Cloud Scheduler; change the time with `POOL_SCHEDULE`, in UTC) and points the app at the Cloud Tasks queue that writes one more case when a learner runs short. Re-run `setup.sh` once before this first deploy: it enables both services and creates the queue. The app queues nothing unless `PM_TUTOR_TASKS_QUEUE`, `PM_TUTOR_TASKS_URL` and `PM_TUTOR_TASKS_SA` are set. Both use model quota.
 
 Set `LLM_BACKEND=gemini-vertex` to call Gemini on Vertex AI with the service account instead of a key. It needs a paid (not free-trial) billing account; with a trial account Vertex answers 403.
 Free-tier Gemini inputs may be used by Google to improve its products, so use a billed key before real learners rely on it. Set a billing budget alert.
