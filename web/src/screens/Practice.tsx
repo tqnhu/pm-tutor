@@ -10,7 +10,7 @@ import { useCoach } from "../coach/Coach";
 import useIsDesktop from "../layout/useIsDesktop";
 import CaseDesktop from "../layout/desktop/Case";
 import CasePhone from "../layout/phone/Case";
-import { pull, readLocal, Synced, useSync, push, writeLocal, type Note } from "../sync";
+import { pull, readLocal, Synced, useSync, writeLocal, type Note } from "../sync";
 
 export type Saved = { case: Case; picks: string[]; why: string; parts?: string[]; startedAt: number; elapsed?: number; paused?: boolean; auto?: boolean; chat: { q: string; a: string }[]; left: number; summarising: boolean } & Synced;
 const SYNCED = ["picks", "why", "parts", "summarising", "startedAt", "elapsed", "paused", "auto"];
@@ -65,9 +65,6 @@ export default function Practice({ goList, kind, onResult }: { goList: () => voi
   const timer = useClock(revision ? null : state, // a revision is not timed
     (c) => update({ startedAt: c.startedAt, elapsed: c.elapsed, paused: c.paused, auto: c.auto }), !result, LEARNER, seenKey);
   const started = useRef(false);
-  // The feedback a revision started from, and the unsent revision when the learner steps back to it.
-  const [from, setFrom] = useState<{ state: Saved; result: Result; time: TimeUsed | null } | null>(null);
-  const stash = useRef<Saved | null>(null);
   const [reviseErr, setReviseErr] = useState("");
   const [revising, setRevising] = useState(false);
   useCoach(state ? { sid: state.case.scenario_id, phase: result ? "feedback" : "case", label: state.case.public.title ?? KIND_NAME[state.case.type],
@@ -76,7 +73,7 @@ export default function Practice({ goList, kind, onResult }: { goList: () => voi
   const adopt = (n: Note) => { setState(load()); if (n) setNote(n); };
   useSync(kind, state, !result && busy === "", adopt);
   const begin = async () => {
-    setBusy("case"); setErr(""); setResult(null); setNote(""); setFrom(null); stash.current = null; setReviseErr("");
+    setBusy("case"); setErr(""); setResult(null); setNote(""); setReviseErr("");
     try {
       const s = fresh(await newCase(kind));
       save(s); setState(s);
@@ -103,21 +100,13 @@ export default function Practice({ goList, kind, onResult }: { goList: () => voi
     if (!state || !result) return;
     setRevising(true); setReviseErr("");
     try {
-      const s = stash.current ?? await reviseCase(state.case.scenario_id).then((c): Saved => (
-        { ...fresh(c), picks: state.picks, why: state.why, parts: state.parts, dirty: true }));
-      stash.current = null;
-      setFrom({ state, result, time: from?.state === state ? from.time : time });
+      const c = await reviseCase(state.case.scenario_id);
+      const s: Saved = { ...fresh(c), picks: state.picks, why: state.why, parts: state.parts, dirty: true };
       save(s); setState(s); setResult(null); setErr("");
       window.scrollTo?.(0, 0);
     } catch (e) { setReviseErr((e as Error).message); } finally { setRevising(false); }
   };
-  const backToFeedback = () => {
-    if (!from) return;
-    void push(kind); // the unsent revision is kept, here and for another device
-    stash.current = state; setState(from.state); setResult(from.result);
-  };
-
-  if (result && state) return <Feedback onRevise={revise} revising={revising} reviseErr={reviseErr} answer={answerOf(state)} result={result} metrics={state.case.public.metrics} items={state.case.public.items ?? []} time={from && state === from.state ? from.time : time} onNext={() => { save(null); setState(null); setResult(null); started.current = true; void begin(); }} onDone={() => { save(null); setState(null); setResult(null); goList(); }} />;
+  if (result && state) return <Feedback onRevise={revise} revising={revising} reviseErr={reviseErr} answer={answerOf(state)} result={result} metrics={state.case.public.metrics} items={state.case.public.items ?? []} time={time} onNext={() => { save(null); setState(null); setResult(null); started.current = true; void begin(); }} onDone={() => { save(null); setState(null); setResult(null); goList(); }} />;
   if (!state && note === "gone" && !busy && !err) return <><Title title="Practice" /><p className="note3" role="status">This case was finished or closed on your other device.</p><button className="btn" onClick={begin}>Write a new case</button></>;
   if (busy === "check") return <p className="aside">Loading…</p>;
   if (busy === "case" || (!state && !err)) return <><Title title="Writing your case" sub="Checking it reads fairly before you see it. About 20 seconds." /><div className="sheet" aria-busy="true"><Bar pct={35} /></div></>;
@@ -150,7 +139,7 @@ export default function Practice({ goList, kind, onResult }: { goList: () => voi
 
   const timerRow = <>
     {note === "updated" && <p className="note3" role="status">Updated with what you did on your other device.</p>}
-    {revision && from && <div className="revtop"><button type="button" className="link backlink" onClick={backToFeedback}>&larr; Back to feedback</button></div>}
+    {revision && <div className="revtop"><button type="button" className="link backlink" onClick={goList}>&larr; Back to practice</button></div>}
     {state.case.retake && <p className="note3" role="note"><b>Retake, attempt {state.case.retake.attempt_no}.</b> It will not change your mastery or review dates. The answer key stays hidden until you submit.</p>}
     {!revision && <Timer label={`${KIND_NAME[state.case.type]} · ${state.case.difficulty}`} secs={timer.secs} suggestedMin={suggestedFor(state.case.type)}
       paused={timer.paused} auto={timer.auto} stopped={timer.stopped} off={timer.off} onToggle={timer.toggle} onOff={timer.setOff} />}</>;
