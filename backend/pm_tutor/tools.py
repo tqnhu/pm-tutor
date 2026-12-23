@@ -388,7 +388,7 @@ class Tools:
         elif sc["type"] == "pushback":
             verdict = ask_json(self.llm, PUSHBACK_CHECK_SYSTEM, json.dumps(
                 {"public": sc["public"], "private": sc["private"]}))
-        elif sc["type"] in ("strategy", "prd", "critique"):
+        elif sc["type"] in ("strategy", "prd", "critique", "metrics"):
             verdict = ask_json(self.llm, REVIEW_SYSTEM, json.dumps(
                 {"kind": sc["type"], "public": sc["public"], "private": sc["private"]}))
         else:

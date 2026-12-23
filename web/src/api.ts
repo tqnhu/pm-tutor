@@ -1,10 +1,11 @@
 /** Case types that are one written answer. Stakeholder pushback is a conversation, so it is listed apart. */
-export type Kind = "prioritization" | "interview" | "strategy" | "prd" | "critique";
+export type Kind = "prioritization" | "interview" | "strategy" | "prd" | "critique" | "metrics";
 export type PracticeKind = Kind | "pushback";
 export const PRACTICE_KINDS: { id: PracticeKind; label: string }[] = [
   { id: "prioritization", label: "Prioritization" }, { id: "interview", label: "Customer interview" },
   { id: "strategy", label: "Strategy" }, { id: "prd", label: "Write a PRD" },
-  { id: "critique", label: "Spot the flaw" }, { id: "pushback", label: "Stakeholder pushback" }];
+  { id: "critique", label: "Spot the flaw" }, { id: "metrics", label: "Metrics and success" },
+  { id: "pushback", label: "Stakeholder pushback" }];
 export type Skill = { id: string; name: string; group: string; mastery: number; due: boolean; interview_only: boolean; kind: PracticeKind | "mock";
   evidence: number; last_practiced: string | null; next_review: string | null };
 export type Today = { pick: Skill; due: Skill[]; has_goal: boolean };
@@ -32,7 +33,7 @@ export async function chat(text: string): Promise<string> {
 export type Item = { id: string; name: string; detail: string };
 export type Case = { scenario_id: string; type: Kind; focus_skill: string; difficulty: string;
   public: { title: string; context?: string; items?: Item[]; situation?: string; persona_intro?: string;
-    question?: string; request?: string; intro?: string; artifact?: string };
+    question?: string; request?: string; intro?: string; artifact?: string; change?: string };
   retake?: { of: string; attempt_no: number; title: string }; version?: number };
 export type Score = { skill: string; name: string; score: number; quote: string; reason: string; before: number; first?: boolean; after: number; next_review_in_days: number };
 export type Result = { type: Kind; feedback: string; scores: Score[];

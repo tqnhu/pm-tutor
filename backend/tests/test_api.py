@@ -17,12 +17,12 @@ def test_health():
 
 def test_skills_lists_all_with_groups():
     rows = client().get("/api/learners/a/skills").json()["skills"]
-    assert len(rows) == 24
+    assert len(rows) == 27
     assert {r["group"] for r in rows} == {"Prioritization", "Customer discovery", "Interview preparation", "Strategy",
-                                          "Writing a PRD", "Spot the flaw", "Stakeholders"}
+                                          "Writing a PRD", "Spot the flaw", "Stakeholders", "Metrics and success"}
     kinds = {r["id"].split(".")[0]: r["kind"] for r in rows}
     assert kinds == {"prio": "prioritization", "disc": "interview", "int": "mock", "str": "strategy",
-                     "prd": "prd", "crit": "critique", "stk": "pushback"}
+                     "prd": "prd", "crit": "critique", "stk": "pushback", "met": "metrics"}
     assert all(r["mastery"] == 30 for r in rows)
 
 
@@ -336,7 +336,7 @@ def test_progress_and_history_are_empty_for_a_new_learner():
     c = client()
     assert c.get("/api/learners/a/history").json() == {"sessions": []}
     p = c.get("/api/learners/a/progress").json()
-    assert p["sessions_30d"] == 0 and p["strongest"] is None and len(p["skills"]) == 24
+    assert p["sessions_30d"] == 0 and p["strongest"] is None and len(p["skills"]) == 27
 
 
 def test_sample_case_is_graded_once_signed_in_and_counts_as_a_session():

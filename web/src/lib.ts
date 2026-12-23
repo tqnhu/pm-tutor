@@ -30,8 +30,9 @@ export function plateaued(avgs: number[]): boolean {
 
 export type PlanDay = { date: Date; label: string; note: string; kind: "mock" | "skill" | "rest" | "review" | "day"; today: boolean; mock?: MockKind };
 
-/** Interview skills with a better home than a behavioral mock. */
-const MOCK_FOR: Record<string, MockKind> = { "int.product_sense": "product_sense" };
+/** Skills with a better home than a behavioral mock. */
+const MOCK_FOR: Record<string, MockKind> = {
+  "int.product_sense": "product_sense", "met.primary_metric": "metrics", "met.guardrail": "metrics", "met.proof_wrong": "metrics" };
 const SKILL_DROPS_AT = 80; // above this a skill is strong enough to leave out of the plan
 
 /** A countdown that follows the learner's scores. Due skills come first, then the weakest; skills already above

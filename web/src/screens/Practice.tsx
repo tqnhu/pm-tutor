@@ -5,7 +5,7 @@ import Timer from "../components/Timer";
 import { suggestedFor, useClock } from "../timer";
 import Discovery from "./Discovery";
 import Feedback from "./Feedback";
-import Written, { KIND_NAME, prdAnswer } from "./Written";
+import Written, { BOXES, boxedAnswer, KIND_NAME } from "./Written";
 import { useCoach } from "../coach/Coach";
 import useIsDesktop from "../layout/useIsDesktop";
 import CaseDesktop from "../layout/desktop/Case";
@@ -34,12 +34,12 @@ export const seedRetake = (c: Case) => {
   writeLocal(c.type, fresh(c));
 };
 const fresh = (c: Case): Saved => ({ case: c, picks: [], why: "", startedAt: Date.now(), chat: [], left: 10, summarising: false, rev: c.version });
-const PRD_BLANK = ["", "", "", ""];
 const LOCK = "The coach opens again after your score, so the exercise stays fair.";
 const draftOf = (s: Saved): string => {
   const t = s.case.type, items = s.case.public.items ?? [];
   if (t === "prioritization") return `${s.picks.map((p, i) => `${i + 1}. ${items.find((x) => x.id === p)?.name ?? p}`).join("\n")}\n${s.why}`.trim();
-  return t === "prd" ? prdAnswer(s.parts ?? []) : t === "interview" ? "" : s.why;
+  const boxes = BOXES[t];
+  return boxes ? boxedAnswer(boxes, s.parts ?? []) : t === "interview" ? "" : s.why;
 };
 
 const answerOf = (s: Saved): string => (s.case.type === "interview" ? s.why : draftOf(s));
@@ -129,14 +129,14 @@ export default function Practice({ goList, kind, onResult }: { goList: () => voi
     {timerRow}
     <Discovery state={state} update={update} busy={busy === "submit"} err={err} setErr={setErr} send={send} /></>;
 
-  if (state.case.type === "strategy" || state.case.type === "prd" || state.case.type === "critique") {
-    const t = state.case.type, parts = state.parts ?? [];
+  if (state.case.type === "strategy" || state.case.type === "prd" || state.case.type === "critique" || state.case.type === "metrics") {
+    const t = state.case.type, parts = state.parts ?? [], boxes = BOXES[t];
     return <>
       {timerRow}
       <Written kind={t} c={state.case} text={why} parts={parts} busy={busy === "submit"} err={err}
         setText={(v) => update({ why: v })}
-        setPart={(i, v) => update({ parts: PRD_BLANK.map((_, j) => (j === i ? v : parts[j] ?? "")) })}
-        submit={() => send(t === "prd" ? prdAnswer(parts) : why.trim())} />
+        setPart={(i, v) => update({ parts: (boxes ?? []).map((_, j) => (j === i ? v : parts[j] ?? "")) })}
+        submit={() => send(boxes ? boxedAnswer(boxes, parts) : why.trim())} />
     </>;
   }
 

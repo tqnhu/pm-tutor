@@ -4,17 +4,17 @@ Dec 19, 2026 · updated Dec 23, 2026 · @Nhu
 
 ## Scope
 
-The tutor teaches product management through scenario practice that adapts to each learner. Six kinds of practice exist today: prioritization, customer interview, strategy, PRD, spot-the-flaw (critique) and stakeholder pushback, plus mock job interviews for learners with an interview goal.
+The tutor teaches product management through scenario practice that adapts to each learner. Seven kinds of practice exist today: prioritization, customer interview, strategy, PRD, spot-the-flaw (critique), metrics and success cases, and stakeholder pushback, plus mock job interviews for learners with an interview goal.
 
 Each learner message starts one pass of an agent loop: the model reads the learner’s state, picks an activity, generates or grades a scenario, updates the learner model, then replies. A verifier re-solves every generated scenario before the learner sees it.
 
-- **Built:** the six practice kinds and mock interviews, a command-line interface, a React web app (phone and desktop layouts) and HTTP API, Google sign-in, retakes of past cases, a shared case pool, Firestore as the main store (an in-memory store serves local runs), sync of unfinished work between devices, Gemini for model calls (API key by default, Vertex AI optional).
-- **Not built:** connectors to real company data, metrics skills, course uploads.
+- **Built:** the seven practice kinds and mock interviews, a command-line interface, a React web app (phone and desktop layouts) and HTTP API, Google sign-in, retakes of past cases, a shared case pool, Firestore as the main store (an in-memory store serves local runs), sync of unfinished work between devices, Gemini for model calls (API key by default, Vertex AI optional).
+- **Not built:** connectors to real company data, course uploads.
 - **Proposed success test:** after 20 sessions, you judge the feedback useful on real work, and the automated grader lands within 1 point (on a 5-point scale) of your own scores on a set of 20 answers.
 
 ## Skill map
 
-The learner model tracks 24 sub-skills in seven areas, each small enough to practice in one scenario. All seven are active (metrics, from the original plan, is not built); the ids and labels live in `backend/pm_tutor/skills.py`.
+The learner model tracks 27 sub-skills in eight areas, each small enough to practice in one scenario. All eight are active; the ids and labels live in `backend/pm_tutor/skills.py`.
 
 | Skill area | Sub-skills (ids used in the code) | Practiced in |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ The learner model tracks 24 sub-skills in seven areas, each small enough to prac
 | PRD writing | `prd.problem_first`, `prd.non_goals`, `prd.success_measure` | PRD case |
 | Critique | `crit.finds_flaws`, `crit.explains_impact`, `crit.proposes_fix` | Spot-the-flaw case |
 | Stakeholders | `stk.listens_first`, `stk.holds_with_evidence`, `stk.explicit_tradeoff` | Stakeholder pushback |
-| Metrics | none yet | Not built |
+| Metrics and success | `met.primary_metric`, `met.guardrail`, `met.proof_wrong` | Metrics case |
 
 Each sub-skill holds a mastery estimate between 0 and 1, updated by a fixed rule (see Firestore schema), not by the model’s judgment. The model supplies evidence, the code computes the number.
 
@@ -54,6 +54,16 @@ The learner interviews a simulated customer persona over up to 10 turns, then wr
 | Avoids leading | `disc.avoid_leading` | No question suggests the answer or pitches a solution | Several questions embed the learner’s own hypothesis |
 | Follow-up | `disc.follow_up` | Digs into specific events, asks “what happened next” | Moves on after each first answer |
 | Problem vs solution | `disc.problem_vs_solution` | Summary states the underlying problem, backed by what the persona said | Summary restates the feature the customer asked for |
+
+### Metrics and success scenario
+
+The learner gets a product, a few current numbers and a change that is about to ship, then fills three boxes: primary metric, guardrail, and what would prove them wrong.
+
+| Criterion | Sub-skill | Score 5 | Score 1 |
+| --- | --- | --- | --- |
+| Metric that matters | `met.primary_metric` | One metric for the behaviour the change should move: what is counted, for whom, over what time | Several metrics with none first, or a vanity count such as clicks |
+| Guardrail | `met.guardrail` | Something the change could plausibly make worse, and the level at which to act | No guardrail, or one the change could not affect |
+| Proof you are wrong | `met.proof_wrong` | A result and a date, stated in advance, that would count as failure, and what happens then | Describes only success |
 
 ### Mock interview scenario
 
@@ -97,7 +107,7 @@ For a graded criterion with score *s* from 1 to 5, the normalized score is *x = 
 
 Writing and verifying a case costs three or more model calls. `new_case` first asks the store for a verified case this learner has not had (`pool_take`: least served first) and copies it into a scenario the learner owns, with no model call. If the pool has nothing it writes a case as before and shares it (`pool_add`), so the pool also fills from live use.
 
-Pooled kinds (`POOLED_KINDS` in `practice.py`): prioritization, customer interview, strategy, PRD and spot-the-flaw, each at easy, medium and hard. Mock interviews and stakeholder pushback are written per learner and never pooled.
+Pooled kinds (`POOLED_KINDS` in `practice.py`): prioritization, customer interview, strategy, PRD, spot-the-flaw and metrics, each at easy, medium and hard. Mock interviews and stakeholder pushback are written per learner and never pooled.
 
 Fill it ahead of time with `python -m pm_tutor.pool --target 10` (every kind and difficulty), or `--kind prd --kind critique` for some. `fill_all` returns what it added per kind and difficulty. A fill carries on when the model service errors (a 429 or 503): it prints a waiting line and sleeps at least 30 seconds before trying again. On the Gemini free tier use `--pause 14`: the limit is 15 requests a minute and each case takes about three calls.
 
@@ -110,7 +120,7 @@ Status on Dec 21, 2026: the Firestore index is live and was checked with a count
 A learner can redo any graded case from History. The rules:
 
 - A retake never counts toward mastery. The grade is written with `counts_for_mastery=false`, and mastery, evidence counts and review dates stay as they were.
-- `retake()` in `practice.py` clones a verified, graded case with no model call. It works for the written kinds (prioritization, strategy, PRD, spot-the-flaw) and customer interviews; mock interviews and pushback cannot be retaken (422).
+- `retake()` in `practice.py` clones a verified, graded case with no model call. It works for the written kinds (prioritization, strategy, PRD, spot-the-flaw, metrics) and customer interviews; mock interviews and pushback cannot be retaken (422).
 - The root scenario keeps an `attempts` list: `{no, grade_id, scenario_id, at, scores, avg, detail, purged}`. Legacy graded cases without a list get attempt 1 backfilled at the first retake.
 - Retention: attempt 1 and the latest three are kept in full. Older attempts keep only their scores: the grade and cloned scenario are deleted and the entry is marked `purged`. The prune is idempotent and retried on the next retake if a delete fails.
 - Cap of 25 attempts per case (409, "Try a new case"). The app suggests a new case when the last three scores are within 0.5 after at least four attempts.
@@ -215,10 +225,10 @@ The tutor’s quality on a real model is still the open question: the tests use 
 | Phase | Item | State |
 | --- | --- | --- |
 | Built | Mastery tracking, spaced review dates | Tested with a fake model |
-| Built | Six practice kinds, mock interviews, quote-backed grading | Tested with a fake model |
+| Built | Seven practice kinds, mock interviews, quote-backed grading | Tested with a fake model |
 | Built | Goal and countdown plan, coach dock, timer, voice in mocks and pushback | On screen |
 | Built | Retakes with first-and-latest-three retention, gains on Progress | Live on Cloud Run |
-| Built | Case pool for five kinds | Prioritization filled; the other four being filled |
+| Built | Case pool for six kinds | Prioritization filled; metrics not filled yet |
 | Built | HTTP API, web app, Google sign-in, Cloud Run, Vercel, BigQuery event copy | Deployed |
 | Built | Sync between devices, one Firestore backend | Live |
 | Built | Desktop layout with a sidebar, kept apart from the phone design | Merged; live on Vercel |
