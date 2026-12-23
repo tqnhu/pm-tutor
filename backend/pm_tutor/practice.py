@@ -9,7 +9,7 @@ import logging
 
 from . import work
 from .llm import ask_json
-from .skills import CHAT_TYPES, MAX_MOCK_ANSWERS, MAX_PUSHBACK_REPLIES, MOCK_KINDS, RUBRICS, SKILLS, review_days
+from .skills import CHAT_TYPES, COMPANY_STYLES, MAX_MOCK_ANSWERS, MAX_PUSHBACK_REPLIES, MOCK_KINDS, RUBRICS, SKILLS, review_days
 from .store import now
 from .tools import ToolError, Tools
 
@@ -400,9 +400,10 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
 
 MOCK_SYSTEM = (
     "You write one mock product-management job interview for a learner. Kind: {kind}. Role: {role}. "
-    "Difficulty: {difficulty}. The interviewer asks {n} questions in total; you write only the opening "
+    "Level: {level}. Company style: {style}. Difficulty: {difficulty}. The interviewer asks {n} questions in total; you write only the opening "
     "question, which must be answerable from the learner's own experience or reasoning, with no hidden "
     "information. 'setting' is one or two sentences describing the company and who is interviewing. "
+    "The company is invented and fits the company style, and so do the question and what counts as a strong answer. "
     "'private' is for the interviewer only: concrete things a strong answer would contain, and three "
     "follow-up ideas that probe deeper or challenge the answer.\n"
     'JSON: {{"setting": str, "opening_question": str, "private": str}}'
@@ -417,18 +418,23 @@ def new_mock(tools: Tools, llm, kind: str) -> dict:
     goal = learner.get("goal") or {}
     role = (goal.get("role") or "Product manager").strip()
     level = (goal.get("level") or "").strip()
+    style = (goal.get("company_style") or "").strip()[:80]
     mastery = min(learner["skills"][k]["mastery"] for k in RUBRICS["mock_interview"])
     difficulty = "easy" if mastery < 0.4 else "medium" if mastery < 0.7 else "hard"
     notes = ""
     for _ in range(2):
         prompt = "Write the interview." + (f" Your previous attempt failed review: {notes}. Fix that." if notes else "")
         try:
-            raw = ask_json(llm, MOCK_SYSTEM.format(kind=kind, role=role, difficulty=difficulty, n=MAX_MOCK_ANSWERS),
+            raw = ask_json(llm, MOCK_SYSTEM.format(kind=kind, role=role, level=level or "not stated",
+                                                  style=COMPANY_STYLES.get(style, style) or "not stated",
+                                                  difficulty=difficulty, n=MAX_MOCK_ANSWERS),
                            prompt, max_tokens=1500)
             if not all(str(raw.get(f, "")).strip() for f in ("setting", "opening_question", "private")):
                 raise ValueError("setting, opening_question and private are all required")
             public = {"kind": kind, "role": role, "level": level, "setting": str(raw["setting"]).strip(),
                       "opening_question": str(raw["opening_question"]).strip()}
+            if style:
+                public["company_style"] = style
             made = tools.call("create_scenario", {"type": "mock_interview", "skills": list(RUBRICS["mock_interview"]),
                                                   "public": public, "private": {"notes": str(raw["private"]).strip()}})
             if "error" in made:

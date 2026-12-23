@@ -24,7 +24,24 @@ describe("GoalForm", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save goal" }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
     expect(calls).toHaveLength(1);
-    expect(calls[0].body).toEqual({ role: "Senior PM", level: "Senior", interview_date: "2027-01-09", focus: "interview", days: [0, 1, 2, 3, 4], minutes: 20 });
+    expect(calls[0].body).toEqual({ role: "Senior PM", level: "Senior", company_style: "", interview_date: "2027-01-09", focus: "interview", days: [0, 1, 2, 3, 4], minutes: 20 });
+  });
+
+  it("sends the chosen company style and keeps a saved one when editing", async () => {
+    const calls = stubApi({ "PUT /goal$": saved });
+    const a = render(<GoalForm onSaved={() => {}} />);
+    await userEvent.type(screen.getByLabelText("Role"), "PM");
+    await userEvent.click(screen.getByRole("button", { name: "Startup" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save goal" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].body).toMatchObject({ company_style: "Startup" });
+    a.unmount();
+    // a style set some other way, such as through the chat tutor, shows as its own choice and survives a save
+    render(<GoalForm initial={{ ...saved.goal, company_style: "Fintech" }} onSaved={() => {}} />);
+    expect(screen.getByRole("button", { name: "Fintech" }).getAttribute("aria-pressed")).toBe("true");
+    await userEvent.click(screen.getByRole("button", { name: "Save goal" }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1].body).toMatchObject({ company_style: "Fintech" });
   });
 
   it("shows the server's reason and does not report saved when it is refused", async () => {

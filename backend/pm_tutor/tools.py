@@ -48,7 +48,8 @@ MOCK_CHECK_SYSTEM = (
     "answered from the learner's own experience or reasoning without hidden information, "
     "(b) the private notes list concrete things a strong answer would contain, "
     "(c) the follow-ups probe deeper or challenge the answer rather than repeat the opening question, and "
-    "(d) the public part does not leak the private notes. "
+    "(d) the public part does not leak the private notes, and "
+    "(e) if a company_style is given, the setting and question fit that kind of company. "
     'JSON: {"verified": bool, "notes": str}'
 )
 REVIEW_SYSTEM = (
@@ -113,7 +114,7 @@ SCHEMAS = [
                 "role": {"type": "string"},
                 "interview_date": {"type": "string", "description": "YYYY-MM-DD"},
                 "level": {"type": "string"},
-                "company_style": {"type": "string"},
+                "company_style": {"type": "string", "description": "Big tech, Startup, B2B enterprise or Consumer"},
                 "clear": {"type": "boolean"},
             },
         },
@@ -441,6 +442,7 @@ class Tools:
         else:
             system = INTERVIEWER_SYSTEM.format(private=json.dumps(sc["private"]))
             payload = {"role": pub.get("role"), "level": pub.get("level"), "kind": pub.get("kind"),
+                       "company_style": pub.get("company_style"),
                        "exchange_so_far": [{"interviewer": e["q"], "candidate": e["a"]} for e in transcript]}
         resp = self.llm.create(system=system, messages=[{"role": "user", "content": json.dumps(payload)}], max_tokens=200)
         follow = "".join(b["text"] for b in resp["content"] if b["type"] == "text").strip()

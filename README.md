@@ -3,7 +3,7 @@
 An adaptive tutor for adult learners who want to get better at product management: practice cases, feedback scored against a rubric, a skill map that schedules reviews, and interview preparation with mock interviews.
 
 - `backend/`: Python agent loop (nine tools, a learner model, quote-validated grading) and a FastAPI app. Firestore is the main store; an in-memory store serves local runs. The model is Gemini, through a free API key or Vertex AI.
-- `web/`: mobile-first React app in the Butter Hatch style.
+- `web/`: React app in the Butter Hatch style, with separate phone and desktop layouts.
 - [Architecture](#architecture): one backend on Cloud Run, one database in Firestore.
 - `design/tokens.json`: the one place theme values live. See `design/DESIGN.md`. The roadmap is in `docs/ROADMAP.md`.
 
@@ -26,8 +26,8 @@ Phone or laptop browser
 # API
 cd backend && python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
-pytest                                   # 111 tests, no model calls
-# The same tests on Firestore too (139), with the emulator running: firebase emulators:start --only firestore --project demo-test
+pytest                                   # 114 tests, no model calls
+# With the store tests on Firestore too, with the emulator running: firebase emulators:start --only firestore --project demo-test
 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 pytest
 uvicorn pm_tutor.api:app --reload        # http://localhost:8000
 
@@ -43,15 +43,15 @@ The skill map and today's pick work without a model. "Start practice" calls the 
 | --- | --- |
 | Agent loop, tools, learner model, interview prep | Built; tested with a fake model |
 | HTTP API: skills, today, chat, practice case/ask/submit, history, progress, goal, mock interview (start, answer, finish), end | Built and tested |
-| Web (phone-width, Butter Hatch): Practice with pause/resume timer, Feedback, customer discovery, Interview prep, Mock interview, Progress, History, goal setup | Built |
+| Web (phone and desktop, Butter Hatch): Today, Practice with pause/resume timer, Feedback, customer discovery, Interview prep, Mock interview, Progress, History, goal setup | Built |
 | Sync between devices: unfinished cases, drafts, timer, mock interviews | Live; storage tests run on the Firestore emulator |
-| Automated tests | 111 backend (139 with the Firestore emulator), 139 web; CI runs without the emulator |
+| Automated tests | 114 backend (more with the Firestore emulator), 163 web; CI runs without the emulator |
 | Sign-in: Google through Firebase Authentication; the API checks the token and serves only that learner | Built; on only when `FIREBASE_PROJECT_ID` is set |
 | Model backends: Gemini API key, Gemini on Vertex AI | Built; default `gemini-3.5-flash` |
 | Google Cloud: Cloud Run, Firestore, BigQuery event copy | Deployed; the one backend and database |
 | Vercel | Deployed: web app only, `/api` forwarded to Cloud Run |
 | Streak, level and points | Not stored |
-| Desktop browser layout | Mockups only |
+| Desktop browser layout: from 900px wide, a sidebar and two-column screens | Built |
 
 Quality of the cases, interviewer follow-ups and grading against a real model has not been measured: the tests use a scripted fake model.
 
