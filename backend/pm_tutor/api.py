@@ -26,10 +26,10 @@ from .store import FirestoreStore, MemoryStore
 
 GROUPS = {"prio": "Prioritization", "disc": "Customer discovery", "int": "Interview preparation",
           "str": "Strategy", "prd": "Writing a PRD", "crit": "Spot the flaw", "stk": "Stakeholders",
-          "met": "Metrics and success"}
+          "met": "Metrics and success", "exp": "Reading experiments"}
 # Which Practice case type trains each skill group ("mock" skills are trained in Interview prep).
 KIND_BY_PREFIX = {"prio": "prioritization", "disc": "interview", "int": "mock", "str": "strategy",
-                  "prd": "prd", "crit": "critique", "stk": "pushback", "met": "metrics"}
+                  "prd": "prd", "crit": "critique", "stk": "pushback", "met": "metrics", "exp": "experiment"}
 
 
 SLOTS = (*KINDS, "pushback", "mock")
@@ -295,6 +295,13 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
     @app.get("/api/learners/{lid}/history", dependencies=[Depends(guard)])
     def history(lid: str):
         return {"sessions": cases(lid, graded_sessions(lid))[:50]}
+
+    @app.get("/api/learners/{lid}/activity", dependencies=[Depends(guard)])
+    def activity(lid: str):
+        """Every graded attempt as its date, case type and scores, for the weekly and monthly review. Unlike /history
+        it is not cut to 50 cases, and it carries no answers or feedback."""
+        return {"attempts": [{"at": a["at"], "type": c["type"], "first": a["no"] == 1, "scores": a["scores"]}
+                             for c in cases(lid, graded_sessions(lid)) for a in c["attempts"] if a["at"]]}
 
     @app.get("/api/learners/{lid}/progress", dependencies=[Depends(guard)])
     def progress(lid: str):

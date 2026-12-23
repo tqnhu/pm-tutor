@@ -29,7 +29,7 @@ class Judge:
 
 def test_harness_scores_a_sensible_judge_as_passing(tmp_path):
     golden = json.loads(run.GOLDEN.read_text())
-    llm = run.Metered(Judge())
+    llm = run.Metered(Judge(), min_gap=0)  # the pause is for the real model's rate limit
     g, v = run.run_grading(llm, golden, 2), run.run_verifier(llm, golden, 2)
     s = run.summarize(g, v)
     assert s["grading_pass_rate"] == 1.0

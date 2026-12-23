@@ -368,6 +368,38 @@ body:has(.pushfbtop) .back { display: none; }
 .weekdots .now i { outline: 2px solid var(--color-green); outline-offset: 2px; }
 .weekdots span { font-family: var(--font-serif); font-weight: 700; font-size: 13px; color: var(--color-secondary); }
 
+.weekdots .off i { border: 1.5px solid var(--color-hairline); }
+.weekdots .off.done i { background: var(--color-ink); border-color: var(--color-ink); }
+.weeksum { display: flex; flex-wrap: wrap; gap: 14px; font-size: 14px; font-weight: 600; border-top: 1px solid var(--color-hairline); padding-top: 10px; }
+.weeksum:empty { display: none; }
+.up { color: var(--color-green-text); }
+.down { color: var(--color-brick-text); }
+
+/* Weekly and monthly review */
+.rv h2 { margin: 0; font-size: 22px; }
+.rv ul { list-style: none; margin: 0; padding: 0; }
+.rvhead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.rvhead > span:last-child { font-size: 13px; color: var(--color-secondary); }
+.rvbig { font-size: 28px; }
+.rvrow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; min-height: 44px; padding: 8px 0; border-top: 1px solid var(--color-hairline); }
+.rvrow .serif { font-size: 17px; }
+.rvrow .meta { display: block; font-size: 13px; color: var(--color-secondary); }
+.rvrow .meta.none { color: var(--color-brick-text); }
+.rvrow > b { text-align: right; min-width: 56px; white-space: nowrap; }
+.rvrow .link { color: var(--color-green-text); }
+.rvstats { display: flex; gap: 8px; text-align: center; }
+.rvstats > div { flex: 1; }
+.rvstats b { display: block; font-size: 28px; }
+.rvstats span { font-size: 13px; color: var(--color-secondary); }
+.rvnav { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.rvnav button { width: var(--control-touch-min); height: var(--control-touch-min); flex: none; border-radius: 50%; border: 2px solid var(--color-ink); background: transparent; color: var(--color-ink); font: 700 18px var(--font-serif); cursor: pointer; }
+.rvnav button:disabled { opacity: .35; cursor: default; }
+.monthgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px 4px; list-style: none; margin: 0; padding: 0; text-align: center; }
+div.monthgrid { margin-bottom: 8px; font: 700 13px var(--font-serif); color: var(--color-secondary); }
+.monthgrid i { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 0 auto; border-radius: 50%; border: 1.5px solid var(--color-hairline); font-style: normal; font-weight: 600; font-size: 14px; color: var(--color-secondary); }
+.monthgrid .done i { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-sticker); }
+.monthgrid .now i { outline: 2px solid var(--color-green); outline-offset: 2px; }
+
 /* Practice: a five-step level for each skill */
 .kind > span:first-child { flex: 1; min-width: 0; }
 .lvls { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; border-top: 1px solid var(--color-hairline); padding-top: 8px; }
@@ -398,3 +430,36 @@ body:has(.pushfbtop) .back { display: none; }
   .drow { grid-template-columns: 124px minmax(0, 1fr); gap: 8px; padding: 4px 0; }
   .drow > b { font-size: 15px; }
 }
+
+/* Read an experiment: the results table, the agreed limits, the decision and the ranges in the answer key */
+.exptable { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14px; font-variant-numeric: tabular-nums; }
+.exptable th, .exptable td { padding: 10px 4px; text-align: right; vertical-align: top; border-bottom: 1px solid var(--color-hairline); overflow-wrap: break-word; }
+.exptable th:first-child { width: 36%; text-align: left; padding-left: 0; line-height: 1.3; }
+.exptable th:nth-child(4) { width: 29%; }
+.exptable thead th { vertical-align: bottom; font-size: 13px; font-weight: 600; color: var(--color-secondary); border-bottom: 1.5px solid var(--color-ink); }
+.exptable tbody tr:last-child > * { border-bottom: 0; }
+.exptable small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--color-secondary); }
+.exptable td small { white-space: nowrap; }
+.exptable.wide { font-size: 15px; }
+.exptable.wide th, .exptable.wide td { padding: 12px 8px; }
+.exptable.wide th:nth-child(4) { width: 17%; }
+.exptable.wide th:nth-child(5) { width: 22%; }
+.exptable.wide td:last-child { white-space: nowrap; }
+.expnote { margin: 0; font-size: 13px; color: var(--color-secondary); }
+.expplan { padding: 14px 16px; background: var(--color-sticker); border: 1px solid var(--color-hairline); border-radius: 10px; font-size: 14px; }
+.expplan dl { margin: 8px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.expplan dl > div { display: flex; justify-content: space-between; gap: 16px; }
+.expplan dt { color: var(--color-secondary); }
+.expplan dd { margin: 0; text-align: right; font-weight: 600; }
+.decide { display: flex; gap: 8px; }
+.decide button { flex: 1 1 auto; min-width: 0; min-height: 56px; padding: 6px 4px; border: 2px solid var(--color-secondary); border-radius: 9px; background: var(--color-sticker); color: var(--color-ink); font: 700 15px var(--font-serif); line-height: 1.2; cursor: pointer; }
+.decide button[aria-pressed="true"] { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-sticker); }
+.exprange { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid var(--color-hairline); }
+.exphead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.expbar { position: relative; height: 26px; }
+.expbar i { position: absolute; display: block; }
+.expbar .axis { left: 0; right: 0; top: 13px; height: 1px; background: var(--color-hairline); }
+.expbar .zero { top: 2px; width: 1px; height: 22px; background: var(--color-secondary); }
+.expbar .span { top: 9px; height: 9px; min-width: 4px; border-radius: 5px; background: var(--color-secondary); }
+.expbar .limit { top: 0; height: 26px; border-left: 2px dashed var(--color-ink); }
+.exprange.decides .span { background: var(--color-ink); }
