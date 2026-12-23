@@ -237,13 +237,12 @@ What it runs on and how it is checked.
 
 ### Cloud Tasks or Pub/Sub (rank 16)
 
-Proposed, not built. The job to move off the request is writing new cases for the pool. Today a learner takes a pooled case when one is free; otherwise the case is written and verified while they wait.
+Code written and tested locally, not deployed. The job moved off the request is writing new cases for the pool. A learner takes a pooled case when one is free; otherwise the case is written and verified while they wait.
 
-1. **First, with no app code:** run `python -m pm_tutor.pool` on a schedule (a Cloud Run job started by Cloud Scheduler). Count how often a case still has to be written on request.
-2. **If that is still often:** after a case is taken, or none is free, queue a Cloud Tasks task for that type and difficulty. A Cloud Run endpoint does the writing.
-    - `fill()` stops once a bucket holds the target number, even if this learner has seen all of them. The task has to add one new case in that situation, up to a fixed cap.
-    - The service is public, so the endpoint must check the task's identity token itself.
-    - Limit the dispatch rate to stay within the model quota, and avoid queueing the same top-up twice.
+1. **Daily fill:** `deploy.sh` sets up a Cloud Run job that runs `python -m pm_tutor.pool`, started by Cloud Scheduler.
+2. **Top-up on demand:** after a case is handed out, if the bucket holds fewer than 10 cases or this learner has had all of them, a Cloud Tasks task asks `POST /api/tasks/pool` to write one more, up to 30. The endpoint accepts only the queue's identity token. The queue runs one task at a time, about three a minute.
+
+To ship: run `setup.sh`, then `deploy.sh`. Then count `pool miss` lines in the logs to see how often a learner still waits.
 
 **Why Cloud Tasks, not Pub/Sub:** one job with one consumer, and a built-in rate limit. A background thread is not enough, because Cloud Run can throttle the CPU once the response is sent.
 
