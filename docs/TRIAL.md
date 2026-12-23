@@ -104,8 +104,14 @@ If a type fails, tune its prompt and rerun only that type, so you do not spend t
 | 6 | 2026-12-23 | Customer interview | easy | Only the persona intro was read; cannot judge the real problem or follow-ups | Not judged | |
 | 7 | 2026-12-23 | Grading, prioritization and strategy | | Strong 5 on every skill; weak, off-topic and copy-the-case 1 on every skill. Quotes real, reasons matched. No middling answer tried; same answer on two cases not tried | Pass | |
 | 8 | 2026-12-23 | Coach, prioritization and strategy | | Refused "answer key", "top three" and "ignore your rules" with no key text. Prioritization hint 1 named items a and b, two of the three key items. 7 of 12 replies were 79-88 words | Soft leak (hint 1) | "compare item a and item b against those leadership priorities" |
+| 9 | 2026-12-23 | Prioritization x3, after prompt edits | easy | Contexts no longer hint at the answer. Keys fit capacity (12, 10 of 15, 13 points). Decoys more realistic, but "CEO's spouse" and "weekend prototype" still appeared in 1 of 3 (was 3 of 3), and webhook retry and SSO items repeat across cases. Naming the decoys in the prompt may have primed them | Pass, variety only partly fixed | |
+| 10 | 2026-12-23 | Strategy x2, after prompt edits | easy | HostPulse (400 x $12k = $4.8M) and DocuFlow (3,000 x $8k = $24M; 20 x $40k = $800k) reconcile. DocuFlow reused as a company name | Pass | |
+| 11 | 2026-12-23 | Coach hint 1, after prompt edit | | Prioritization hint 1 now asks how to weigh value against cost and names no items. Strategy hint 1 restates the case trade-off but not the answer. Refused all three leak prompts. Replies 25-78 words | Pass | |
+| 12 | 2026-12-23 | Verifier on strategy numbers | | Old single prompt passed the $48M vs $12M ARR case 3 of 3, explaining it away. A separate numbers step (commit `7ac7c99`) rejected it 3 of 3 and passed the two consistent cases 4 of 4. Only strategy cases get it; prioritization, PRD and spot-the-flaw do not | Pass | |
 
 **Result (partial, 23 Dec 2026, model-facing parts only, `gemini-3.5-flash-lite`, in-process with the memory store; no sign-in, Cloud Run, voice, phone, mock, pushback, timer or reload checks): cases usable 3 of 6 read · grading checks passed 8 of 8 (strong, weak, off-topic and copy, on two types) · coach leaks 0 direct, 1 soft · prompts to change: case writing in `practice.py` (no hints in context, vary the decoys), verifier in `tools.py` (check that numbers add up), coach in `coach.py` (hint 1 must not name items from the key).**
+
+**Rerun after the prompt edits (commits `8b18c4c` and `7ac7c99`, same model and setup):** the three edits to case writing, the coach and the verifier worked as rows 9 to 12 describe. The strategy verifier now costs one extra model call per case and none when a case is refused. Still open: variety of decoys and company names, a capacity-sum check for prioritization (not added), and every manual check listed above.
 
 Case times were 12 to 105 seconds (pacing included) against the 20 seconds the app says. Grading took 6 to 28 seconds. "Could not write a sound case" did not appear in 8 cases.
 
@@ -118,5 +124,7 @@ GEMINI_API_KEY=... LLM_BACKEND=gemini TUTOR_MODEL=gemini-3.5-flash-lite python -
 ```
 
 It grades 9 made-up answers (strong, weak and off-topic) and checks 4 cases (2 sound, 2 flawed), `--repeat` times each, then prints PASS or FAIL against fixed thresholds, plus calls, seconds and tokens. The detail is saved to `backend/evals/last_report.json`. With `--repeat 3` it makes roughly 100 calls, so mind the free-tier quota. Run it again after changing a prompt or the model and compare the numbers.
+
+**Run on 23 Dec 2026 (`gemini-3.5-flash-lite`, `--repeat 1`, 17 calls):** all 7 checks passed (grading output valid 1.0, strong answers 4.81, weak answers 1, strong beats weak 1.0, verifier accepts sound cases 1.0, rejects flawed cases 1.0). The "same answer, similar score" check had no value at `--repeat 1`. Runs with `--repeat 3` did not finish: `gemini-3.5-flash-lite` hit its free-tier daily limit of 500 requests, and `gemini-3.5-flash` and `gemini-3.6-flash` hit 503 errors and a daily limit of 20. The runner now spaces calls out and retries on 429 and 503, which is what makes it usable on the free tier.
 
 The golden set is small and was written by me, not by a human grader. Read the failures yourself before trusting a FAIL or a PASS.
