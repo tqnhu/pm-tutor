@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteGoal, getGoal, getProgress, GoalState, MOCK_KINDS, MockKind, Skill } from "../api";
-import { Bar } from "../components/ui";
+import { Bar, Label } from "../components/ui";
 import GoalForm, { GoalFormHandle } from "../components/GoalForm";
-import { buildPlan, fmtDate, parseDay, shortSkill } from "../lib";
+import { buildPlan, fmtDate, parseDay } from "../lib";
 import Mock, { hasSavedMock } from "./Mock";
 import { useCoach } from "../coach/Coach";
 import { syncAll, useOnReturn } from "../sync";
+import useIsDesktop from "../layout/useIsDesktop";
+import InterviewDesktop from "../layout/desktop/Interview";
+import InterviewPhone from "../layout/phone/Interview";
 
 export default function Interview({ onChange }: { onChange: () => void }) {
   const [skills, setSkills] = useState<Skill[] | null>(null);
@@ -21,6 +24,7 @@ export default function Interview({ onChange }: { onChange: () => void }) {
   const [picked, setPicked] = useState(false); // the learner chose a kind themselves, so the pinned button stops following the plan
   const [creating, setCreating] = useState(false); // "Set a goal" opens the form as its own screen
   const [rmErr, setRmErr] = useState("");
+  const desktop = useIsDesktop();
   const removeGoal = () => deleteGoal().then(() => { formRef.current?.discard(); setRemoving(false); setEditing(false); load(); onChange(); }, (e) => setRmErr(String(e.message)));
   const load = () => { getGoal().then(setGs).catch((e) => setErr(String(e.message))); };
   const loadSkills = () => getProgress().then((p) => { setSkills(p.skills.filter((x) => x.interview_only)); setMocks(p.mocks ?? {}); }).catch((e) => setErr(String(e.message)));
@@ -39,29 +43,38 @@ export default function Interview({ onChange }: { onChange: () => void }) {
   if (mock) return <Mock kind={kind} onExit={() => { setMock(false); onChange(); void loadSkills(); }} onAgain={() => { setMock(false); onChange(); void loadSkills(); setTimeout(() => setMock(true), 0); }} />;
 
   const weakest = [...skills].sort((a, b) => a.mastery - b.mastery);
-  const measured = weakest.filter((s) => s.evidence > 0);
   const { goal, days_left: days, crunch_days: crunch } = gs;
   const plan = goal?.interview_date && days !== null && days >= 0 ? buildPlan(goal.interview_date, skills, mocks, new Date(), goal.days) : null;
   const crunchFrom = goal?.interview_date ? new Date(parseDay(goal.interview_date).getTime() - crunch * 86400000) : null;
   const todayItem = plan?.find((d) => d.today);
   const followPlan = !picked && !!todayItem?.mock;
   const startKind: MockKind = followPlan ? todayItem!.mock! : kind;
-  const kindName = MOCK_KINDS.find((k) => k.id === startKind)?.label.toLowerCase();
-  const startLabel = followPlan ? `Start today: ${todayItem!.kind === "mock" ? `${kindName} mock` : todayItem!.label}` : plan && !picked ? "Start a mock" : `Start ${kindName} mock`;
   const formOpen = !!goal && editing || creating;
   const shown = plan ? plan.slice(0, 28) : [];
   const lead = shown.length ? shown[0].date.getDay() : 0; // Sunday = 0; the grid starts on Monday
   const pad = (lead + 6) % 7;
 
-  return <>
-    {formOpen
-      ? <section className="sheet stack goalform" aria-labelledby="gf" style={{ maxWidth: 560 }}>
+  const removeDialog = removing && <div className="sheetwrap" onClick={() => setRemoving(false)} onKeyDown={(e) => { if (e.key === "Escape") setRemoving(false); }}>
+      <div className="leave" role="dialog" aria-modal="true" aria-labelledby="rg" onClick={(e) => e.stopPropagation()}>
+        <h2 id="rg" style={{ fontSize: 24, margin: 0 }}>Remove your interview goal?</h2>
+        <p style={{ margin: 0, fontSize: 17, lineHeight: 1.5 }}>Your plan goes away and practice goes back to all skills. Your scores and history stay.</p>
+        {rmErr && <p className="err" role="alert" style={{ margin: 0 }}>{rmErr}</p>}
+        <div className="leaveacts"><button className="btn2 danger" onClick={() => void removeGoal()}>Remove goal</button><button className="btn" autoFocus onClick={() => setRemoving(false)}>Keep goal</button></div>
+      </div></div>;
+  // The form is the whole screen. It sits outside the two layouts, so resizing never remounts it mid-edit.
+  if (formOpen) return <>
+    <section className="sheet stack goalform" aria-labelledby="gf" style={{ maxWidth: 560 }}>
           <button type="button" className="link backlink" onClick={async () => { await formRef.current?.flush(); setEditing(false); setCreating(false); if (goal) { load(); onChange(); } }}>&larr; Interview prep</button>
           <h1 id="gf">{goal ? "Edit your interview" : "Your interview"}</h1>
           <GoalForm ref={formRef} auto={!!goal} initial={goal} onSaved={() => { setEditing(false); setCreating(false); load(); onChange(); }} onSkip={() => { setEditing(false); setCreating(false); }} skipLabel="Cancel" />
           {goal && <button type="button" className="link rmlink" onClick={() => setRemoving(true)}>Remove this goal</button>}
         </section>
-      : !goal
+    {removeDialog}
+  </>;
+  const Layout = desktop ? InterviewDesktop : InterviewPhone;
+  return <>
+    <Layout
+      goal={!goal
       ? <><h1 className="pagetitle">Interview prep</h1>
         <section className="sheet stack goalcard" aria-labelledby="gp">
           <h2 id="gp" style={{ fontSize: 22, margin: 0 }}>Have an interview coming up?</h2>
@@ -76,8 +89,7 @@ export default function Interview({ onChange }: { onChange: () => void }) {
           {(!goal.interview_date || days === null || days < 0) && <p className="aside" style={{ margin: 0 }}>{goal.interview_date && days !== null ? `Your interview date, ${fmtDate(parseDay(goal.interview_date))}, has passed.` : "No date set yet, so there is no countdown."}</p>}
           {crunchFrom && days !== null && days >= 0 && <p className="dot" style={{ margin: 0 }}>{days <= crunch ? "Practice is interview skills only now" : `From ${fmtDate(crunchFrom)}: interview skills only`}</p>}
         </section>}
-
-    {!formOpen && plan && <section className="sheet plan" aria-labelledby="pl">
+      plan={plan && <section className="sheet plan" aria-labelledby="pl">
       <h2 id="pl" style={{ fontSize: 26 }}>Your plan</h2>
       <div className="calwrap"><div className={`cal${allDays ? " all" : ""}`} role="list">
         {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="label calhead" aria-hidden="true">{d}</div>)}
@@ -87,18 +99,17 @@ export default function Interview({ onChange }: { onChange: () => void }) {
       </div></div>
       {shown.length > 4 && <button className="link showall" aria-expanded={allDays} onClick={() => setAllDays((v) => !v)}>{allDays ? "Show fewer days" : `Show all ${shown.length} days`}</button>}
       {plan.length > shown.length && <p className="aside" style={{ fontSize: 15 }}>{plan.length - shown.length} more days until the interview.</p>}
-      <p className="aside" style={{ fontSize: 15 }}>Built from your date and scores: due skills first, then the weakest, and skills above 80% drop out. Mocks rotate through the kinds you have tried least. It is not saved, so it moves as your scores change.</p>
     </section>}
-
-    {!formOpen && <div className="split mockrow" style={{ alignItems: "flex-start", gap: 28 }}>
-      <section className="plate stack" style={{ flex: "1 1 380px", padding: "24px 28px", gap: 14 }} aria-labelledby="mk">
-        <h2 id="mk" style={{ fontSize: 26 }}>Five questions, no hints until the end</h2>
-        <p className="aside" style={{ margin: 0, fontSize: 16 }}>{measured[0] ? `Your weakest measured interview skill is ${shortSkill(measured[0].name)}, at ${measured[0].mastery}%. ` : ""}About 15 minutes. You get feedback on all four interview skills after answer five.</p>
+      mock={<div className="split mockrow" style={{ alignItems: "flex-start", gap: 28 }}>
+      <section className="sticker stack mockblock" style={{ flex: "1 1 380px", padding: "24px 28px", gap: 14 }} aria-labelledby="mk">
+        <Label>Mock interview</Label>
+        <h2 id="mk" style={{ fontSize: 26 }}>{MOCK_KINDS.find((k) => k.id === startKind)?.label}, five questions</h2>
+        <p style={{ margin: 0 }}>Answer out loud or in writing. The interviewer follows up on your weakest point, with no hints until the end.</p>
         <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }}>
           <legend className="label" style={{ padding: 0, marginBottom: 8 }}>Kind</legend>
-          <div className="chips">{MOCK_KINDS.map((k) => <button type="button" key={k.id} className="chip" aria-pressed={kind === k.id} onClick={() => { setKind(k.id); setPicked(true); }}>{k.label}</button>)}</div>
+          <div className="chips">{MOCK_KINDS.map((k) => <button type="button" key={k.id} className="chip" aria-pressed={startKind === k.id} onClick={() => { setKind(k.id); setPicked(true); }}>{k.label}</button>)}</div>
         </fieldset>
-        <div className="actions startbar">{plan && !followPlan && !picked && <span className="startnote">Optional extra practice</span>}<button className="btn2 askcoach" onClick={() => window.dispatchEvent(new Event("coach:open"))}>Ask the coach</button><button className="btn inline" onClick={() => { setKind(startKind); setMock(true); }}>{startLabel}</button></div>
+        <div className="actions startbar">{plan && !followPlan && !picked && <span className="startnote">Optional extra practice</span>}{!desktop && <button className="btn2 askcoach" onClick={() => window.dispatchEvent(new Event("coach:open"))}>Ask the coach</button>}<button className="btn inline" onClick={() => { setKind(startKind); setMock(true); }}>Start mock interview</button></div>
       </section>
       <section className="sheet" aria-labelledby="rd" style={{ flex: "1 1 380px" }}>
         <h2 id="rd" style={{ fontSize: 26 }}>Readiness: weakest first</h2>
@@ -110,13 +121,7 @@ export default function Interview({ onChange }: { onChange: () => void }) {
           </li>)}
         </ul>
       </section>
-    </div>}
-    {removing && <div className="sheetwrap" onClick={() => setRemoving(false)} onKeyDown={(e) => { if (e.key === "Escape") setRemoving(false); }}>
-      <div className="leave" role="dialog" aria-modal="true" aria-labelledby="rg" onClick={(e) => e.stopPropagation()}>
-        <h2 id="rg" style={{ fontSize: 24, margin: 0 }}>Remove your interview goal?</h2>
-        <p style={{ margin: 0, fontSize: 17, lineHeight: 1.5 }}>Your plan goes away and practice goes back to all skills. Your scores and history stay.</p>
-        {rmErr && <p className="err" role="alert" style={{ margin: 0 }}>{rmErr}</p>}
-        <div className="leaveacts"><button className="btn2 danger" onClick={() => void removeGoal()}>Remove goal</button><button className="btn" autoFocus onClick={() => setRemoving(false)}>Keep goal</button></div>
-      </div></div>}
+    </div>} />
+    {removeDialog}
   </>;
 }

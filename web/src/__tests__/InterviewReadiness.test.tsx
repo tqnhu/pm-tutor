@@ -13,22 +13,14 @@ const skills = [
 ];
 
 describe("Interview readiness", () => {
-  it("shows an unmeasured skill as Not measured yet and only quotes a measured weakest skill", async () => {
+  it("shows an unmeasured skill as Not measured yet with no invented percentage", async () => {
     stubApi({ "GET /progress": { ...progress, skills }, "GET /goal": goal });
     render(<Interview onChange={() => {}} />);
     const row = (await screen.findAllByText("Answer structure")).map((e) => e.closest("li")).find(Boolean)!;
     expect(within(row).getByText("Not measured yet")).toBeTruthy();
     expect(within(row).queryByText("30%")).toBeNull();
-    expect(screen.getByText(/weakest measured interview skill is concrete specifics, at 28%/i)).toBeTruthy();
   });
 
-  it("leaves the weakest-skill sentence out when nothing is measured", async () => {
-    stubApi({ "GET /progress": { ...progress, skills: skills.map((s) => ({ ...s, evidence: 0 })) }, "GET /goal": goal });
-    render(<Interview onChange={() => {}} />);
-    await screen.findAllByText("Answer structure");
-    expect(screen.queryByText(/weakest measured/)).toBeNull();
-    expect(screen.queryByText(/at 30%/)).toBeNull();
-  });
 });
 
 describe("Interview goal", () => {
@@ -59,16 +51,17 @@ describe("Interview Ask coach", () => {
 describe("Interview pinned start button", () => {
   const date = new Date(Date.now() + 12 * 86400000).toISOString().slice(0, 10);
   const withGoal = { goal: { ...goal.goal, interview_date: date }, days_left: 12, crunch_days: 7 };
-  it("follows today's plan, and follows the chips once the learner picks a kind", async () => {
+  it("presents the mock of the chosen kind, with one start button", async () => {
     stubApi({ "GET /progress": { ...progress, skills }, "GET /goal": withGoal });
     render(<Interview onChange={() => {}} />);
-    expect(await screen.findByRole("button", { name: /^Start today: / })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Start mock interview" })).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Metrics" }));
-    expect(screen.getByRole("button", { name: "Start metrics mock" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Metrics, five questions" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Metrics" }).getAttribute("aria-pressed")).toBe("true");
   });
-  it("says Start behavioral mock when there is no goal", async () => {
+  it("starts on behavioral when there is no goal", async () => {
     stubApi({ "GET /progress": { ...progress, skills }, "GET /goal": goal });
     render(<Interview onChange={() => {}} />);
-    expect(await screen.findByRole("button", { name: "Start behavioral mock" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Behavioral, five questions" })).toBeTruthy();
   });
 });

@@ -7,6 +7,9 @@ import Discovery from "./Discovery";
 import Feedback from "./Feedback";
 import Written, { KIND_NAME, prdAnswer } from "./Written";
 import { useCoach } from "../coach/Coach";
+import useIsDesktop from "../layout/useIsDesktop";
+import CaseDesktop from "../layout/desktop/Case";
+import CasePhone from "../layout/phone/Case";
 import { pull, readLocal, Synced, useSync, writeLocal, type Note } from "../sync";
 
 export type Saved = { case: Case; picks: string[]; why: string; parts?: string[]; startedAt: number; elapsed?: number; paused?: boolean; auto?: boolean; chat: { q: string; a: string }[]; left: number; summarising: boolean } & Synced;
@@ -52,6 +55,7 @@ export default function Practice({ goList, kind, onResult }: { goList: () => voi
   const [listOpen, setListOpen] = useState(false);
   const [peek, setPeek] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
+  const desktop = useIsDesktop();
   const seenKey = `pm-tutor.seen.${LEARNER}${slot}`;
   const finished = useRef(false); finished.current = !!result;
   useEffect(() => { onResult?.(!!result); }, [result]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -100,7 +104,7 @@ export default function Practice({ goList, kind, onResult }: { goList: () => voi
     setPeek(null);
     if (next.length === 3) setListOpen(false); // three picked: fold the list away
   };
-  const folded = picks.length === 3 && !listOpen; // phones and tablets only; the desktop list is always shown
+  const folded = !desktop && picks.length === 3 && !listOpen; // the desktop list is always shown
   const ready = picks.length === 3 && why.trim().length >= 20;
   const send = async (answer: string) => {
     setBusy("submit"); setErr("");
@@ -137,25 +141,23 @@ export default function Practice({ goList, kind, onResult }: { goList: () => voi
   }
 
   const slots = [0, 1, 2].map((i) => picks[i]);
-  return <>
-    {timerRow}
-    <div className="split">
-      <section className="sheet main" aria-labelledby="case-title">
+  const brief = <>
         <div className="stack" style={{ gap: 10 }}>
           <h1 id="case-title">{state.case.public.title}</h1>
           <p className="lead">{state.case.public.context}</p>
         </div>
         <TaskCard>Pick your top three in order, then say why.{state.case.public.question ? ` ${state.case.public.question}` : ""}</TaskCard>
         <div className="rule"><Label>Pick your top three, in order ({picks.length}/3)</Label></div>
-        {picks.length === 3 && <div className="t3sum" role="group" aria-label="Your top three">
+  </>;
+  const summary = picks.length === 3 && <div className="t3sum" role="group" aria-label="Your top three">
           {slots.map((id, i) => <button type="button" key={id} className={"t3pill" + (folded && peek === id ? " on" : "")} aria-expanded={folded ? peek === id : undefined} aria-controls="peek-card" onClick={() => { if (!folded) return; setPeek(peek === id ? null : id); }}><b>{i + 1}</b><span>{name(id)}</span></button>)}
           <button type="button" className="t3act" aria-expanded={!folded} aria-controls="item-list" onClick={() => { setListOpen((o) => !o); setPeek(null); }}>{folded ? "Change" : "Done"} <span aria-hidden="true">{folded ? "\u25be" : "\u25b4"}</span></button>
           {folded && peek && items.find((x) => x.id === peek) && (() => { const it = items.find((x) => x.id === peek)!; return <div id="peek-card" className="peekcard" role="region" aria-label="Picked option">
             <span className="rank" aria-hidden="true">{picks.indexOf(it.id) + 1}</span>
             <span><b className="serif">{it.name}</b><br /><span className="pdetail">{it.detail}</span></span>
           </div>; })()}
-        </div>}
-        <div id="item-list" className={"stack itemlist" + (folded ? " folded" : "")} style={{ gap: 12 }}>
+        </div>;
+  const list = <div id="item-list" className={"stack itemlist" + (folded ? " folded" : "")} style={{ gap: 12 }}>
           {items.map((it) => {
             const rank = picks.indexOf(it.id) + 1;
             return <button key={it.id} className="item" aria-pressed={rank > 0} onClick={() => toggle(it.id)}>
@@ -164,16 +166,14 @@ export default function Practice({ goList, kind, onResult }: { goList: () => voi
               {rank > 0 && <span className="sr">Rank {rank}</span>}
             </button>;
           })}
-        </div>
-      </section>
-      <div className="side">
-        <section className="sticker" style={{ position: "relative" }} aria-labelledby="top3"><Doodle />
+        </div>;
+  const topThree = <section className="sticker" style={{ position: "relative" }} aria-labelledby="top3"><Doodle />
           <h2 id="top3" style={{ fontSize: 26 }}>Your top three</h2>
           <ol className="top3">{slots.map((id, i) => id
             ? <li key={i}><b>{i + 1}</b>{name(id)}</li>
             : <li key={i} className="empty"><b>{i + 1}</b>{i === picks.length ? "Choose an item" : "\u2013"}</li>)}</ol>
-        </section>
-        <section className="sheet stack" aria-labelledby="why-h">
+        </section>;
+  const answer = <section className="sheet stack" aria-labelledby="why-h">
           <div><h2 id="why-h" className="asklabel" style={{ fontSize: 26 }}>Write your answer</h2></div>
           <textarea id="why-text" value={why} onChange={(e) => update({ why: e.target.value })} rows={6} maxLength={3000} aria-labelledby="why-h" placeholder="Name the trade-off. What did you leave out, and why?" />
           <p className="aside" style={{ margin: 0, fontSize: 14 }}>{why.trim().split(/\s+/).filter(Boolean).length} words &middot; draft saved{why.trim().length < 20 ? ". Write a sentence or two to submit." : "."}</p>
@@ -181,12 +181,15 @@ export default function Practice({ goList, kind, onResult }: { goList: () => voi
           <div className="submitbar">
             {!ready && <p className="aside" id="why-not" style={{ margin: 0, fontSize: 14 }}>{submitHint(picks.length, why)}</p>}
             <div className="subrow">
-              <button type="button" className="btn2 askcoach" onClick={() => window.dispatchEvent(new Event("coach:open"))}>Ask the coach</button>
+              {!desktop && <button type="button" className="btn2 askcoach" onClick={() => window.dispatchEvent(new Event("coach:open"))}>Ask the coach</button>}
               <button className="btn" aria-describedby={ready ? undefined : "why-not"} disabled={!ready || busy === "submit"} onClick={submit}>{busy === "submit" ? "Grading…" : "Submit answer"}</button>
             </div>
           </div>
-        </section>
-      </div>
-    </div>
+        </section>;
+  return <>
+    {timerRow}
+    {desktop
+      ? <CaseDesktop brief={brief} list={list} topThree={topThree} answer={answer} />
+      : <CasePhone brief={brief} summary={summary} list={list} answer={answer} />}
   </>;
 }

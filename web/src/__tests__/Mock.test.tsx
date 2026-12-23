@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Mock, { Marked, MockFeedback, ranges } from "../screens/Mock";
 import { fail, stubApi } from "../test-utils";
+import { setScreen } from "../test-screen";
 import { answers, mockScores, questions } from "./fixtures";
 
 describe("ranges (where each score's quote sits in an answer)", () => {
@@ -33,6 +34,7 @@ describe("Marked", () => {
 describe("MockFeedback", () => {
   const result = { kind: "behavioral" as const, feedback: "Clear decision. Add the result.", transcript: [{ q: questions[0], a: answers[0] }, { q: questions[1], a: answers[1] }], scores: mockScores };
   it("shows every score with its quote, the marked answers and the weakest skill", () => {
+    setScreen("desktop"); // a card per score
     const onDone = vi.fn();
     const { container } = render(<MockFeedback r={result} onDone={onDone} />);
     expect(screen.getByText("Clear decision. Add the result.")).toBeTruthy();
@@ -62,6 +64,7 @@ describe("MockFeedback layout", () => {
 
 describe("MockFeedback first answers", () => {
   it("says First graded answer instead of quoting the 30% starting guess", () => {
+    setScreen("desktop");
     const r = { kind: "behavioral" as const, feedback: "ok", transcript: [{ q: "q", a: "a" }], scores: [{ ...mockScores[0], first: true }, mockScores[1]] };
     render(<MockFeedback r={r} onDone={() => {}} />);
     expect(screen.getByLabelText("Answer structure").textContent).toContain("First graded answer");

@@ -1,9 +1,14 @@
 import { useEffect, useState } from "react";
-import { getGoal, getToday, type GoalState, type PracticeKind, type Skill, type Today as TodayData } from "../api";
+import { getGoal, getHistory, getSkills, getToday, type GoalState, type HistoryItem, type PracticeKind, type Skill, type Today as TodayData } from "../api";
 import { Doodle, Label } from "../components/ui";
 import { ago, fmtDate, parseDay, pickLine } from "../lib";
 import { suggestedFor } from "../timer";
 import { useOnReturn } from "../sync";
+import GoalCard from "../components/GoalCard";
+import WeekCard from "../components/WeekCard";
+import useIsDesktop from "../layout/useIsDesktop";
+import TodayDesktop from "../layout/desktop/Today";
+import TodayPhone from "../layout/phone/Today";
 
 /** Where a skill is trained: the mock interview lives in Interview prep, every other kind in Practice. */
 export type Go = { practice: (k: PracticeKind) => void; interview: () => void; progress: () => void };
@@ -13,12 +18,18 @@ const open = (s: Skill, go: Go) => (s.kind === "mock" ? go.interview() : go.prac
 export default function Today({ go }: { go: Go }) {
   const [data, setData] = useState<TodayData | null>(null);
   const [goal, setGoal] = useState<GoalState | null>(null);
+  const [skills, setSkills] = useState<Skill[]>([]);
+  const [history, setHistory] = useState<HistoryItem[] | null>(null);
   const [err, setErr] = useState("");
-  useEffect(() => {
-    getToday().then(setData).catch((e) => setErr(String(e.message)));
-    getGoal().then(setGoal).catch(() => {});
-  }, []);
-  useOnReturn(() => { getToday().then(setData, () => {}); getGoal().then(setGoal, () => {}); });
+  const desktop = useIsDesktop();
+  // The cards beside today's pick fill in as they arrive; only /today can fail the screen.
+  const loadCards = () => {
+    getGoal().then(setGoal, () => {});
+    getSkills().then(setSkills, () => {});
+    getHistory().then(setHistory, () => {});
+  };
+  useEffect(() => { getToday().then(setData).catch((e) => setErr(String(e.message))); loadCards(); }, []);
+  useOnReturn(() => { getToday().then(setData, () => {}); loadCards(); });
   if (err) return <p className="err">Could not load today: {err}</p>;
   if (!data) return <p className="aside">Loading…</p>;
   const { pick, due } = data;
@@ -27,34 +38,36 @@ export default function Today({ go }: { go: Go }) {
     ? `Goal: ${g.role}${g.interview_date ? `, interview on ${fmtDate(parseDay(g.interview_date))}` : ""}. ${days === 0 ? "Today is the day." : `${days} day${days === 1 ? "" : "s"} to go.`}` : "";
   const mins = Math.min(pick.kind === "mock" ? 15 : suggestedFor(pick.kind), goal?.goal?.minutes ?? 99);
   const what = pick.kind === "mock" ? "mock interview" : "case";
-  return <>
-    <div className="stack" style={{ gap: 6 }}>
+  const Layout = desktop ? TodayDesktop : TodayPhone;
+  return <Layout
+    goal={goal && <GoalCard state={goal} skills={skills} onOpen={go.interview} />}
+    week={history && <WeekCard items={history} />}
+    header={<div className="stack" style={{ gap: 6 }}>
       <Label>{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(/^(\w+) /, "$1 \u00b7 ")}</Label>
       <h1>Today</h1>
       {goalLine && <p className="aside" style={{ margin: 0 }}>{goalLine}</p>}
-    </div>
-    <section className="sticker hero stack today-pick" style={{ position: "relative" }} aria-labelledby="tp"><Doodle />
-      <span className="label green">Today&#8217;s pick</span>
-      <h2 id="tp" style={{ fontSize: 30 }}>{pick.name}</h2>
-      <p className="lead">{pickLine(pick)} One short {what} will move it most.</p>
-      <div className="pickfoot"><span className="aside" style={{ margin: 0, fontSize: 16 }}>about {mins} minutes</span><button className="btn inline" onClick={() => open(pick, go)}>Start</button></div>
-    </section>
-    <section className="sheet stack" aria-labelledby="due">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
-        <h2 id="due" style={{ fontSize: 24 }}>Due for review</h2>
-        {due.length > 0 && <span className="aside" style={{ margin: 0, fontSize: 15, color: "var(--color-brick-text)" }}>{due.length} skill{due.length === 1 ? "" : "s"}</span>}
-      </div>
-      {due.length === 0
-        ? <p className="aside" style={{ margin: 0 }}>Nothing is due. Reviews come back as your scores age.</p>
-        : <ul className="stack" style={{ listStyle: "none", margin: 0, padding: 0, gap: 0 }}>
-            {due.map((s) => <li key={s.id} className="duerow">
-              <div><span className="serif" style={{ fontSize: 18 }}>{s.name}</span>
-                <span className="meta"><b className="dueflag">Due now.</b> {s.evidence > 0 ? `${ago(s.last_practiced)}.` : "Not practised yet."}</span></div>
-              {s.evidence > 0 ? <b className="serif" style={{ fontSize: 18 }}>{s.mastery}%</b> : <span className="notmeasured">Not measured yet</span>}
-              <button className="link" onClick={() => open(s, go)} aria-label={`Review ${s.name}`} style={{ color: "var(--color-green-text)" }}>Review</button>
-            </li>)}
-          </ul>}
-      <button className="link seeall" onClick={go.progress}>See all skills &rarr;</button>
-    </section>
-  </>;
+    </div>}
+    pick={<section className="sticker hero stack today-pick" style={{ position: "relative" }} aria-labelledby="tp"><Doodle />
+        <span className="label green">Today&#8217;s pick</span>
+        <h2 id="tp" style={{ fontSize: 30 }}>{pick.name}</h2>
+        <p className="lead">{pickLine(pick)} One short {what} will move it most.</p>
+        <div className="pickfoot"><span className="aside" style={{ margin: 0, fontSize: 16 }}>about {mins} minutes</span><button className="btn inline" onClick={() => open(pick, go)}>Start</button></div>
+      </section>}
+    due={<section className="sheet stack" aria-labelledby="due">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
+          <h2 id="due" style={{ fontSize: 24 }}>Due for review</h2>
+          {due.length > 0 && <span className="aside" style={{ margin: 0, fontSize: 15, color: "var(--color-brick-text)" }}>{due.length} skill{due.length === 1 ? "" : "s"}</span>}
+        </div>
+        {due.length === 0
+          ? <p className="aside" style={{ margin: 0 }}>Nothing is due. Reviews come back as your scores age.</p>
+          : <ul className="stack" style={{ listStyle: "none", margin: 0, padding: 0, gap: 0 }}>
+              {due.map((s) => <li key={s.id} className="duerow">
+                <div><span className="serif" style={{ fontSize: 18 }}>{s.name}</span>
+                  <span className="meta"><b className="dueflag">Due now.</b> {s.evidence > 0 ? `${ago(s.last_practiced)}.` : "Not practised yet."}</span></div>
+                {s.evidence > 0 ? <b className="serif" style={{ fontSize: 18 }}>{s.mastery}%</b> : <span className="notmeasured">Not measured yet</span>}
+                <button className="link" onClick={() => open(s, go)} aria-label={`Review ${s.name}`} style={{ color: "var(--color-green-text)" }}>Review</button>
+              </li>)}
+            </ul>}
+        <button className="link seeall" onClick={go.progress}>See all skills &rarr;</button>
+      </section>} />;
 }
