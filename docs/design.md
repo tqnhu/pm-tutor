@@ -1,6 +1,6 @@
 # Adaptive PM tutor: design and starter loop
 
-Dec 19, 2026 · updated Dec 22, 2026 · @Nhu
+Dec 19, 2026 · updated Dec 23, 2026 · @Nhu
 
 ## Scope
 
@@ -8,8 +8,8 @@ The tutor teaches product management through scenario practice that adapts to ea
 
 Each learner message starts one pass of an agent loop: the model reads the learner’s state, picks an activity, generates or grades a scenario, updates the learner model, then replies. A verifier re-solves every generated scenario before the learner sees it.
 
-- **Built:** the six practice kinds and mock interviews, a command-line interface, a React web app and HTTP API, Google sign-in, retakes of past cases, a shared case pool, Firestore as the main store (an in-memory store serves local runs), sync of unfinished work between devices, Gemini for model calls (API key by default, Vertex AI optional).
-- **Not built:** connectors to real company data, metrics skills, course uploads, a desktop layout.
+- **Built:** the six practice kinds and mock interviews, a command-line interface, a React web app (phone and desktop layouts) and HTTP API, Google sign-in, retakes of past cases, a shared case pool, Firestore as the main store (an in-memory store serves local runs), sync of unfinished work between devices, Gemini for model calls (API key by default, Vertex AI optional).
+- **Not built:** connectors to real company data, metrics skills, course uploads.
 - **Proposed success test:** after 20 sessions, you judge the feedback useful on real work, and the automated grader lands within 1 point (on a 5-point scale) of your own scores on a set of 20 answers.
 
 ## Skill map
@@ -193,7 +193,7 @@ The web app and an HTTP API are built. The web screens call the tools in a fixed
 
 **Sync between devices.** The server keeps one unfinished item per slot (each practice case type, stakeholder pushback, the mock interview), registered when the case is created. It holds a pointer to the scenario and the draft: picks, text, timer, unsent reply. The case and conversation are always read from the scenario. Every draft save names the version it was made on top of, and an older one is refused (409), so a device that fell behind cannot overwrite newer work. If both devices changed the text, the server's copy wins; if the other changed only the timer, the local text is kept. The web app keeps a localStorage copy for offline use, saves about a second after a change, and reloads when it comes back into view. A mock reply also says how many turns the device had seen. Storage: Firestore `learners/{lid}/work/{slot}`, written in a transaction.
 
-The web app is React 18, TypeScript and Vite, in a phone-width column in the Butter Hatch style. Tabs: Practice (with a timer that can pause and resume, a coach dock for hints, and voice input in mocks and pushback through the browser), Interview prep (with the mock interview), Progress and History (grouped by case, with retake and attempt trend). A goal form asks for role, level and interview date. Sign-in is Google through Firebase Authentication; the API then accepts only a valid token and serves only that learner. Theme values live in one file, `design/tokens.json`. A desktop layout with a sidebar exists as six mockups only.
+The web app is React 18, TypeScript and Vite, in the Butter Hatch style, with two layouts that switch at 900px: on a phone, one column with a tab bar; on a desktop, a sidebar and two-column screens (details in `design/DESIGN.md`). Tabs: Today, Practice (with a timer that can pause and resume, a coach dock for hints, and voice input in mocks and pushback through the browser), Interview prep (with the mock interview), Progress and History (grouped by case, with retake and attempt trend). A goal form asks for role, level and interview date. Sign-in is Google through Firebase Authentication; the API then accepts only a valid token and serves only that learner. Theme values live in one file, `design/tokens.json`.
 
 A practice case runs in this order: the model writes the case, a verify step checks it, the learner answers (or interviews the customer first), the grader scores each skill with an exact quote from the learner’s own words, and a fixed rule updates mastery. Up to 10 questions can be asked in a discovery case. The model is Gemini only (API key or Vertex AI service account); the deployed default is `gemini-3.5-flash-lite`.
 
@@ -221,8 +221,8 @@ The tutor’s quality on a real model is still the open question: the tests use 
 | Built | Case pool for five kinds | Prioritization filled; the other four being filled |
 | Built | HTTP API, web app, Google sign-in, Cloud Run, Vercel, BigQuery event copy | Deployed |
 | Built | Sync between devices, one Firestore backend | Live |
+| Built | Desktop layout with a sidebar, kept apart from the phone design | Merged; live on Vercel |
 | Next, 1 | Run the evaluation harness on the real model, then tune prompts and rubrics | Not started |
 | Next, 2 | Keep one Cloud Run instance warm | Not started |
 | Next, 3 | Retakes for mock interviews and pushback | Not started |
-| Next, 4 | Desktop layout with a sidebar | Six mockups done |
 | Later | Streak and level, private notes, course uploads, certificates | Not started |
