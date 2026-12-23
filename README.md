@@ -43,9 +43,9 @@ The skill map and today's pick work without a model. "Start practice" calls the 
 | --- | --- |
 | Agent loop, tools, learner model, interview prep | Built; tested with a fake model |
 | HTTP API: skills, today, chat, practice case/ask/submit, history, activity, progress, goal, mock interview (start, answer, finish), end | Built and tested |
-| Web (phone and desktop, Butter Hatch): Today, Practice with pause/resume timer, Feedback, customer discovery, Interview prep, Mock interview, Progress, History, weekly and monthly review, goal setup | Built |
+| Web (phone and desktop, Butter Hatch): Today, Practice with pause/resume timer, Feedback, customer discovery, Interview prep, Mock interview, Progress, History, weekly and monthly review, goal setup, revising a written answer from its feedback | Built |
 | Sync between devices: unfinished cases, drafts, timer, mock interviews | Live; storage tests run on the Firestore emulator |
-| Automated tests | 138 backend (more with the Firestore emulator), 175 web; CI runs without the emulator |
+| Automated tests | 140 backend (more with the Firestore emulator), 177 web; CI runs without the emulator |
 | Sign-in: Google through Firebase Authentication; the API checks the token and serves only that learner | Built; on only when `FIREBASE_PROJECT_ID` is set |
 | Model backends: Gemini API key, Gemini on Vertex AI | Built; default `gemini-3.5-flash` |
 | Google Cloud: Cloud Run, Firestore, BigQuery event copy | Deployed; the one backend and database |
@@ -62,8 +62,8 @@ The full ranked list is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 1. Judge real-model output: run a set of cases, read the cases, replies and scores, and tune the prompts and rubrics.
 2. Set a billing budget alert and use a billed key.
 3. "Challenge this score": disagree, and the tutor re-grades with your argument.
-4. Revise this answer: from feedback, reopen your answer, edit it and see each score change (written cases only).
-5. Stop chat overwrites between instances: check the version when saving.
+4. Stop chat overwrites between instances: check the version when saving.
+5. Answer bank and timed mock: save your best answers, with an optional time limit per answer.
 
 ## Deploying to Google Cloud (Cloud Run)
 
