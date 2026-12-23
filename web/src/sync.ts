@@ -60,7 +60,7 @@ const chat = (slot: "mock" | "pushback"): Codec<SavedMock & Synced> => ({
   catchUp: (s, w) => (w.turns.length > s.turns.length ? { ...s, turns: w.turns, pending: w.pending ?? "", done: !!w.done } : s),
 });
 
-export const SLOTS = ["prioritization", "interview", "strategy", "prd", "critique", "pushback", "mock"] as const;
+export const SLOTS = ["prioritization", "interview", "strategy", "prd", "critique", "metrics", "pushback", "mock"] as const;
 const codec = (slot: string) => (slot === "mock" || slot === "pushback" ? chat(slot) : practice(slot)) as unknown as Codec<Synced>;
 
 export function readLocal<S>(slot: string): S | null {

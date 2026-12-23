@@ -137,12 +137,12 @@ describe("case types and layouts", () => {
     await userEvent.click(within(list).getByRole("button", { name: new RegExp(`^${label}`) }));
   };
 
-  it("lists the six case types on the Practice tab before opening one", async () => {
+  it("lists the seven case types on the Practice tab before opening one", async () => {
     stubApi(routes());
     render(<App />);
     await userEvent.click((await screen.findAllByRole("button", { name: "Practice" }))[0]);
     const list = await screen.findByRole("list", { name: "Case types" });
-    expect(list.querySelectorAll("button").length).toBe(6);
+    expect(list.querySelectorAll("button").length).toBe(7);
   });
 
   it("opens on Today with the pick and a Review button for each due skill", async () => {
@@ -160,7 +160,7 @@ describe("case types and layouts", () => {
     render(<App />);
     const side = await screen.findByRole("group", { name: "Practice case types" });
     const names = Array.from(side.querySelectorAll("button")).map((x) => x.textContent);
-    expect(names).toEqual(["Prioritization", "Customer interview", "Strategy", "Write a PRD", "Spot the flaw", "Stakeholder pushback"]);
+    expect(names).toEqual(["Prioritization", "Customer interview", "Strategy", "Write a PRD", "Spot the flaw", "Metrics and success", "Stakeholder pushback"]);
     await userEvent.click(within(side).getByRole("button", { name: "Strategy" }));
     expect(within(side).getByRole("button", { name: "Strategy" }).getAttribute("aria-current")).toBe("page");
     expect(screen.queryByRole("button", { name: "← Practice" })).toBeNull();

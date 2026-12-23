@@ -29,6 +29,15 @@
       ]
     },
     {
+      "id": "metrics-1", "type": "metrics",
+      "public": {"title": "Reorder last meal", "context": "A food delivery app with 200,000 weekly users. 18% place a second order in the same week. The average order is 24 dollars and 3% of orders are refunded.", "change": "A one-tap button that repeats your last order ships next week. The team believes people will order more often."},
+      "private": {"strong_points": ["one primary metric about repeat ordering per user", "a guardrail such as average order value or refunds", "a failure result with a number and a date"], "pitfalls": ["counts button taps", "no result that would count as failure"]},
+      "answers": [
+        {"label": "strong", "text": "Primary metric:\nThe share of weekly users who place a second order in the same week, now 18%, measured against a holdout group that does not see the button.\n\nGuardrail:\nAverage order value, now 24 dollars. If it drops by more than 1 dollar for people who see the button, we stop, because repeat orders may be smaller.\n\nWhat would prove me wrong:\nIf after four weeks the second-order share is less than 1 point above the holdout, people only swapped how they order, and I would remove the button."},
+        {"label": "weak", "text": "Primary metric:\nNumber of taps on the button.\n\nGuardrail:\nThe app should stay good.\n\nWhat would prove me wrong:\nIf people do not like it."}
+      ]
+    },
+    {
       "id": "prio-1", "type": "prioritization",
       "public": {"title": "Q3 roadmap", "context": "Three engineers for one quarter. Revenue target is a 10% increase in retained customers.", "items": [
         {"id": "a", "name": "Bulk import", "detail": "Requested by 6 enterprise prospects worth 240k dollars. Two engineers, six weeks."},
@@ -76,6 +85,16 @@
       "id": "verify-strategy-bad", "type": "strategy", "expect_verified": false,
       "public": {"title": "A free tier from a rival", "context": "1,800 paying teams, 2.1% monthly churn. 30% of customers are under 5 people at 19 dollars a month. A rival launched a free plan for teams under 5.", "question": "Do you respond?"},
       "private": {"strong_points": ["notes that the company has no small customers, so the rival is irrelevant", "says churn is zero"], "pitfalls": ["takes the rival seriously"]}
+    },
+    {
+      "id": "verify-metrics-good", "type": "metrics", "expect_verified": true,
+      "public": {"title": "Reorder last meal", "context": "A food delivery app with 200,000 weekly users. 18% place a second order in the same week. The average order is 24 dollars and 3% of orders are refunded.", "change": "A one-tap button that repeats your last order ships next week. The team believes people will order more often."},
+      "private": {"strong_points": ["one primary metric about repeat ordering per user", "a guardrail such as average order value or refunds", "a failure result with a number and a date"], "pitfalls": ["counts button taps", "no result that would count as failure"]}
+    },
+    {
+      "id": "verify-metrics-bad", "type": "metrics", "expect_verified": false,
+      "public": {"title": "Reorder last meal", "context": "A food delivery app with 200,000 weekly users. 18% place a second order in the same week. The average order is 24 dollars and 3% of orders are refunded.", "change": "A one-tap button that repeats your last order ships next week. The team believes people will order more often."},
+      "private": {"strong_points": ["says the primary metric should be the number of hotel bookings", "says the app has no refunds"], "pitfalls": ["measures repeat orders"]}
     }
   ]
 }

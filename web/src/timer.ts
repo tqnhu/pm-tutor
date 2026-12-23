@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export const MAX_SECONDS = 30 * 60;
 export const IDLE_SECONDS = 120;
 /** Suggested minutes per case type: the bar fills to this, then the pill turns red. */
-export const SUGGESTED_MIN: Record<string, number> = { prioritization: 15, interview: 20, strategy: 20, prd: 25, critique: 15 };
+export const SUGGESTED_MIN: Record<string, number> = { prioritization: 15, interview: 20, strategy: 20, prd: 25, critique: 15, metrics: 15 };
 export const suggestedFor = (type: string) => SUGGESTED_MIN[type] ?? 20;
 
 /** startedAt is when the clock last started; elapsed holds the seconds before a pause. */

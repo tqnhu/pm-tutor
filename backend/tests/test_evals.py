@@ -19,7 +19,7 @@ class Judge:
             r = text(json.dumps({"scores": [{"skill": k, "score": score, "quote": quote, "reason": "x"} for k in skills],
                                  "feedback": "ok"}))
         else:
-            bad = "no small customers" in user or '"top3": ["d", "b", "f"]' in user
+            bad = "no small customers" in user or "has no refunds" in user or '"top3": ["d", "b", "f"]' in user
             r = text(json.dumps({"verified": not bad, "notes": "n"}))
         r["usage"] = {"input": 10, "output": 5}
         return r

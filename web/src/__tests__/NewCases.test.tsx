@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import Practice from "../screens/Practice";
 import Feedback from "../screens/Feedback";
 import Mock, { MockFeedback } from "../screens/Mock";
-import { prdAnswer, prdReady } from "../screens/Written";
+import { boxedAnswer, boxesReady, PRD_FIELDS } from "../screens/Written";
 import { fail, stubApi } from "../test-utils";
 import { mockScores } from "./fixtures";
 
@@ -13,9 +13,10 @@ const cases = {
   strategy: { ...base, type: "strategy", public: { title: "A free tier from a rival", context: "Churn is 2.1% a month.", question: "Do you respond, and how?" } },
   prd: { ...base, type: "prd", public: { title: "Reminders", request: "Customers keep asking for reminders.", context: "Three tickets mention missed deadlines." } },
   critique: { ...base, type: "critique", public: { title: "A checkout test", intro: "A team tested a new page.", artifact: "B won after 3 days, during a sale." } },
+  metrics: { ...base, type: "metrics", public: { title: "Reorder last meal", context: "18% of weekly users order twice.", change: "A one-tap reorder button ships next week." } },
 } as const;
 const scores = [{ skill: "str.recommendation", name: "Clear recommendation", score: 4, quote: "I would hold the price", reason: "Committed.", before: 30, after: 45, next_review_in_days: 6 }];
-const open = (kind: "strategy" | "prd" | "critique") => render(<Practice kind={kind} goList={() => {}} />);
+const open = (kind: "strategy" | "prd" | "critique" | "metrics") => render(<Practice kind={kind} goList={() => {}} />);
 
 describe("Strategy, PRD and spot-the-flaw cases", () => {
   beforeEach(() => localStorage.clear());
@@ -65,6 +66,24 @@ describe("Strategy, PRD and spot-the-flaw cases", () => {
       "Problem:\nAgency leads miss deadlines.\n\nGoal and success measure:\nCut missed deadlines by 20% in Q2.\n\nNon-goals:\nNo SMS, no recurring rules.\n\nProposed solution:\nEmail reminders a day before.");
   });
 
+  it("metrics: three boxes, all needed, joined in order into one answer", async () => {
+    const calls = stubApi({ "POST /practice/case": cases.metrics, "POST /practice/c1/submit": { type: "metrics", feedback: "A clear failure line.", scores, answer_key: { strong_points: ["Counts repeat orders"] } } });
+    open("metrics");
+    await screen.findByRole("heading", { name: "Reorder last meal" });
+    expect(screen.getByText(/one-tap reorder button/)).toBeTruthy();
+    const boxes = ["Primary metric", "Guardrail", "What would prove you wrong"].map((n) => screen.getByLabelText(n) as HTMLTextAreaElement);
+    const submit = screen.getByRole("button", { name: "Submit answer" }) as HTMLButtonElement;
+    const fill = ["Second orders per weekly user.", "Average order value stays above 23.", "No lift after four weeks."];
+    for (let i = 0; i < 2; i++) await userEvent.type(boxes[i], fill[i]);
+    expect(submit.disabled).toBe(true);
+    expect(screen.getByText(/2 of 3 boxes filled/)).toBeTruthy();
+    await userEvent.type(boxes[2], fill[2]);
+    await userEvent.click(submit);
+    await screen.findByText("A clear failure line.");
+    expect((calls.find((c) => c.path.endsWith("/submit"))!.body as { answer: string }).answer).toBe(
+      "Primary metric:\nSecond orders per weekly user.\n\nGuardrail:\nAverage order value stays above 23.\n\nWhat would prove you wrong:\nNo lift after four weeks.");
+  });
+
   it("PRD draft survives a reload, box by box", async () => {
     stubApi({ "POST /practice/case": cases.prd });
     const { unmount } = open("prd");
@@ -106,13 +125,13 @@ describe("Strategy, PRD and spot-the-flaw cases", () => {
 
 describe("PRD helpers", () => {
   it("joins the four boxes with their headings", () => {
-    expect(prdAnswer(["a", " b ", "c", "d"])).toBe("Problem:\na\n\nGoal and success measure:\nb\n\nNon-goals:\nc\n\nProposed solution:\nd");
-    expect(prdAnswer([])).toContain("Non-goals:\n\n");
+    expect(boxedAnswer(PRD_FIELDS, ["a", " b ", "c", "d"])).toBe("Problem:\na\n\nGoal and success measure:\nb\n\nNon-goals:\nc\n\nProposed solution:\nd");
+    expect(boxedAnswer(PRD_FIELDS, [])).toContain("Non-goals:\n\n");
   });
   it("is ready only when every box has some substance", () => {
-    expect(prdReady(["aaaaaaaaaa", "bbbbbbbbbb", "cccccccccc", "dddddddddd"])).toBe(true);
-    expect(prdReady(["aaaaaaaaaa", "bbbbbbbbbb", "cccccccccc", "short"])).toBe(false);
-    expect(prdReady([])).toBe(false);
+    expect(boxesReady(PRD_FIELDS, ["aaaaaaaaaa", "bbbbbbbbbb", "cccccccccc", "dddddddddd"])).toBe(true);
+    expect(boxesReady(PRD_FIELDS, ["aaaaaaaaaa", "bbbbbbbbbb", "cccccccccc", "short"])).toBe(false);
+    expect(boxesReady(PRD_FIELDS, [])).toBe(false);
   });
 });
 

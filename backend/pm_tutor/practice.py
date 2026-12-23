@@ -14,7 +14,7 @@ from .store import now
 from .tools import ToolError, Tools
 
 MAX_ANSWER_CHARS = 4000
-POOLED_KINDS = ("prioritization", "interview", "strategy", "prd", "critique")  # kinds served from the pool of verified cases
+POOLED_KINDS = ("prioritization", "interview", "strategy", "prd", "critique", "metrics")  # kinds served from the pool of verified cases
 # Mock interviews and pushback are not pooled: a mock is written for the learner's goal role.
 POOL_VERSION = 1  # bump when the case prompt changes, so old pooled cases can be told apart
 log = logging.getLogger(__name__)
@@ -69,6 +69,16 @@ CRITIQUE_SYSTEM = (
     "public part. Difficulty: {difficulty}. Skills being practised: {skills}.\n"
     'JSON: {{"title": str, "intro": str, "artifact": str, "flaws": [{{"flaw": str, "why": str}}], "fix_ideas": [str]}}'
 )
+METRICS_SYSTEM = (
+    "You write one 'metrics and success cases' exercise for a product manager learning on the job. A realistic product "
+    "and one change that is about to ship. The learner picks one primary metric, one guardrail metric and says what "
+    "result would prove them wrong. 'context' describes the product and gives a few current numbers to use as baselines. "
+    "'change' says what is shipping and why the team believes in it. The case must have a tempting vanity metric and a "
+    "real way the change could do harm. 'strong_points' (3 to 5) say what a strong answer to this case contains, "
+    "'pitfalls' (2 to 4) are tempting weak choices. Do not name the right metric or the risk in the public part. "
+    "Difficulty: {difficulty}. Skills being practised: {skills}.\n"
+    'JSON: {{"title": str, "context": str, "change": str, "strong_points": [str], "pitfalls": [str]}}'
+)
 PUSHBACK_SYSTEM = (
     "You write one stakeholder-pushback exercise for a product manager learning on the job. A stakeholder (sales, "
     "engineering, support, an executive) objects to a decision the learner made. 'situation' is one or two sentences "
@@ -79,7 +89,7 @@ PUSHBACK_SYSTEM = (
     '"opening_message": str, "private": str}}'
 )
 KINDS = {"prioritization": "prioritization", "interview": "interview", "strategy": "strategy", "prd": "prd",
-         "critique": "critique"}
+         "critique": "critique", "metrics": "metrics"}
 
 
 class PracticeError(Exception):
@@ -143,6 +153,7 @@ _CASES = {
     "strategy": (STRATEGY_SYSTEM, _clean_text_case(("title", "context", "question"), ("strong_points", "pitfalls"))),
     "prd": (PRD_SYSTEM, _clean_text_case(("title", "request", "context"), ("strong_points", "pitfalls"))),
     "critique": (CRITIQUE_SYSTEM, _clean_text_case(("title", "intro", "artifact"), ("flaws", "fix_ideas"))),
+    "metrics": (METRICS_SYSTEM, _clean_text_case(("title", "context", "change"), ("strong_points", "pitfalls"))),
 }
 
 
@@ -368,7 +379,7 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
         answer_key = {"underlying_problem": key["underlying_problem"], "stated_request": key.get("stated_request", "")}
     elif sc["type"] == "prioritization":
         answer_key = {"top3": key["top3"], "rationale": key.get("rationale", "")}
-    else:  # strategy, prd, critique: the private lists, shown once the answer is graded
+    else:  # strategy, prd, critique, metrics: the private lists, shown once the answer is graded
         answer_key = dict(key)
     out = {
         "type": sc["type"],

@@ -21,7 +21,7 @@ describe("clock helpers", () => {
     expect(restartAt(7)).toEqual({ startedAt: 7, elapsed: 0, paused: false, auto: false });
   });
   it("suggests a time for each case type", () => {
-    expect(["prioritization", "interview", "strategy", "prd", "critique"].map(suggestedFor)).toEqual([15, 20, 20, 25, 15]);
+    expect(["prioritization", "interview", "strategy", "prd", "critique", "metrics"].map(suggestedFor)).toEqual([15, 20, 20, 25, 15, 15]);
   });
 });
 

@@ -6,7 +6,7 @@ import { plateaued } from "../lib";
 import { hasDraft, seedRetake } from "./Practice";
 import { syncAll, useOnReturn } from "../sync";
 
-const TYPE: Record<string, string> = { prioritization: "Prioritization", interview: "Customer discovery", mock_interview: "Mock interview", strategy: "Strategy", prd: "Write a PRD", critique: "Spot the flaw", pushback: "Stakeholder pushback" };
+const TYPE: Record<string, string> = { prioritization: "Prioritization", interview: "Customer discovery", mock_interview: "Mock interview", strategy: "Strategy", prd: "Write a PRD", critique: "Spot the flaw", metrics: "Metrics and success", pushback: "Stakeholder pushback" };
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
 const avgOf = (h: HistoryItem) => (h.scores.length ? h.scores.reduce((a, s) => a + s.score, 0) / h.scores.length : 0);
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `\u2212${-n}` : "same");

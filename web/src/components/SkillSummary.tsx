@@ -2,7 +2,7 @@ import { HistoryItem } from "../api";
 import { Label } from "./ui";
 
 const TYPES = [["prioritization", "Prioritization"], ["interview", "Customer interview"], ["strategy", "Strategy"], ["prd", "Write a PRD"],
-  ["critique", "Spot the flaw"], ["pushback", "Stakeholder pushback"], ["mock_interview", "Mock interview"]];
+  ["critique", "Spot the flaw"], ["metrics", "Metrics and success"], ["pushback", "Stakeholder pushback"], ["mock_interview", "Mock interview"]];
 const order = (t: string) => TYPES.findIndex(([id]) => id === t);
 const WEEK = 7 * 86400000;
 const pos = (v: number) => `${((v - 1) / 4) * 100}%`;

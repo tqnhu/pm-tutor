@@ -18,6 +18,8 @@ CASES = {
             "strong_points": ["states the problem first"], "pitfalls": ["builds what was asked"]},
     "critique": {"title": "A checkout test", "intro": "A team tested a new page.", "artifact": "B won in 3 days during a sale.",
                  "flaws": [{"flaw": "ran during a sale", "why": "traffic was unusual"}], "fix_ideas": ["run two full weeks"]},
+    "metrics": {"title": "Reorder last meal", "context": "18% of weekly users order twice.", "change": "A one-tap reorder button ships next week.",
+                "strong_points": ["counts repeat orders per user"], "pitfalls": ["counts button taps"]},
 }
 PUSH = {"title": "You cut bulk import", "stakeholder_name": "Priya", "stakeholder_role": "Head of Sales",
         "situation": "Bulk import was cut from the roadmap.", "opening_message": "Why was I not asked?",
@@ -36,12 +38,12 @@ def setup(script):
 
 
 def test_each_text_case_hides_its_private_notes_then_grades_and_reveals_them():
-    for kind in ("strategy", "prd", "critique"):
+    for kind in ("strategy", "prd", "critique", "metrics"):
         c, llm = setup([text(json.dumps(CASES[kind])), OK])
         r = c.post(f"/api/learners/a/practice/case?kind={kind}")
         assert r.status_code == 200, r.text
         body = r.json()
-        assert body["type"] == kind and body["focus_skill"].startswith({"strategy": "str.", "prd": "prd.", "critique": "crit."}[kind])
+        assert body["type"] == kind and body["focus_skill"].startswith({"strategy": "str.", "prd": "prd.", "critique": "crit.", "metrics": "met."}[kind])
         assert not {"strong_points", "pitfalls", "flaws", "fix_ideas"} & set(body["public"])
         llm.script = [grade(kind, "commit to a lighter plan")]
         done = c.post(f"/api/learners/a/practice/{body['scenario_id']}/submit", json={"answer": MY})
