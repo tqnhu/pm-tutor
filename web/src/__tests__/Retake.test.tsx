@@ -6,7 +6,6 @@ import History from "../screens/History";
 import Practice from "../screens/Practice";
 import Progress from "../screens/Progress";
 import { plateaued } from "../lib";
-import { setScreen } from "../test-screen";
 import { stubApi } from "../test-utils";
 import { progress } from "./fixtures";
 
@@ -18,7 +17,7 @@ const two = row({ attempt_no: 2, first_avg: 2, attempts: [att(1, 2), att(2, 4)],
   full: [{ ...row({ id: "g1", feedback: "First try.", scores: [sc("prio.tradeoffs", "Trade-offs", 2), sc("prio.saying_no", "Saying no", 2)] }), no: 1 }, { ...row({}), no: 2 }] });
 const caseOut = { scenario_id: "s9", type: "strategy", focus_skill: "str.recommendation", difficulty: "retake", public: { title: "A free tier from a rival", context: "c", question: "q" }, retake: { of: "g2", attempt_no: 3, title: "A free tier from a rival" } };
 
-beforeEach(() => { localStorage.clear(); setScreen("phone"); });
+beforeEach(() => localStorage.clear());
 
 describe("History with retakes", () => {
   it("shows one row per case with a chip per attempt and the change", async () => {
@@ -28,6 +27,13 @@ describe("History with retakes", () => {
     expect(r.textContent).toContain("Attempt 1 · 2.0");
     expect(r.textContent).toContain("Attempt 2 · 4.0");
     expect(r.textContent).toContain("+2");
+  });
+
+  it("offers the retake on the closed card", async () => {
+    stubApi({ "GET /history": { sessions: [two] } });
+    render(<History />);
+    expect(await screen.findByRole("button", { name: "Retake again" })).toBeTruthy();
+    expect(screen.getByRole("button", { expanded: false })).toBeTruthy();
   });
 
   it("opens to compare the first try with the latest, and switches between attempts that keep their detail", async () => {
@@ -102,16 +108,6 @@ describe("History with retakes", () => {
     await userEvent.click(await screen.findByRole("button", { expanded: false }));
     await userEvent.click(screen.getByRole("button", { name: "Retake again" }));
     expect((await screen.findByRole("alert")).textContent).toContain("That case was not found.");
-  });
-});
-
-describe("History on a desktop", () => {
-  it("offers the retake on the closed card", async () => {
-    setScreen("desktop");
-    stubApi({ "GET /history": { sessions: [two] } });
-    render(<History />);
-    expect(await screen.findByRole("button", { name: "Retake again" })).toBeTruthy();
-    expect(screen.getByRole("button", { expanded: false })).toBeTruthy();
   });
 });
 

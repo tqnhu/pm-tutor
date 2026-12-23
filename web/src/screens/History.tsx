@@ -3,7 +3,6 @@ import { Attempt, Case, getHistory, HistoryItem, Kind, retakeCase } from "../api
 import { Label } from "../components/ui";
 import SkillSummary from "../components/SkillSummary";
 import { plateaued } from "../lib";
-import useIsDesktop from "../layout/useIsDesktop";
 import { hasDraft, seedRetake } from "./Practice";
 import { syncAll, useOnReturn } from "../sync";
 
@@ -46,7 +45,6 @@ function Trend({ attempts, names }: { attempts: Attempt[]; names: Record<string,
 function CaseRow({ h, open, onToggle, onRetake, onNew, busy, confirm, err }: {
   h: HistoryItem; open: boolean; onToggle: () => void; onRetake: () => void; onNew: () => void; busy: boolean; confirm: boolean; err: string;
 }) {
-  const desktop = useIsDesktop();
   const attempts = h.attempts ?? [], many = attempts.length > 1, bars = attempts.length >= BARS_FROM;
   const full = h.full ?? [];
   const [sel, setSel] = useState<number>(h.attempt_no ?? 1);
@@ -56,7 +54,7 @@ function CaseRow({ h, open, onToggle, onRetake, onNew, busy, confirm, err }: {
   const plateau = plateaued(attempts.map((a) => a.avg)), atCap = !!h.max_attempts && attempts.length >= h.max_attempts;
   const compacted = attempts.some((a) => !a.detail);
   const delta = first && many ? Math.round((attempts[attempts.length - 1].avg - first.avg) * 10) / 10 : 0;
-  // Desktop shows this on the closed card: under the full feedback it sat below the screen.
+  // Shown on the closed card: under the full feedback it sat below the screen.
   const retakeBar = <>
     {confirm && <p className="note3" role="alert">You have a {TYPE[h.type] ?? "case"} in progress in Practice. A retake replaces it. Press Retake again to continue.</p>}
     {err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}
@@ -77,7 +75,7 @@ function CaseRow({ h, open, onToggle, onRetake, onNew, busy, confirm, err }: {
       <svg className="chev" width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
     </button>
     {bars && <div className="barsrow"><Bars attempts={attempts} /><span className="aside" style={{ margin: 0, fontSize: 13 }}>{attempts.length} attempts</span></div>}
-    {desktop && (confirm || err || atCap || h.can_retake || plateau) && <div className="stack" style={{ gap: 14, marginTop: 14 }}>{retakeBar}</div>}
+    {(confirm || err || atCap || h.can_retake || plateau) && <div className="stack" style={{ gap: 14, marginTop: 14 }}>{retakeBar}</div>}
     {open && <div className="stack" style={{ gap: 14, marginTop: 14 }}>
       {many && <div className="chips2" role="group" aria-label="Attempts with full detail">
         {full.map((f) => <button key={f.no} type="button" className="att" aria-pressed={f.no === shown.no} onClick={() => setSel(f.no)}>Attempt {f.no} &middot; {avgOf(f).toFixed(1)}</button>)}
@@ -95,7 +93,6 @@ function CaseRow({ h, open, onToggle, onRetake, onNew, busy, confirm, err }: {
       {shown.scores.map((s) => <div key={s.skill} className="row"><div style={{ display: "flex", justifyContent: "space-between" }}><span className="serif" style={{ fontSize: 17 }}>{s.name}</span><b className="serif">{s.score} of 5</b></div>
         <span style={{ fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</span><q className="quote">{s.quote}</q></div>)}
       {compacted && <p className="aside" style={{ margin: 0, fontSize: 14 }}>Feedback and quotes are kept for your first attempt and your latest {full.length - 1}. Attempts in between keep their scores only.</p>}
-      {!desktop && retakeBar}
     </div>}
   </li>;
 }
