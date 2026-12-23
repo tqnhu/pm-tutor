@@ -2,7 +2,7 @@ import type { Skill } from "../api";
 
 const iso = (d: number) => new Date(Date.now() + d * 86400000).toISOString();
 export const sk = (id: string, name: string, group: string, mastery: number, o: Partial<Skill> = {}): Skill =>
-  ({ id, name, group, mastery, due: false, interview_only: false, kind: ({ prio: "prioritization", disc: "interview", int: "mock", str: "strategy", prd: "prd", crit: "critique", stk: "pushback", met: "metrics" } as const)[id.split(".")[0] as "prio"], evidence: 2, last_practiced: iso(-2), next_review: iso(5), ...o });
+  ({ id, name, group, mastery, due: false, interview_only: false, kind: ({ prio: "prioritization", disc: "interview", int: "mock", str: "strategy", prd: "prd", crit: "critique", stk: "pushback", met: "metrics", exp: "experiment" } as const)[id.split(".")[0] as "prio"], evidence: 2, last_practiced: iso(-2), next_review: iso(5), ...o });
 
 export const skills: Skill[] = [
   sk("prio.tradeoffs", "Trade-offs", "Prioritization", 65, { next_review: iso(9) }),

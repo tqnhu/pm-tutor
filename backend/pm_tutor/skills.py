@@ -31,13 +31,18 @@ SKILLS = {
     "met.primary_metric": "Metrics: the metric that matters",
     "met.guardrail": "Metrics: guardrail",
     "met.proof_wrong": "Metrics: what would prove you wrong",
+    "exp.decision": "Experiments: a decision that fits the data",
+    "exp.certainty": "Experiments: size and certainty",
+    "exp.headline": "Experiments: looking past the headline",
 }
 IN_SCOPE = list(SKILLS)
 INITIAL_MASTERY = 0.3
 
-SCENARIO_TYPES = ("prioritization", "interview", "mock_interview", "strategy", "prd", "critique", "pushback", "metrics")
+SCENARIO_TYPES = ("prioritization", "interview", "mock_interview", "strategy", "prd", "critique", "pushback", "metrics",
+                  "experiment")
 TYPE_BY_PREFIX = {"prio": "prioritization", "disc": "interview", "int": "mock_interview",
-                  "str": "strategy", "prd": "prd", "crit": "critique", "stk": "pushback", "met": "metrics"}
+                  "str": "strategy", "prd": "prd", "crit": "critique", "stk": "pushback", "met": "metrics",
+                  "exp": "experiment"}
 # The chat tutor only knows how to run these three; the others have their own screens in the web app.
 CHAT_PREFIXES = ("prio", "disc", "int")
 CHAT_TYPES = ("mock_interview", "pushback")  # scenarios that are a back-and-forth recorded in the transcript
@@ -155,6 +160,20 @@ RUBRICS["metrics"] = {
     "met.proof_wrong": (
         "States in advance a result and a date that would count as failure, and what you would then do",
         "Describes only success, so any result can be read as a win",
+    ),
+}
+RUBRICS["experiment"] = {
+    "exp.decision": (
+        "Picks the decision the data supports, ties it to what was agreed before the test and names a fitting next step",
+        "Picks a decision the data does not support, or gives no reason for it",
+    ),
+    "exp.certainty": (
+        "Says how big the difference is and how sure it is, using the likely range or the size of the test",
+        "Quotes a difference as fact, or mentions no figure",
+    ),
+    "exp.headline": (
+        "Checks what the main number hides: the agreed limits, group sizes, run time or an unplanned split",
+        "Looks only at the main metric, or trusts a split nobody planned",
     ),
 }
 RUBRICS["critique"] = {

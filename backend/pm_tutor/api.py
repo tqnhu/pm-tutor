@@ -26,10 +26,10 @@ from .store import FirestoreStore, MemoryStore
 
 GROUPS = {"prio": "Prioritization", "disc": "Customer discovery", "int": "Interview preparation",
           "str": "Strategy", "prd": "Writing a PRD", "crit": "Spot the flaw", "stk": "Stakeholders",
-          "met": "Metrics and success"}
+          "met": "Metrics and success", "exp": "Reading experiments"}
 # Which Practice case type trains each skill group ("mock" skills are trained in Interview prep).
 KIND_BY_PREFIX = {"prio": "prioritization", "disc": "interview", "int": "mock", "str": "strategy",
-                  "prd": "prd", "crit": "critique", "stk": "pushback", "met": "metrics"}
+                  "prd": "prd", "crit": "critique", "stk": "pushback", "met": "metrics", "exp": "experiment"}
 
 
 SLOTS = (*KINDS, "pushback", "mock")

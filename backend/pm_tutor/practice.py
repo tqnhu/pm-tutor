@@ -7,16 +7,16 @@ the mastery update."""
 import json
 import logging
 
-from . import work
+from . import experiment, work
 from .llm import ask_json
 from .skills import CHAT_TYPES, COMPANY_STYLES, MAX_MOCK_ANSWERS, MAX_PUSHBACK_REPLIES, MOCK_KINDS, RUBRICS, SKILLS, review_days
 from .store import now
 from .tools import ToolError, Tools
 
 MAX_ANSWER_CHARS = 4000
-POOLED_KINDS = ("prioritization", "interview", "strategy", "prd", "critique", "metrics")  # kinds served from the pool of verified cases
+POOLED_KINDS = ("prioritization", "interview", "strategy", "prd", "critique", "metrics", "experiment")  # kinds served from the pool of verified cases
 # Mock interviews and pushback are not pooled: a mock is written for the learner's goal role.
-POOL_VERSION = 1  # bump when the case prompt changes, so old pooled cases can be told apart
+POOL_VERSION = 2  # bump when the case prompt changes, so old pooled cases can be told apart
 log = logging.getLogger(__name__)
 ITEMS = 6
 
@@ -70,7 +70,7 @@ PRD_SYSTEM = (
 )
 CRITIQUE_SYSTEM = (
     "You write one 'spot the flaw' exercise for a product manager learning on the job. Write a short piece of "
-    "flawed product material (an A/B test write-up, a roadmap, a survey question set, a metrics summary or a launch "
+    "flawed product material (a pricing analysis, a roadmap, a survey question set, a metrics summary or a launch "
     "plan) of 80 to 160 words, with 3 to 5 real flaws that would lead to a wrong decision, plus at most one harmless "
     "oddity. The flaws must be discoverable from the text itself. 'intro' is one or two sentences of setting. "
     "'artifact' is the material itself. 'flaws' lists each flaw and why it matters. Do not label the flaws in the "
@@ -97,7 +97,7 @@ PUSHBACK_SYSTEM = (
     '"opening_message": str, "private": str}}'
 )
 KINDS = {"prioritization": "prioritization", "interview": "interview", "strategy": "strategy", "prd": "prd",
-         "critique": "critique", "metrics": "metrics"}
+         "critique": "critique", "metrics": "metrics", "experiment": "experiment"}
 
 
 class PracticeError(Exception):
@@ -219,7 +219,12 @@ def write_case(tools: Tools, llm, kind: str, act: dict) -> dict:
     """Have the model write the case for this activity and verify it. Two attempts, then a 502."""
     skills = [SKILLS[s].split(": ", 1)[1] for s in act["target_skills"]]
     fmt = dict(difficulty=act["difficulty"], skills="; ".join(skills))
-    template, clean = _CASES[kind]
+    if kind == "experiment":  # code draws the numbers and the answer; the model only names things
+        data = experiment.make_data(act["difficulty"])
+        template, clean = experiment.SYSTEM, lambda raw: experiment.assemble(data, raw)
+        fmt.update(experiment.prompt_values(data))
+    else:
+        template, clean = _CASES[kind]
     system = (CASE_SYSTEM.format(n=ITEMS, **fmt) if kind == "prioritization"
               else INTERVIEW_SYSTEM.format(**fmt) if kind == "interview" else template.format(**fmt))
     notes = ""
@@ -358,6 +363,8 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
         raise PracticeError(422, "That case is a conversation. Use its own steps to finish it.")
     if sc["type"] == "interview" and not sc["transcript"]:
         raise PracticeError(422, "Ask the customer at least one question first.")
+    if sc["type"] == "experiment" and experiment.decision_in(answer) is None:
+        raise PracticeError(422, "Pick a decision first: ship it, do not ship, or cannot tell yet.")
     root_id = sc.get("root_scenario_id")
     attempts = (store.get_scenario(root_id or scenario_id) or {}).get("attempts") or []
     if root_id and len(attempts) >= MAX_ATTEMPTS:
@@ -387,7 +394,7 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
         answer_key = {"underlying_problem": key["underlying_problem"], "stated_request": key.get("stated_request", "")}
     elif sc["type"] == "prioritization":
         answer_key = {"top3": key["top3"], "rationale": key.get("rationale", "")}
-    else:  # strategy, prd, critique, metrics: the private lists, shown once the answer is graded
+    else:  # strategy, prd, critique, metrics, experiment: the private lists, shown once the answer is graded
         answer_key = dict(key)
     out = {
         "type": sc["type"],

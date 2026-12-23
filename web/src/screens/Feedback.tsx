@@ -2,7 +2,8 @@ import FeedbackFooter from "./FeedbackFooter";
 import useIsDesktop from "../layout/useIsDesktop";
 import FeedbackDesktop from "../layout/desktop/Feedback";
 import FeedbackPhone from "../layout/phone/Feedback";
-import { Item, Result } from "../api";
+import { ExpMetric, Item, Result } from "../api";
+import { ExperimentKey } from "../components/Experiment";
 import { Bar, Label, Num, Pill } from "../components/ui";
 import { Marked } from "./Mock";
 import { KIND_NAME } from "./Written";
@@ -17,7 +18,7 @@ const timeLine = (t: TimeUsed) => {
     : { over: false, text: <>Time <b>{clockText(t.secs)}</b> of {t.suggestedMin} min suggested</> };
 };
 
-export default function Feedback({ result, items, time, answer, onNext, onDone }: { result: Result; answer?: string; items: Item[]; time?: TimeUsed | null; onNext: () => void; onDone: () => void }) {
+export default function Feedback({ result, items, metrics, time, answer, onNext, onDone }: { result: Result; answer?: string; items: Item[]; metrics?: ExpMetric[]; time?: TimeUsed | null; onNext: () => void; onDone: () => void }) {
   const desktop = useIsDesktop();
   const name = (id: string) => items.find((i) => i.id === id)?.name ?? id;
   const k = result.answer_key;
@@ -51,7 +52,7 @@ export default function Feedback({ result, items, time, answer, onNext, onDone }
                 ? <>{k.flaws.map((f) => <div key={f.flaw} className="stack" style={{ gap: 2 }}><div className="serif" style={{ fontSize: 18 }}>{f.flaw}</div>
                       <p style={{ margin: 0, fontSize: 15, color: "var(--color-secondary)" }}>{f.why}</p></div>)}
                     {list("Ways to fix it", k.fix_ideas)}</>
-                : <>{list("What a strong answer contains", k.strong_points)}{list("Common weak answers", k.pitfalls)}</>}
+                : <>{k.decision && <ExperimentKey k={k} metrics={metrics ?? []} />}{list("What a strong answer contains", k.strong_points)}{list("Common weak answers", k.pitfalls)}</>}
         </section>,
     footer: <FeedbackFooter unit="case" weakest={weakest?.name} onAgain={onNext} onBack={onDone} />,
   };
