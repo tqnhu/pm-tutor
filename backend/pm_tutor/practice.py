@@ -315,13 +315,39 @@ def retake(tools: Tools, store, lid: str, grade_id: str) -> dict:
         store.update_scenario(root_id, attempts=attempts)
     if len(attempts) >= MAX_ATTEMPTS:
         raise PracticeError(409, f"You have retaken this case {MAX_ATTEMPTS - 1} times. Try a new case to keep learning.")
-    drop = {"graded", "answer", "coach_asks", "attempts", "pending_question"}
+    info = {"of": grade_id, "attempt_no": len(attempts) + 1, "title": sc["public"].get("title", "")}
+    return _copy_case(store, lid, sc, root_id, {"retake_of": grade_id}, "retake", info)
+
+
+def revise(tools: Tools, store, lid: str, scenario_id: str) -> dict:
+    """Reopen a graded written answer for editing. Like a retake it is a copy that never moves mastery, but the
+    learner starts from their own text, so it is also left out of the skill summary and biggest gains."""
+    sc = store.get_scenario(scenario_id)
+    if sc is None or sc.get("learner_id") != lid or not sc.get("graded"):
+        raise PracticeError(404, "That case was not found.")
+    if sc["type"] not in KINDS or sc["type"] == "interview":
+        raise PracticeError(422, "Only written answers can be revised.")
+    root_id = sc.get("root_scenario_id") or scenario_id
+    attempts = (store.get_scenario(root_id) or {}).get("attempts") or []
+    entry = next((a for a in attempts if a["scenario_id"] == scenario_id), None)
+    grade = store.get_grade(lid, entry["grade_id"]) if entry else None
+    if grade is None:
+        raise PracticeError(404, "That answer is no longer kept.")
+    if len(attempts) >= MAX_ATTEMPTS:
+        raise PracticeError(409, f"You have tried this case {MAX_ATTEMPTS} times. Try a new case to keep learning.")
+    # what the grader said, kept with the case so it is there while editing, on any device
+    tips = [{"skill": s["skill"], "name": _name(s["skill"]), "score": s["score"], "reason": s["reason"]} for s in grade["scores"]]
+    return _copy_case(store, lid, sc, root_id, {"revision_of": scenario_id}, "revision", {"tips": tips})
+
+
+def _copy_case(store, lid: str, sc: dict, root_id: str, links: dict, mode: str, info: dict) -> dict:
+    """Copy a graded case into a fresh, ungraded one that becomes the case in progress of its type."""
+    drop = {"graded", "answer", "coach_asks", "attempts", "pending_question", "retake_of", "revision_of"}
     clone = {k: v for k, v in sc.items() if k not in drop}
-    clone.update(transcript=[], root_scenario_id=root_id, retake_of=grade_id, learner_id=lid, created_at=now(), verified=True)
+    clone.update(links, transcript=[], root_scenario_id=root_id, learner_id=lid, created_at=now(), verified=True)
     sid = store.create_scenario(clone)
-    out = {"scenario_id": sid, "type": sc["type"], "focus_skill": sc["skills"][0], "difficulty": "retake",
-           "public": sc["public"], "retake": {"of": grade_id, "attempt_no": len(attempts) + 1,
-                                              "title": sc["public"].get("title", "")}}
+    out = {"scenario_id": sid, "type": sc["type"], "focus_skill": sc["skills"][0], "difficulty": mode,
+           "public": sc["public"], mode: info}
     out["version"] = work.start(store, lid, sid, out)
     return out
 
@@ -386,6 +412,9 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
     store.update_scenario(scenario_id, graded=True, answer=answer)
     work.clear(store, lid, scenario_id, work.slot_of(sc))
     entry = _entry(len(attempts) + 1, graded["grade_id"], scenario_id, graded["scores"])
+    revised = sc.get("revision_of")
+    if revised:
+        entry["revision"] = True
     store.update_scenario(root_id or scenario_id, attempts=[*attempts, entry])
     if root_id:
         _prune(store, lid, root_id)
@@ -407,9 +436,12 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
         "answer_key": answer_key,
         "coach_asks": sc.get("coach_asks", 0),
     }
-    if root_id:
-        out["retake"] = {"attempt_no": entry["no"], "first": attempts[0]["scores"] if attempts else {},
-                         "previous": attempts[-1]["scores"] if attempts else {}}
+    if revised:
+        out["revision"] = {"before": next((a["scores"] for a in attempts if a["scenario_id"] == revised), {})}
+    elif root_id:
+        tries = [a for a in attempts if not a.get("revision")]
+        out["retake"] = {"attempt_no": entry["no"], "first": tries[0]["scores"] if tries else {},
+                         "previous": tries[-1]["scores"] if tries else {}}
     return out
 
 

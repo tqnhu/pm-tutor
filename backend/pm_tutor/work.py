@@ -15,7 +15,7 @@ MAX_DRAFT_BYTES = 40_000
 # What a draft may hold, and the type of each value.
 DRAFT_FIELDS = {"picks": list, "why": str, "parts": list, "summarising": bool, "reply": str,
                 "elapsed": int, "paused": bool, "auto": bool}
-META_FIELDS = ("difficulty", "focus_skill", "retake")
+META_FIELDS = ("difficulty", "focus_skill", "retake", "revision")
 
 
 class Conflict(Exception):

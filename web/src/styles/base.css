@@ -463,3 +463,6 @@ div.monthgrid { margin-bottom: 8px; font: 700 13px var(--font-serif); color: var
 .expbar .span { top: 9px; height: 9px; min-width: 4px; border-radius: 5px; background: var(--color-secondary); }
 .expbar .limit { top: 0; height: 26px; border-left: 2px dashed var(--color-ink); }
 .exprange.decides .span { background: var(--color-ink); }
+/* Revise this answer: a pencil beside "Your answer", not another button */
+.answerhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; }
+.ibtn.revbtn { width: 44px; height: 44px; margin: 0; }

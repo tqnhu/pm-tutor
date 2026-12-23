@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Case, Kind } from "../api";
 import { DecisionPicker, decisionLabel, ExperimentData } from "../components/Experiment";
-import { Label, TaskCard } from "../components/ui";
+import { Label, TaskCard, Tips } from "../components/ui";
 import useIsDesktop from "../layout/useIsDesktop";
 
 export const PRD_FIELDS = [
@@ -58,6 +58,7 @@ export default function Written({ kind, c, pick, setPick, text, parts, setText, 
   const pub = c.public;
   const desktop = useIsDesktop();
   const fields = BOXES[kind];
+  const revision = c.revision;
   const undecided = kind === "experiment" && !pick;
   const ready = fields ? boxesReady(fields, parts) && !undecided : text.trim().length >= 40;
   const total = fields ? parts.join(" ") : text;
@@ -86,11 +87,11 @@ export default function Written({ kind, c, pick, setPick, text, parts, setText, 
     <section className="sheet main stack" aria-labelledby="case-title">
       <h1 id="case-title">{pub.title}</h1>
       {brief}
-      <p className="scoredline"><b>Scored on</b> &middot; {SCORED[kind].map((s) => s.toLowerCase()).join(" \u00b7 ")}</p>
+      {revision ? <Tips tips={revision.tips} /> : <p className="scoredline"><b>Scored on</b> &middot; {SCORED[kind].map((s) => s.toLowerCase()).join(" \u00b7 ")}</p>}
     </section>
     <div className="side">
       <section className="sheet stack" aria-labelledby="ans-h">
-        <h2 id="ans-h" className="asklabel" style={{ fontSize: 26 }}>{kind === "strategy" ? "Your recommendation" : kind === "prd" ? "Your one-pager" : kind === "metrics" ? "Your success case" : kind === "experiment" ? "Your decision" : "What is wrong, and what would you do?"}</h2>
+        <h2 id="ans-h" className="asklabel" style={{ fontSize: 26 }}>{revision ? "Revise your answer" : kind === "strategy" ? "Your recommendation" : kind === "prd" ? "Your one-pager" : kind === "metrics" ? "Your success case" : kind === "experiment" ? "Your decision" : "What is wrong, and what would you do?"}</h2>
         {kind === "experiment" && <DecisionPicker value={pick} onPick={(id) => setPick?.(id)} />}
         {fields
           ? fields.map((f, i) => <div key={f.key} className="stack" style={{ gap: 6 }}>
@@ -100,17 +101,17 @@ export default function Written({ kind, c, pick, setPick, text, parts, setText, 
           : <textarea aria-labelledby="ans-h" rows={kind === "critique" ? 8 : 7} maxLength={3000} value={text} onChange={(e) => setText(e.target.value)}
               placeholder={kind === "strategy" ? "Start with your answer in one sentence. Then name the assumptions and what you would leave out." : "List the problems, say why each one matters, and what you would change."} />}
         <div className="submitbar">
-          <p className="aside" style={{ margin: 0, fontSize: 14 }}>{fields && filled < fields.length ? <><b className="gt">{filled} of {fields.length} boxes filled</b> &middot; {undecided ? "pick a decision and " : ""}fill {count === "both" ? "both" : `all ${count}`} to submit</> : undecided ? <><b className="gt">No decision yet</b> &middot; pick one to submit</> : <>{words(total)} words &middot; draft saved{ready ? "." : ". Write a few sentences to submit."}</>}</p>
+          <p className="aside" style={{ margin: 0, fontSize: 14 }}>{fields && filled < fields.length ? <><b className="gt">{filled} of {fields.length} boxes filled</b> &middot; {undecided ? "pick a decision and " : ""}fill {count === "both" ? "both" : `all ${count}`} to submit</> : undecided ? <><b className="gt">No decision yet</b> &middot; pick one to submit</> : revision ? <>Starts from your last answer</> : <>{words(total)} words &middot; draft saved{ready ? "." : ". Write a few sentences to submit."}</>}</p>
           {err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}
           <div className="subrow">
             {!desktop && <button type="button" className="btn2 askcoach" onClick={() => window.dispatchEvent(new Event("coach:open"))}>Ask the coach</button>}
-            <button className="btn" disabled={!ready || busy} onClick={submit}>{busy ? "Grading…" : "Submit answer"}</button>
+            <button className="btn" disabled={!ready || busy} onClick={submit}>{busy ? "Grading…" : revision ? "Submit revision" : "Submit answer"}</button>
           </div>
         </div>
       </section>
-      <section className="sticker stack scoredbox" aria-label="What you are scored on"><Label>You are scored on</Label>
+      {!revision && <section className="sticker stack scoredbox" aria-label="What you are scored on"><Label>You are scored on</Label>
         <ol className="aside" style={{ margin: 0, paddingLeft: 20, fontSize: 15, fontStyle: "normal" }}>{SCORED[kind].map((s) => <li key={s}>{s}</li>)}</ol>
-      </section>
+      </section>}
     </div>
   </div>;
 }

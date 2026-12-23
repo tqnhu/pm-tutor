@@ -34,9 +34,9 @@ const practice = (slot: string): Codec<Saved & Synced> => ({
   stamp: (s) => JSON.stringify([s.picks, s.why, s.parts, s.summarising, s.startedAt, s.elapsed, s.paused, s.auto]),
   text: (s) => JSON.stringify([s.picks, s.why, s.parts ?? [], !!s.summarising]),
   draft: (s) => ({ picks: s.picks, why: s.why, parts: s.parts ?? [], summarising: s.summarising, elapsed: elapsedAt(s, Date.now()), paused: !!s.paused, auto: !!s.auto }),
-  meta: (s) => ({ difficulty: s.case.difficulty, focus_skill: s.case.focus_skill, retake: s.case.retake }),
+  meta: (s) => ({ difficulty: s.case.difficulty, focus_skill: s.case.focus_skill, retake: s.case.retake, revision: s.case.revision }),
   fromServer: (w) => ({
-    case: { scenario_id: w.sid, type: w.type as Saved["case"]["type"], focus_skill: w.focus_skill ?? "", difficulty: w.difficulty ?? "", public: w.public as Saved["case"]["public"], retake: w.retake },
+    case: { scenario_id: w.sid, type: w.type as Saved["case"]["type"], focus_skill: w.focus_skill ?? "", difficulty: w.difficulty ?? "", public: w.public as Saved["case"]["public"], retake: w.retake, revision: w.revision },
     picks: w.draft.picks ?? [], why: w.draft.why ?? "", parts: w.draft.parts, summarising: !!w.draft.summarising,
     // the clock carries on from the saved seconds, so time between devices is not counted
     startedAt: Date.now(), elapsed: w.draft.elapsed ?? 0, paused: !!w.draft.paused, auto: !!w.draft.auto,
