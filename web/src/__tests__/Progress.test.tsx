@@ -3,17 +3,26 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import Progress from "../screens/Progress";
 import { fail, stubApi } from "../test-utils";
+import { setScreen } from "../test-screen";
 import { progress, skills } from "./fixtures";
 
 const today = (pick = skills[2], has_goal = true) => ({ pick, due: progress.due, has_goal });
 
 describe("Progress", () => {
-  it("shows the strongest skill, without the session and due-review counters", async () => {
+  it("shows the strongest skill on desktop, without the session and due-review counters", async () => {
+    setScreen("desktop");
     stubApi({ "GET /progress": progress, "GET /today": today() });
     render(<Progress goPractice={() => {}} goInterview={() => {}} />);
     expect(await screen.findByText("your strongest skill, at 65%")).toBeTruthy();
     expect(screen.queryByText("sessions in the last 30 days")).toBeNull();
     expect(screen.queryByText("skills due for review")).toBeNull();
+  });
+
+  it("leaves the summary tile off a phone", async () => {
+    stubApi({ "GET /progress": progress, "GET /today": today() });
+    render(<Progress goPractice={() => {}} goInterview={() => {}} />);
+    await screen.findByText("Evidence weighting");
+    expect(screen.queryByText("your strongest skill, at 65%")).toBeNull();
   });
 
   it("says Due now once per due skill, and gives last practised and next review for the rest", async () => {
@@ -64,6 +73,7 @@ describe("Progress", () => {
   });
 
   it("says so plainly for a learner with no history", async () => {
+    setScreen("desktop"); // the summary tile is desktop only
     stubApi({ "GET /progress": { ...progress, sessions_30d: 0, due: [], strongest: null }, "GET /today": today() });
     render(<Progress goPractice={() => {}} goInterview={() => {}} />);
     expect(await screen.findByText("None yet")).toBeTruthy();

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Case, Kind } from "../api";
 import { Label, TaskCard } from "../components/ui";
+import useIsDesktop from "../layout/useIsDesktop";
 
 export const PRD_FIELDS = [
   { key: "problem", label: "Problem", rows: 3, hint: "Who has it, what happens today, how you know." },
@@ -36,6 +37,7 @@ type Props = {
 /** Strategy, PRD and spot-the-flaw: a brief on the left, the learner's written answer on the right. */
 export default function Written({ kind, c, text, parts, setText, setPart, busy, err, submit }: Props) {
   const pub = c.public;
+  const desktop = useIsDesktop();
   const ready = kind === "prd" ? prdReady(parts) : text.trim().length >= 40;
   const total = kind === "prd" ? parts.join(" ") : text;
   const filled = PRD_FIELDS.filter((_, i) => (parts[i] ?? "").trim().length >= MIN_PART).length;
@@ -70,7 +72,7 @@ export default function Written({ kind, c, text, parts, setText, setPart, busy, 
           <p className="aside" style={{ margin: 0, fontSize: 14 }}>{kind === "prd" && filled < 4 ? <><b className="gt">{filled} of 4 boxes filled</b> &middot; fill all four to submit</> : <>{words(total)} words &middot; draft saved{ready ? "." : ". Write a few sentences to submit."}</>}</p>
           {err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}
           <div className="subrow">
-            <button type="button" className="btn2 askcoach" onClick={() => window.dispatchEvent(new Event("coach:open"))}>Ask the coach</button>
+            {!desktop && <button type="button" className="btn2 askcoach" onClick={() => window.dispatchEvent(new Event("coach:open"))}>Ask the coach</button>}
             <button className="btn" disabled={!ready || busy} onClick={submit}>{busy ? "Grading…" : "Submit answer"}</button>
           </div>
         </div>

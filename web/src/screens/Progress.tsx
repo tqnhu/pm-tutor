@@ -3,11 +3,15 @@ import { getProgress, getToday, PracticeKind, Progress as Data, Today } from "..
 import { Bar, Label, Link } from "../components/ui";
 import { ago, nextReview, pickLine } from "../lib";
 import { useOnReturn } from "../sync";
+import useIsDesktop from "../layout/useIsDesktop";
+import ProgressDesktop from "../layout/desktop/Progress";
+import ProgressPhone from "../layout/phone/Progress";
 
 export default function Progress({ goPractice, goInterview }: { goPractice: (kind: PracticeKind) => void; goInterview: () => void }) {
   const [data, setData] = useState<Data | null>(null);
   const [today, setToday] = useState<Today | null>(null);
   const [err, setErr] = useState("");
+  const desktop = useIsDesktop();
   useEffect(() => {
     getProgress().then(setData).catch((e) => setErr(String(e.message)));
     getToday().then(setToday).catch(() => {});
@@ -18,20 +22,14 @@ export default function Progress({ goPractice, goInterview }: { goPractice: (kin
   const groups = [...new Set(data.skills.map((s) => s.group))];
   const visible = (g: string) => data.skills.filter((s) => s.group === g && (!s.interview_only || today?.has_goal || s.evidence > 0));
   const pick = today?.pick;
-  return <>
-    <div><h1>Your progress</h1><p className="aside">Mastery is estimated from graded answers. Skills you have not practised for a while come back for review.</p></div>
-    <div className="split" style={{ alignItems: "stretch", gap: 20 }}>
-      <div className="stats" style={{ flex: "1 1 520px" }}>
-        <div className="sheet stat"><b style={{ fontSize: data.strongest ? 24 : undefined }}>{data.strongest ? data.strongest.name : "None yet"}</b><span>{data.strongest ? `your strongest skill, at ${data.strongest.mastery}%` : "practise a case to find out"}</span></div>
-      </div>
-      {pick && <section className="sticker stack today-pick" style={{ flex: "1 1 340px", gap: 10 }} aria-label="Today's 10 minutes">
+  const header = <div><h1>Your progress</h1><p className="aside">Mastery is estimated from graded answers. Skills you have not practised for a while come back for review.</p></div>;
+  const todays = pick && <section className="sticker stack today-pick" style={{ gap: 10 }} aria-label="Today's 10 minutes">
         <Label>Today&#8217;s 10 minutes</Label>
         <h2>{pick.name}</h2>
         <p className="aside" style={{ margin: 0, fontSize: 15 }}>{pickLine(pick)} One short case.</p>
         <div className="actions"><button className="btn inline" onClick={() => (pick.kind === "mock" ? goInterview() : goPractice(pick.kind))}>Start</button></div>
-      </section>}
-    </div>
-    <div className="groups">
+      </section>;
+  const groupList = <div className="groups">
       {groups.map((g) => <section key={g} aria-label={g}>
         <div className="rule" style={{ marginBottom: 14 }}><Label>{g}</Label></div>
         <ul className="stack" style={{ listStyle: "none", margin: 0, padding: 0, gap: 12 }}>
@@ -43,13 +41,16 @@ export default function Progress({ goPractice, goInterview }: { goPractice: (kin
           {g === "Interview preparation" && visible(g).length === 0 && <li className="aside" style={{ margin: 0 }}>These appear once you set an interview goal. <Link onClick={goInterview}>Set a goal</Link></li>}
         </ul>
       </section>)}
-    </div>
-    {!!data.gains?.length && <section className="plate stack" style={{ padding: "20px 24px", gap: 4, maxWidth: 820 }} aria-labelledby="gains">
+    </div>;
+  const gains = !!data.gains?.length && <section className="plate stack" style={{ padding: "20px 24px", gap: 4, maxWidth: 820 }} aria-labelledby="gains">
       <h2 id="gains" style={{ fontSize: 24 }}>Your biggest gains</h2>
       <p className="aside" style={{ margin: "0 0 4px", fontSize: 15 }}>First score to latest score on the same skill, from cases you retook.</p>
       {data.gains.map((g) => <div key={g.skill} className="gain"><span className="serif" style={{ flex: 1, fontSize: 18 }}>{g.name}</span>
         <span className="aside" style={{ margin: 0 }}>{g.first} &rarr; {g.latest}</span><b className={g.delta > 0 ? "up" : "same"}>{g.delta > 0 ? `+${g.delta}` : g.delta < 0 ? `\u2212${-g.delta}` : "0"}</b></div>)}
       <p className="aside" style={{ fontSize: 14, margin: "8px 0 0" }}>Retakes are not counted in the mastery bars above.</p>
-    </section>}
-  </>;
+    </section>;
+  return desktop
+    ? <ProgressDesktop header={header} pick={todays} groups={groupList} gains={gains}
+        strongest={<div className="sheet stat"><b style={{ fontSize: data.strongest ? 24 : undefined }}>{data.strongest ? data.strongest.name : "None yet"}</b><span>{data.strongest ? `your strongest skill, at ${data.strongest.mastery}%` : "practise a case to find out"}</span></div>} />
+    : <ProgressPhone header={header} pick={todays} groups={groupList} gains={gains} />;
 }

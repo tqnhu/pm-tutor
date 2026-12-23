@@ -1,4 +1,7 @@
 import FeedbackFooter from "./FeedbackFooter";
+import useIsDesktop from "../layout/useIsDesktop";
+import FeedbackDesktop from "../layout/desktop/Feedback";
+import FeedbackPhone from "../layout/phone/Feedback";
 import { useEffect, useRef, useState } from "react";
 import { useCoach } from "../coach/Coach";
 import { discard, pull, readLocal, Synced, useSync, writeLocal, type Note } from "../sync";
@@ -204,39 +207,33 @@ export function Marked({ text, quotes }: { text: string; quotes: string[] }) {
   return <p style={{ margin: 0, whiteSpace: "pre-wrap", lineHeight: 1.7 }}>{parts}</p>;
 }
 
-const wide = () => typeof window !== "undefined" && !!window.matchMedia?.("(min-width: 900px)").matches;
 export function MockFeedback({ r, onDone, onAgain }: { r: MockResult; onDone: () => void; onAgain?: () => void }) {
   const push = r.kind === "pushback", MAX = maxFor(r.kind);
   const weakest = [...r.scores].sort((a, b) => a.score - b.score)[0];
   const quotes = r.scores.map((s) => s.quote);
-  return <>
-    {push
-      ? <div className="fbtop mockfbtop pushfbtop"><button type="button" className="link backlink" onClick={onDone}>&larr; Practice</button><Pill live>{r.transcript.length} of {MAX} replies sent</Pill></div>
-      : <div className="fbtop mockfbtop"><button type="button" className="link backlink" onClick={onDone}>&larr; Interview prep</button><Pill live>{kindLabel(r.kind)} &middot; {r.transcript.length} answers</Pill></div>}
-    <div className="split mockfb">
-      <div className="main">
-        <section className="sheet hero stack" aria-labelledby="mf">
+  const desktop = useIsDesktop();
+  const slots = {
+    top: push
+      ? <div className="fbtop mockfbtop pushfbtop">{!desktop && <button type="button" className="link backlink" onClick={onDone}>&larr; Practice</button>}<Pill live>{r.transcript.length} of {MAX} replies sent</Pill></div>
+      : <div className="fbtop mockfbtop"><button type="button" className="link backlink" onClick={onDone}>&larr; Interview prep</button><Pill live>{kindLabel(r.kind)} &middot; {r.transcript.length} answers</Pill></div>,
+    hero: <section className="sheet hero stack" aria-labelledby="mf">
           <h1 id="mf" style={{ fontSize: 26, lineHeight: 1.3 }}>{scoreHeadline(r.scores)}</h1>
-          <p className="lead" style={{ whiteSpace: "pre-wrap" }}>{r.feedback}</p></section>
-        <section className="scoreover" aria-label="Your scores"><Label>Your scores</Label>
-          {r.scores.map((s, i) => <details key={s.skill} className="srow"><summary><div className="top"><span className="serif"><Num n={i + 1} /> {s.name}</span><b className="serif" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></b></div><Bar pct={s.after} /></summary>
-            <div className="sbody stack" style={{ gap: 8 }}><p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p><q>{s.quote}</q>
-              <div className="mastery"><span>{s.first ? "First graded answer" : `Mastery ${s.before}%`}</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b></div></div></details>)}
-        </section>
-        <section className="answerfold stack" aria-label={push ? "Your replies" : "Your answers"} style={{ gap: 0 }}>
+          <p className="lead" style={{ whiteSpace: "pre-wrap" }}>{r.feedback}</p></section>,
+    answers: <section className="answerfold stack" aria-label={push ? "Your replies" : "Your answers"} style={{ gap: 0 }}>
           <Label>{push ? "Your replies" : "Your answers"}</Label>
-          {r.transcript.map((t, i) => <details key={i} open={i === 0 || wide()}><summary><b className="serif">{i + 1}.</b><span className="qtext">{t.q}</span></summary><div className="ans"><Marked text={t.a} quotes={quotes} /></div></details>)}
+          {r.transcript.map((t, i) => <details key={i} open={i === 0 || desktop}><summary><b className="serif">{i + 1}.</b><span className="qtext">{t.q}</span></summary><div className="ans"><Marked text={t.a} quotes={quotes} /></div></details>)}
           <p className="aside" style={{ margin: "10px 0 0", fontSize: 14 }}>The numbered marks show which words earned which score.</p>
-        </section>
-      </div>
-      <div className="side" style={{ gap: 18 }}>
-        {r.scores.map((s, i) => <section className="plate score" key={s.skill} aria-label={s.name}>
+        </section>,
+    footer: <FeedbackFooter unit={push ? "case" : "mock"} weakest={weakest.name} onAgain={onAgain ?? onDone} onBack={onDone} />,
+  };
+  if (desktop) return <FeedbackDesktop {...slots} cards={r.scores.map((s, i) => <section className="plate score" key={s.skill} aria-label={s.name}>
           <div className="head"><h3><span style={{ color: "var(--color-green)" }}>{i + 1}</span>&nbsp; {s.name}</h3><span className="big" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></span></div>
           <p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p><q>{s.quote}</q><Bar pct={s.after} />
           <div className="mastery"><span>{s.first ? "First graded answer" : `Mastery ${s.before}%`}</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b></div>
-        </section>)}
-        <FeedbackFooter unit={push ? "case" : "mock"} weakest={weakest.name} onAgain={onAgain ?? onDone} onBack={onDone} />
-      </div>
-    </div>
-  </>;
+        </section>)} />;
+  return <FeedbackPhone {...slots} summary={<section className="scoreover" aria-label="Your scores"><Label>Your scores</Label>
+          {r.scores.map((s, i) => <details key={s.skill} className="srow"><summary><div className="top"><span className="serif"><Num n={i + 1} /> {s.name}</span><b className="serif" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></b></div><Bar pct={s.after} /></summary>
+            <div className="sbody stack" style={{ gap: 8 }}><p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p><q>{s.quote}</q>
+              <div className="mastery"><span>{s.first ? "First graded answer" : `Mastery ${s.before}%`}</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b></div></div></details>)}
+        </section>} />;
 }

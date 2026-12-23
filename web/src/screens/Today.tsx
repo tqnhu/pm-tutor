@@ -4,6 +4,9 @@ import { Doodle, Label } from "../components/ui";
 import { ago, fmtDate, parseDay, pickLine } from "../lib";
 import { suggestedFor } from "../timer";
 import { useOnReturn } from "../sync";
+import useIsDesktop from "../layout/useIsDesktop";
+import TodayDesktop from "../layout/desktop/Today";
+import TodayPhone from "../layout/phone/Today";
 
 /** Where a skill is trained: the mock interview lives in Interview prep, every other kind in Practice. */
 export type Go = { practice: (k: PracticeKind) => void; interview: () => void; progress: () => void };
@@ -14,6 +17,7 @@ export default function Today({ go }: { go: Go }) {
   const [data, setData] = useState<TodayData | null>(null);
   const [goal, setGoal] = useState<GoalState | null>(null);
   const [err, setErr] = useState("");
+  const desktop = useIsDesktop();
   useEffect(() => {
     getToday().then(setData).catch((e) => setErr(String(e.message)));
     getGoal().then(setGoal).catch(() => {});
@@ -27,20 +31,20 @@ export default function Today({ go }: { go: Go }) {
     ? `Goal: ${g.role}${g.interview_date ? `, interview on ${fmtDate(parseDay(g.interview_date))}` : ""}. ${days === 0 ? "Today is the day." : `${days} day${days === 1 ? "" : "s"} to go.`}` : "";
   const mins = Math.min(pick.kind === "mock" ? 15 : suggestedFor(pick.kind), goal?.goal?.minutes ?? 99);
   const what = pick.kind === "mock" ? "mock interview" : "case";
-  return <>
-    <div className="stack" style={{ gap: 6 }}>
+  const Layout = desktop ? TodayDesktop : TodayPhone;
+  return <Layout
+    header={<div className="stack" style={{ gap: 6 }}>
       <Label>{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(/^(\w+) /, "$1 \u00b7 ")}</Label>
       <h1>Today</h1>
       {goalLine && <p className="aside" style={{ margin: 0 }}>{goalLine}</p>}
-    </div>
-    <div className="today-grid">
-      <section className="sticker hero stack today-pick" style={{ position: "relative" }} aria-labelledby="tp"><Doodle />
+    </div>}
+    pick={<section className="sticker hero stack today-pick" style={{ position: "relative" }} aria-labelledby="tp"><Doodle />
         <span className="label green">Today&#8217;s pick</span>
         <h2 id="tp" style={{ fontSize: 30 }}>{pick.name}</h2>
         <p className="lead">{pickLine(pick)} One short {what} will move it most.</p>
         <div className="pickfoot"><span className="aside" style={{ margin: 0, fontSize: 16 }}>about {mins} minutes</span><button className="btn inline" onClick={() => open(pick, go)}>Start</button></div>
-      </section>
-      <section className="sheet stack" aria-labelledby="due">
+      </section>}
+    due={<section className="sheet stack" aria-labelledby="due">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
           <h2 id="due" style={{ fontSize: 24 }}>Due for review</h2>
           {due.length > 0 && <span className="aside" style={{ margin: 0, fontSize: 15, color: "var(--color-brick-text)" }}>{due.length} skill{due.length === 1 ? "" : "s"}</span>}
@@ -56,7 +60,5 @@ export default function Today({ go }: { go: Go }) {
               </li>)}
             </ul>}
         <button className="link seeall" onClick={go.progress}>See all skills &rarr;</button>
-      </section>
-    </div>
-  </>;
+      </section>} />;
 }
