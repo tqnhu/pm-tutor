@@ -72,6 +72,9 @@ export const DEFAULT_DAYS = [0, 1, 2, 3, 4]; // Monday = 0
 export type GoalState = { goal: Goal | null; days_left: number | null; crunch_days: number };
 export const getProgress = () => get<Progress>(`/api/learners/${LEARNER}/progress`);
 export const getHistory = () => get<{ sessions: HistoryItem[] }>(`/api/learners/${LEARNER}/history`).then((d) => d.sessions);
+/** One graded attempt. `first` is false for a retake. */
+export type Activity = { at: string; type: string; first: boolean; scores: Record<string, number> };
+export const getActivity = () => get<{ attempts: Activity[] }>(`/api/learners/${LEARNER}/activity`).then((d) => d.attempts);
 export const getGoal = () => get<GoalState>(`/api/learners/${LEARNER}/goal`);
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   const r = await fetch(path, { method, headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: body === undefined ? undefined : JSON.stringify(body) });

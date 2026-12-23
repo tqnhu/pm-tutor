@@ -47,6 +47,9 @@
   .today-grid > :first-child { flex: 3 1 0; min-width: 340px; }
   .today-grid > .col { gap: 20px; }
   .today-grid > :last-child { flex: 2 1 0; min-width: 300px; }
+  .rvtop { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
+  .rvtop .seg { width: 220px; margin-right: auto; }
+  .rvtop .rvnav { width: 360px; }
   /* Interview plan: seven days across, tighter when the card is narrow */
   .calwrap { container-type: inline-size; }
   .cal { grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 476px; }

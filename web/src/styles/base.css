@@ -368,6 +368,38 @@ body:has(.pushfbtop) .back { display: none; }
 .weekdots .now i { outline: 2px solid var(--color-green); outline-offset: 2px; }
 .weekdots span { font-family: var(--font-serif); font-weight: 700; font-size: 13px; color: var(--color-secondary); }
 
+.weekdots .off i { border: 1.5px solid var(--color-hairline); }
+.weekdots .off.done i { background: var(--color-ink); border-color: var(--color-ink); }
+.weeksum { display: flex; flex-wrap: wrap; gap: 14px; font-size: 14px; font-weight: 600; border-top: 1px solid var(--color-hairline); padding-top: 10px; }
+.weeksum:empty { display: none; }
+.up { color: var(--color-green-text); }
+.down { color: var(--color-brick-text); }
+
+/* Weekly and monthly review */
+.rv h2 { margin: 0; font-size: 22px; }
+.rv ul { list-style: none; margin: 0; padding: 0; }
+.rvhead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.rvhead > span:last-child { font-size: 13px; color: var(--color-secondary); }
+.rvbig { font-size: 28px; }
+.rvrow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; min-height: 44px; padding: 8px 0; border-top: 1px solid var(--color-hairline); }
+.rvrow .serif { font-size: 17px; }
+.rvrow .meta { display: block; font-size: 13px; color: var(--color-secondary); }
+.rvrow .meta.none { color: var(--color-brick-text); }
+.rvrow > b { text-align: right; min-width: 56px; white-space: nowrap; }
+.rvrow .link { color: var(--color-green-text); }
+.rvstats { display: flex; gap: 8px; text-align: center; }
+.rvstats > div { flex: 1; }
+.rvstats b { display: block; font-size: 28px; }
+.rvstats span { font-size: 13px; color: var(--color-secondary); }
+.rvnav { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.rvnav button { width: var(--control-touch-min); height: var(--control-touch-min); flex: none; border-radius: 50%; border: 2px solid var(--color-ink); background: transparent; color: var(--color-ink); font: 700 18px var(--font-serif); cursor: pointer; }
+.rvnav button:disabled { opacity: .35; cursor: default; }
+.monthgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px 4px; list-style: none; margin: 0; padding: 0; text-align: center; }
+div.monthgrid { margin-bottom: 8px; font: 700 13px var(--font-serif); color: var(--color-secondary); }
+.monthgrid i { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 0 auto; border-radius: 50%; border: 1.5px solid var(--color-hairline); font-style: normal; font-weight: 600; font-size: 14px; color: var(--color-secondary); }
+.monthgrid .done i { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-sticker); }
+.monthgrid .now i { outline: 2px solid var(--color-green); outline-offset: 2px; }
+
 /* Practice: a five-step level for each skill */
 .kind > span:first-child { flex: 1; min-width: 0; }
 .lvls { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; border-top: 1px solid var(--color-hairline); padding-top: 8px; }

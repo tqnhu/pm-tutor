@@ -205,6 +205,17 @@ Checked against real services: the Gemini backend, the Cloud Run deploy and Fire
 
 Not yet tested: the evaluation harness on the real model (`backend/evals`, prompts are untuned), grading fairness against human scores, the Firestore newest-first grade read in production (it passes on the emulator, which does not enforce indexes), a retake end to end on the live site, serving a pooled non-prioritization case to a signed-in learner, and voice with a real microphone. Expect to edit the prompts after your first five sessions.
 
+## Weekly and monthly review
+
+Opened from the "This week" card on Today. No model call; the rules are in `web/src/review.ts`.
+
+- Weeks run Monday to Sunday and months by the calendar, in the learner's local time.
+- A skill improved or slipped when its average in the period differs by 0.5 or more from its last three scores before the period. Only first attempts count, never retakes.
+- Planned days are the goal's practice days; without a goal the review shows the number of days practised.
+- The streak is consecutive days with a graded attempt. Any missed day breaks it, days off included.
+- The week lists skills due now or within 7 days; the month shows a calendar and the number of cases of each type.
+- It reads the newest 400 grades.
+
 ## Web app and API
 
 The web app and an HTTP API are built. The web screens call the tools in a fixed order that code controls; only the chat endpoint lets the model pick the next tool.
@@ -212,7 +223,7 @@ The web app and an HTTP API are built. The web screens call the tools in a fixed
 | Endpoint | What it does |
 | --- | --- |
 | `GET /api/health` | Liveness check |
-| `GET /api/learners/{id}/skills`, `/today`, `/progress`, `/history` | Skill map with due flags, today’s pick, progress (with `gains` from retakes) and past cases grouped by case, with attempts |
+| `GET /api/learners/{id}/skills`, `/today`, `/progress`, `/history`, `/activity` | Skill map with due flags, today’s pick, progress (with `gains` from retakes) and past cases grouped by case, with attempts; every graded attempt (date, type, scores) for the weekly and monthly review |
 | `GET, PUT, DELETE /api/learners/{id}/goal` | Role, level, interview date and company style |
 | `POST /api/learners/{id}/chat` | Open conversation through the agent loop |
 | `POST /api/learners/{id}/practice/case?kind=` | A new verified case (from the pool when possible), for `prioritization`, `interview`, `strategy`, `prd`, `critique` or `pushback` |

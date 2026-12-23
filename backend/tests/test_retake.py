@@ -147,3 +147,22 @@ def test_only_your_own_written_cases_can_be_retaken(env):
     g = store.create_grade("a", {"scenario_id": sc, "scores": [], "feedback": "", "applied": True, "created_at": now()})
     assert c.post(f"/api/learners/a/practice/retake/{g}").status_code == 422
     assert [r for r in history(c) if r["id"] == g][0]["can_retake"] is False
+
+
+def test_activity_lists_every_attempt_and_marks_the_first(env):
+    c, llm, _ = env
+    first_case(c, llm, score=2)
+    retake(c, llm, history(c)[0]["id"], 4)
+    rows = sorted(c.get("/api/learners/a/activity").json()["attempts"], key=lambda r: r["at"])
+    assert [(r["type"], r["first"], set(r["scores"].values())) for r in rows] == [("strategy", True, {2}), ("strategy", False, {4})]
+    assert set(rows[0]) == {"at", "type", "first", "scores"}
+    assert c.get("/api/learners/other/activity").json() == {"attempts": []}
+
+
+def test_activity_is_not_cut_to_the_history_page(env):
+    c, _, store = env
+    for _ in range(55):
+        sc = store.create_scenario({"type": "strategy", "learner_id": "a", "public": {}, "private": {}})
+        store.create_grade("a", {"scenario_id": sc, "scores": [], "feedback": "", "applied": True, "created_at": now()})
+    assert len(history(c)) == 50
+    assert len(c.get("/api/learners/a/activity").json()["attempts"]) == 55
