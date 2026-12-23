@@ -154,6 +154,30 @@ def test_quote_match_ignores_case_and_whitespace():
     assert "grade_id" in out
 
 
+def test_quote_may_join_exact_pieces_of_the_answer_with_an_ellipsis():
+    from pm_tutor.tools import _is_excerpt, _norm
+    hay = _norm("The test ran during the November sale, so shoppers had high intent. Three days is also too short to cover a week.")
+    ok = lambda q: _is_excerpt(q, hay)
+    assert ok("The test ran during the November sale... Three days is also too short")   # two exact pieces, in order
+    assert ok("shoppers had high intent \u2026 Three days is also too short")             # unicode ellipsis
+    assert ok("Three days is also too short")                                            # plain exact excerpt, as before
+    assert not ok("Three days is also too short... The test ran during the November sale")  # pieces out of order
+    assert not ok("The test ran during the November sale and Three days is also too short")  # joined with 'and'
+    assert not ok("The test ran during the November sale... something the learner never wrote")
+    assert not ok("sale... days")                                                         # pieces too short to mean anything
+    assert not ok("a b... c d... e f... g h")                                             # too many pieces
+    assert not ok("...") and not ok("")
+
+
+def test_grader_accepts_a_stitched_quote_without_a_regrade():
+    store = MemoryStore()
+    sid = make_scenario(store)
+    stitched = grade_json({"prio.tradeoffs": "twelve tickets beat one... even though it is large"})
+    llm = FakeLLM([text(stitched)])
+    out = Tools(store, llm, "me", "s1").call("grade_answer", {"scenario_id": sid, "learner_answer": ANSWER})
+    assert "grade_id" in out and len(llm.calls) == 1
+
+
 def test_unverified_scenario_cannot_be_graded_or_simulated():
     store = MemoryStore()
     tools = Tools(store, FakeLLM([]), "me", "s1")

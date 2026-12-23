@@ -22,6 +22,30 @@ def _norm(s: str) -> str:
     return re.sub(r"\s+", " ", str(s)).strip().casefold()
 
 
+MAX_QUOTE_PIECES, MIN_PIECE_WORDS = 3, 2
+
+
+def _is_excerpt(quote: str, haystack: str) -> bool:
+    """True if the quote is the learner's own words: one exact excerpt, or a few exact excerpts in order
+    joined by '...'. Every word shown must still come from the learner; only the join is allowed."""
+    q = _norm(quote)
+    if not q:
+        return False
+    if q in haystack:
+        return True
+    pieces = [p.strip(" .,;:-") for p in re.split(r"\.{3,}|\u2026", q)]
+    pieces = [p for p in pieces if p]
+    if not 1 < len(pieces) <= MAX_QUOTE_PIECES or any(len(p.split()) < MIN_PIECE_WORDS for p in pieces):
+        return False
+    pos = 0
+    for p in pieces:
+        i = haystack.find(p, pos)
+        if i < 0:
+            return False
+        pos = i + len(p)
+    return True
+
+
 SOLVE_SYSTEM = (
     "You are an experienced B2B SaaS product manager. Solve the scenario you are given: "
     "choose the top three items and explain briefly. Also list anything ambiguous, "
@@ -89,7 +113,9 @@ GRADE_SYSTEM = (
     "You grade a product-management learner against a rubric. Score each listed skill from 1 to 5 "
     "(3 means the idea is present but shallow). For every score, 'quote' must be an exact excerpt "
     "(at most 30 words) copied from the learner's own words (their answer or their interview "
-    "questions), never from the customer or the scenario. 'reason' is one sentence. 'feedback' is "
+    "questions), never from the customer or the scenario. Quote one unbroken stretch of their words: never join "
+    "two pieces with '...' or 'and'. If several sentences support a score, quote the single best sentence. "
+    "'reason' is one sentence. 'feedback' is "
     "3 to 5 concrete sentences with one strength and one thing to improve.\n"
     'JSON: {{"scores": [{{"skill": str, "score": int, "quote": str, "reason": str}}], "feedback": str}}\n'
     "Skills and rubric:\n{rubric}"
@@ -509,9 +535,8 @@ class Tools:
             ok = (isinstance(v, int) and not isinstance(v, bool)) or (isinstance(v, float) and v.is_integer())
             if not ok or not 1 <= int(v) <= 5:
                 problems.append(f"{s.get('skill')}: score must be an integer from 1 to 5")
-            q = _norm(s.get("quote", ""))
-            if not q or q not in haystack:
-                problems.append(f"{s.get('skill')}: quote is not an exact excerpt of the learner's own words")
+            if not _is_excerpt(s.get("quote", ""), haystack):
+                problems.append(f"{s.get('skill')}: quote is not an exact excerpt of the learner's own words (one unbroken stretch, no '...' or 'and' joins)")
         return problems
 
     def _t_update_learner_state(self, grade_id, misconceptions=None):
