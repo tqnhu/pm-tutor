@@ -7,6 +7,7 @@ import json
 import re
 from datetime import date, timedelta
 
+from . import experiment
 from .llm import ask_json
 from .skills import (CHAT_PREFIXES, CHAT_TYPES, CRUNCH_DAYS, IN_SCOPE, INTERVIEW_PREFIX, MAX_INTERVIEW_QUESTIONS,
                      MAX_MOCK_ANSWERS, MAX_PUSHBACK_REPLIES, MOCK_KINDS, RUBRICS, SCENARIO_TYPES, SKILLS,
@@ -426,6 +427,12 @@ class Tools:
         elif sc["type"] == "pushback":
             verdict = ask_json(self.llm, PUSHBACK_CHECK_SYSTEM, json.dumps(
                 {"public": sc["public"], "private": sc["private"]}))
+        elif sc["type"] == "experiment":  # code checks the numbers and the answer; the model only reads the story
+            wrong = experiment.problem(sc["public"], sc["private"])
+            verdict = {"verified": False, "notes": wrong} if wrong else ask_json(
+                self.llm, experiment.CHECK_SYSTEM, json.dumps(
+                    {f: sc["public"][f] for f in ("title", "context", "people")}
+                    | {m["role"]: m["name"] for m in sc["public"]["metrics"]}))
         elif sc["type"] in ("strategy", "prd", "critique", "metrics"):
             verdict = None
             if sc["type"] == "strategy":  # strategy cases lean on numbers: multiply them out in a step of their own
@@ -515,6 +522,11 @@ class Tools:
             payload["interview_transcript"] = [
                 {"learner_question": e["q"], "customer_answer": e["a"]} for e in sc["transcript"]]
             allowed += "\n" + "\n".join(e["q"] for e in sc["transcript"])
+        wrong_call = False
+        if sc["type"] == "experiment":
+            wrong_call = experiment.decision_in(learner_answer) != sc["private"]["decision"]
+            payload["decision_check"] = ("The learner's decision is not the one the data supports: score exp.decision 1 or 2."
+                                         if wrong_call else "The learner's decision is the one the data supports.")
         system = GRADE_SYSTEM.format(rubric="\n".join(
             f"- {k}: 5 = {hi}; 1 = {lo}" for k, (hi, lo) in rubric.items()))
         user = json.dumps(payload)
@@ -530,6 +542,10 @@ class Tools:
             raise ToolError("grader output failed validation: " + "; ".join(problems))
         scores = [{"skill": s["skill"], "score": int(s["score"]), "quote": s["quote"],
                    "reason": s.get("reason", "")} for s in result["scores"]]
+        for s in scores:  # the right decision is known, so the model cannot give credit for a wrong one
+            if wrong_call and s["skill"] == "exp.decision" and s["score"] > experiment.WRONG_DECISION_MAX:
+                s.update(score=experiment.WRONG_DECISION_MAX,
+                         reason=f"The data supports \u201c{experiment.DECISIONS[sc['private']['decision']]}\u201d. {sc['private']['why']}")
         gid = self.store.create_grade(self.learner_id, {
             "scenario_id": scenario_id, "scores": scores,
             "feedback": str(result.get("feedback", "")), "applied": False, "created_at": now()})

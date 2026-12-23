@@ -4,7 +4,7 @@ Dec 19, 2026 · updated Dec 23, 2026 · @Nhu
 
 ## Scope
 
-The tutor teaches product management through scenario practice that adapts to each learner. Seven kinds of practice exist today: prioritization, customer interview, strategy, PRD, spot-the-flaw (critique), metrics and success cases, and stakeholder pushback, plus mock job interviews for learners with an interview goal.
+The tutor teaches product management through scenario practice that adapts to each learner. Eight kinds of practice exist today: prioritization, customer interview, strategy, PRD, spot-the-flaw (critique), metrics and success cases, reading an experiment, and stakeholder pushback, plus mock job interviews for learners with an interview goal.
 
 Each learner message starts one pass of an agent loop: the model reads the learner’s state, picks an activity, generates or grades a scenario, updates the learner model, then replies. A verifier re-solves every generated scenario before the learner sees it.
 
@@ -26,6 +26,7 @@ The learner model tracks 27 sub-skills in eight areas, each small enough to prac
 | Critique | `crit.finds_flaws`, `crit.explains_impact`, `crit.proposes_fix` | Spot-the-flaw case |
 | Stakeholders | `stk.listens_first`, `stk.holds_with_evidence`, `stk.explicit_tradeoff` | Stakeholder pushback |
 | Metrics and success | `met.primary_metric`, `met.guardrail`, `met.proof_wrong` | Metrics case |
+| Reading experiments | `exp.decision`, `exp.certainty`, `exp.headline` | Experiment case |
 
 Each sub-skill holds a mastery estimate between 0 and 1, updated by a fixed rule (see Firestore schema), not by the model’s judgment. The model supplies evidence, the code computes the number.
 
@@ -64,6 +65,27 @@ The learner gets a product, a few current numbers and a change that is about to 
 | Metric that matters | `met.primary_metric` | One metric for the behaviour the change should move: what is counted, for whom, over what time | Several metrics with none first, or a vanity count such as clicks |
 | Guardrail | `met.guardrail` | Something the change could plausibly make worse, and the level at which to act | No guardrail, or one the change could not affect |
 | Proof you are wrong | `met.proof_wrong` | A result and a date, stated in advance, that would count as failure, and what happens then | Describes only success |
+
+### Experiment scenario
+
+The learner gets the results of an A/B test and what was agreed before it ran, picks **Ship it**, **Do not ship** or **Cannot tell yet**, then says why and what they would do next.
+
+Code draws the numbers and works out the right decision (`experiment.py`); the model only writes the story and never sees the result. The decision is drawn first, so each comes up about a third of the time. The rule, in order:
+
+1. The two groups are not the same size, beyond chance: cannot tell yet.
+2. The whole likely range of a limit metric is past its limit: do not ship.
+3. The smaller group is under 95% of the planned size: cannot tell yet.
+4. The best end of the main metric's range is below what was worth shipping: do not ship.
+5. The low end is below what was worth shipping, or a limit metric could still be past its limit: cannot tell yet.
+6. Otherwise: ship it.
+
+The likely range is the 95% interval for a difference between two shares. A data set is only used if the decision is the same at 90, 95 and 99%. If the learner's decision is not the one the data supports, code caps that score at 2 whatever the model says.
+
+| Criterion | Sub-skill | Score 5 | Score 1 |
+| --- | --- | --- | --- |
+| A decision that fits the data | `exp.decision` | The supported decision, tied to what was agreed before the test, with a fitting next step | A decision the data does not support, or no reason |
+| Size and certainty | `exp.certainty` | Says how big the difference is and how sure it is | Quotes a difference as fact, or mentions no figure |
+| Looking past the headline | `exp.headline` | Checks the limits, group sizes, run time or an unplanned split | Looks only at the main metric |
 
 ### Mock interview scenario
 

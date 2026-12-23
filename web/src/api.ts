@@ -1,10 +1,11 @@
 /** Case types that are one written answer. Stakeholder pushback is a conversation, so it is listed apart. */
-export type Kind = "prioritization" | "interview" | "strategy" | "prd" | "critique" | "metrics";
+export type Kind = "prioritization" | "interview" | "strategy" | "prd" | "critique" | "metrics" | "experiment";
 export type PracticeKind = Kind | "pushback";
 export const PRACTICE_KINDS: { id: PracticeKind; label: string }[] = [
   { id: "prioritization", label: "Prioritization" }, { id: "interview", label: "Customer interview" },
   { id: "strategy", label: "Strategy" }, { id: "prd", label: "Write a PRD" },
   { id: "critique", label: "Spot the flaw" }, { id: "metrics", label: "Metrics and success" },
+  { id: "experiment", label: "Read an experiment" },
   { id: "pushback", label: "Stakeholder pushback" }];
 export type Skill = { id: string; name: string; group: string; mastery: number; due: boolean; interview_only: boolean; kind: PracticeKind | "mock";
   evidence: number; last_practiced: string | null; next_review: string | null };
@@ -31,14 +32,19 @@ export async function chat(text: string): Promise<string> {
 }
 
 export type Item = { id: string; name: string; detail: string };
+/** One row of an experiment's results: shares in percent, differences in percentage points. */
+export type ExpRow = { name: string; old: number; new: number; diff: number; low: number; high: number };
+export type ExpMetric = ExpRow & { role: "main" | "must_not_fall" | "must_not_rise"; limit: number };
+export type ExpKey = { decision?: string; why?: string; notes?: { metric: string; text: string; decides: boolean }[] };
 export type Case = { scenario_id: string; type: Kind; focus_skill: string; difficulty: string;
   public: { title: string; context?: string; items?: Item[]; situation?: string; persona_intro?: string;
-    question?: string; request?: string; intro?: string; artifact?: string; change?: string };
+    question?: string; request?: string; intro?: string; artifact?: string; change?: string;
+    people?: string; groups?: number[]; planned?: number; days?: number; ran?: number; metrics?: ExpMetric[]; split?: (ExpRow & { groups: number[] })[] };
   retake?: { of: string; attempt_no: number; title: string }; version?: number };
 export type Score = { skill: string; name: string; score: number; quote: string; reason: string; before: number; first?: boolean; after: number; next_review_in_days: number };
 export type Result = { type: Kind; feedback: string; scores: Score[];
   answer_key: { top3?: string[]; rationale?: string; underlying_problem?: string; stated_request?: string;
-    strong_points?: string[]; pitfalls?: string[]; flaws?: { flaw: string; why: string }[]; fix_ideas?: string[] }; coach_asks?: number;
+    strong_points?: string[]; pitfalls?: string[]; flaws?: { flaw: string; why: string }[]; fix_ideas?: string[] } & ExpKey; coach_asks?: number;
   retake?: { attempt_no: number; first: Record<string, number>; previous: Record<string, number> } };
 async function post<T>(path: string, body?: unknown): Promise<T> {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: body === undefined ? undefined : JSON.stringify(body) });
