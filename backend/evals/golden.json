@@ -31,7 +31,7 @@
     {
       "id": "metrics-1", "type": "metrics",
       "public": {"title": "Reorder last meal", "context": "A food delivery app with 200,000 weekly users. 18% place a second order in the same week. The average order is 24 dollars and 3% of orders are refunded.", "change": "A one-tap button that repeats your last order ships next week. The team believes people will order more often."},
-      "private": {"strong_points": ["one primary metric about repeat ordering per user", "a guardrail such as average order value or refunds", "a failure result with a number and a date"], "pitfalls": ["counts button taps", "no result that would count as failure"]},
+      "private": {"strong_points": ["one primary metric about repeat ordering per user", "a guardrail such as average order value or refunds", "sets a failure threshold with a number and a date"], "pitfalls": ["counts button taps", "sets no threshold that would count as failure"]},
       "answers": [
         {"label": "strong", "text": "Primary metric:\nThe share of weekly users who place a second order in the same week, now 18%, measured against a holdout group that does not see the button.\n\nGuardrail:\nAverage order value, now 24 dollars. If it drops by more than 1 dollar for people who see the button, we stop, because repeat orders may be smaller.\n\nWhat would prove me wrong:\nIf after four weeks the second-order share is less than 1 point above the holdout, people only swapped how they order, and I would remove the button."},
         {"label": "weak", "text": "Primary metric:\nNumber of taps on the button.\n\nGuardrail:\nThe app should stay good.\n\nWhat would prove me wrong:\nIf people do not like it."}
@@ -89,7 +89,7 @@
     {
       "id": "verify-metrics-good", "type": "metrics", "expect_verified": true,
       "public": {"title": "Reorder last meal", "context": "A food delivery app with 200,000 weekly users. 18% place a second order in the same week. The average order is 24 dollars and 3% of orders are refunded.", "change": "A one-tap button that repeats your last order ships next week. The team believes people will order more often."},
-      "private": {"strong_points": ["one primary metric about repeat ordering per user", "a guardrail such as average order value or refunds", "a failure result with a number and a date"], "pitfalls": ["counts button taps", "no result that would count as failure"]}
+      "private": {"strong_points": ["one primary metric about repeat ordering per user", "a guardrail such as average order value or refunds", "sets a failure threshold with a number and a date"], "pitfalls": ["counts button taps", "sets no threshold that would count as failure"]}
     },
     {
       "id": "verify-metrics-bad", "type": "metrics", "expect_verified": false,
