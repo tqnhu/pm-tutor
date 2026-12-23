@@ -76,7 +76,7 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
   return r.json();
 }
 export const deleteGoal = () => send<GoalState>("DELETE", `/api/learners/${LEARNER}/goal`);
-export const putGoal = (g: { role: string; level: string; interview_date: string; focus: "interview" | "general"; days: number[]; minutes: number }) => send<GoalState>("PUT", `/api/learners/${LEARNER}/goal`, g);
+export const putGoal = (g: { role: string; level: string; company_style: string; interview_date: string; focus: "interview" | "general"; days: number[]; minutes: number }) => send<GoalState>("PUT", `/api/learners/${LEARNER}/goal`, g);
 
 export type MockKind = "behavioral" | "product_sense" | "metrics" | "strategy";
 export const MOCK_KINDS: { id: MockKind; label: string }[] = [

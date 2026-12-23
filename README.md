@@ -26,8 +26,8 @@ Phone or laptop browser
 # API
 cd backend && python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
-pytest                                   # 111 tests, no model calls
-# The same tests on Firestore too (139), with the emulator running: firebase emulators:start --only firestore --project demo-test
+pytest                                   # 114 tests, no model calls
+# With the store tests on Firestore too, with the emulator running: firebase emulators:start --only firestore --project demo-test
 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 pytest
 uvicorn pm_tutor.api:app --reload        # http://localhost:8000
 
@@ -45,7 +45,7 @@ The skill map and today's pick work without a model. "Start practice" calls the 
 | HTTP API: skills, today, chat, practice case/ask/submit, history, progress, goal, mock interview (start, answer, finish), end | Built and tested |
 | Web (phone-width, Butter Hatch): Practice with pause/resume timer, Feedback, customer discovery, Interview prep, Mock interview, Progress, History, goal setup | Built |
 | Sync between devices: unfinished cases, drafts, timer, mock interviews | Live; storage tests run on the Firestore emulator |
-| Automated tests | 111 backend (139 with the Firestore emulator), 139 web; CI runs without the emulator |
+| Automated tests | 114 backend (more with the Firestore emulator), 163 web; CI runs without the emulator |
 | Sign-in: Google through Firebase Authentication; the API checks the token and serves only that learner | Built; on only when `FIREBASE_PROJECT_ID` is set |
 | Model backends: Gemini API key, Gemini on Vertex AI | Built; default `gemini-3.5-flash` |
 | Google Cloud: Cloud Run, Firestore, BigQuery event copy | Deployed; the one backend and database |

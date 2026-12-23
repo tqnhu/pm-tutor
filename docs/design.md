@@ -57,7 +57,7 @@ The learner interviews a simulated customer persona over up to 10 turns, then wr
 
 ### Mock interview scenario
 
-For a learner who has set an interview goal (a target role and, optionally, a date), the tutor writes a mock job interview of one kind: behavioral, product sense, metrics or strategy. An interviewer tool asks the opening question, then a follow-up after each answer that probes the weakest part. The learner gives five answers in all, and the interviewer closes without feedback. The grader scores all four criteria from the learner’s own answers, so every quote must come from what the learner wrote, never from the interviewer.
+For a learner who has set an interview goal (a target role and, optionally, a date), the tutor writes a mock job interview of one kind: behavioral, product sense, metrics or strategy. The goal can name a company style (big tech, startup, B2B enterprise or consumer); the writer, the checker and the follow-ups then use it, with an invented company. An interviewer tool asks the opening question, then a follow-up after each answer that probes the weakest part. The learner gives five answers in all, and the interviewer closes without feedback. The grader scores all four criteria from the learner’s own answers, so every quote must come from what the learner wrote, never from the interviewer.
 
 | Criterion | Sub-skill | Score 5 | Score 1 |
 | --- | --- | --- | --- |
@@ -157,17 +157,17 @@ The loop is about 100 lines in `loop.py`: it sends the conversation and tool sch
 
 ```
 pip install -r requirements.txt
-python -m pytest -q                      # 111 backend tests, scripted fake model, no cloud
+python -m pytest -q                      # 114 backend tests, scripted fake model, no cloud
 export GOOGLE_CLOUD_PROJECT=your-project VERTEX_REGION=us-east5
 export TUTOR_MODEL=<model id from Model Garden>
 python -m pm_tutor.main --learner me --store firestore
 ```
 
-The web app has its own tests (`cd web && npm test`, 139 tests) and a type check (`npx tsc --noEmit`). `TUTOR_MODEL` is required because Vertex model ids vary by project and region. Without `--store firestore` the learner model lives in memory only. To host it, wrap `Tutor.turn` in an HTTP handler; api.py already does this (see Web app and API).
+The web app has its own tests (`cd web && npm test`, 163 tests) and a type check (`npx tsc --noEmit`). `TUTOR_MODEL` is required because Vertex model ids vary by project and region. Without `--store firestore` the learner model lives in memory only. To host it, wrap `Tutor.turn` in an HTTP handler; api.py already does this (see Web app and API).
 
 ### What has and has not been tested
 
-The 111 backend tests exercise the HTTP API and the in-memory store, and with `FIRESTORE_EMULATOR_HOST` set another 28 run the store, retake and sync tests on the Firestore emulator. They cover the pool and its fill, retakes and pruning, the BigQuery event copy and the real loop, tools, mastery rule, quote validation, verification guard, step cap and every practice flow against a scripted fake model. The 139 web tests cover the screens.
+The 114 backend tests exercise the HTTP API and the in-memory store, and with `FIRESTORE_EMULATOR_HOST` set more run the store, retake and sync tests on the Firestore emulator. They cover the pool and its fill, retakes and pruning, the BigQuery event copy and the real loop, tools, mastery rule, quote validation, verification guard, step cap and every practice flow against a scripted fake model. The 163 web tests cover the screens.
 
 Checked against real services: the Gemini backend, the Cloud Run deploy and Firestore pool index (a count query returned 0 before the fill, and 30 prioritization cases were written), and Cloud Run logs after each deploy. On Dec 22, 2026 the owner confirmed that sync works between their two devices.
 
@@ -193,7 +193,7 @@ The web app and an HTTP API are built. The web screens call the tools in a fixed
 
 **Sync between devices.** The server keeps one unfinished item per slot (each practice case type, stakeholder pushback, the mock interview), registered when the case is created. It holds a pointer to the scenario and the draft: picks, text, timer, unsent reply. The case and conversation are always read from the scenario. Every draft save names the version it was made on top of, and an older one is refused (409), so a device that fell behind cannot overwrite newer work. If both devices changed the text, the server's copy wins; if the other changed only the timer, the local text is kept. The web app keeps a localStorage copy for offline use, saves about a second after a change, and reloads when it comes back into view. A mock reply also says how many turns the device had seen. Storage: Firestore `learners/{lid}/work/{slot}`, written in a transaction.
 
-The web app is React 18, TypeScript and Vite, in a phone-width column in the Butter Hatch style. Tabs: Practice (with a timer that can pause and resume, a coach dock for hints, and voice input in mocks and pushback through the browser), Interview prep (with the mock interview), Progress and History (grouped by case, with retake and attempt trend). A goal form asks for role, level and interview date. Sign-in is Google through Firebase Authentication; the API then accepts only a valid token and serves only that learner. Theme values live in one file, `design/tokens.json`. A desktop layout with a sidebar exists as six mockups only.
+The web app is React 18, TypeScript and Vite, in a phone-width column in the Butter Hatch style. Tabs: Practice (with a timer that can pause and resume, a coach dock for hints, and voice input in mocks and pushback through the browser), Interview prep (with the mock interview), Progress and History (grouped by case, with retake and attempt trend). A goal form asks for role, level, company style and interview date. Sign-in is Google through Firebase Authentication; the API then accepts only a valid token and serves only that learner. Theme values live in one file, `design/tokens.json`. A desktop layout with a sidebar exists as six mockups only.
 
 A practice case runs in this order: the model writes the case, a verify step checks it, the learner answers (or interviews the customer first), the grader scores each skill with an exact quote from the learner’s own words, and a fixed rule updates mastery. Up to 10 questions can be asked in a discovery case. The model is Gemini only (API key or Vertex AI service account); the deployed default is `gemini-3.5-flash-lite`.
 

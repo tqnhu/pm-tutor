@@ -42,6 +42,16 @@ CHAT_TYPES = ("mock_interview", "pushback")  # scenarios that are a back-and-for
 MAX_PUSHBACK_REPLIES = 4
 INTERVIEW_PREFIX = "int."
 MOCK_KINDS = ("behavioral", "product_sense", "metrics", "strategy")
+# Kinds of company a mock can be written for. The keys are what the goal form saves; they name no real company.
+COMPANY_STYLES = {
+    "Big tech": "a very large technology company: structured questions, products at huge scale, trade-offs "
+                "argued with metrics, and work across many teams",
+    "Startup": "an early-stage startup: few people, little data and money, speed, and doing work outside the "
+               "job description",
+    "B2B enterprise": "a company selling software to large businesses: buyers who are not users, sales "
+                      "commitments, a few big accounts and long sales cycles",
+    "Consumer": "a consumer app company: many individual users, activation and retention, experiments and taste",
+}
 CRUNCH_DAYS = 14  # this close to the interview date, practise only interview skills
 
 # skill id -> (what a 5 looks like, what a 1 looks like)

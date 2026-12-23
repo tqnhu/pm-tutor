@@ -304,6 +304,28 @@ def test_mock_interview_runs_five_answers_then_grades_and_lands_in_history():
     assert all("last_practiced" in r and "next_review" in r for r in prog["skills"])
 
 
+def test_mock_is_written_and_checked_for_the_company_style():
+    llm = FakeLLM([text(json.dumps(MOCK)), text(json.dumps({"verified": True, "notes": "ok"}))])
+    c = TestClient(create_app(MemoryStore(), lambda: llm))
+    c.put("/api/learners/a/goal", json={"role": "PM", "level": "Senior", "company_style": "Startup"})
+    start = c.post("/api/learners/a/mock?kind=behavioral").json()
+    writer, checker = llm.calls[0], llm.calls[1]
+    assert "Level: Senior" in writer["system"] and "early-stage startup" in writer["system"]
+    assert "company_style" in checker["messages"][0]["content"]
+    assert start["public"]["company_style"] == "Startup"
+    llm.script = [text("What did you give up?")]
+    c.post(f"/api/learners/a/mock/{start['scenario_id']}/answer", json={"answer": "I shipped a manual version first."})
+    assert "Startup" in llm.calls[-1]["messages"][0]["content"]
+
+
+def test_mock_without_a_company_style_says_so_and_stores_none():
+    llm = FakeLLM([text(json.dumps(MOCK)), text(json.dumps({"verified": True, "notes": "ok"}))])
+    c = TestClient(create_app(MemoryStore(), lambda: llm))
+    start = c.post("/api/learners/a/mock?kind=behavioral").json()
+    assert "Company style: not stated" in llm.calls[0]["system"]
+    assert "company_style" not in start["public"]
+
+
 def test_mock_rejects_unknown_kind_and_other_learners():
     c = client(lambda: FakeLLM([]))
     assert c.post("/api/learners/a/mock?kind=nonsense").status_code == 422
