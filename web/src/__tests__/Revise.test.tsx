@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { summarise } from "../components/SkillSummary";
 import Practice from "../screens/Practice";
 import { stubApi } from "../test-utils";
@@ -19,8 +19,7 @@ describe("Revise this answer", () => {
     const calls = stubApi({ "GET /work": { items: [] }, "POST /practice/case": first, "POST /practice/s1/submit": result(2),
       "POST /practice/s1/revise": { ...first, scenario_id: "s2", difficulty: "revision", revision: { tips }, version: 2 },
       "PUT /work/strategy": { version: 3 }, "POST /practice/s2/submit": result(4, { revision: { before: { "str.recommendation": 2 } } }) });
-    const goList = vi.fn();
-    render(<Practice kind="strategy" goList={goList} />);
+    render(<Practice kind="strategy" goList={() => {}} />);
     await userEvent.type(await screen.findByRole("textbox"), ANSWER);
     await userEvent.click(screen.getByRole("button", { name: "Submit answer" }));
     await userEvent.click(await screen.findByRole("button", { name: "Revise this answer" }));
@@ -29,9 +28,10 @@ describe("Revise this answer", () => {
     expect(screen.getByText("Say what you leave out.")).toBeTruthy();
 
     await userEvent.type(box, " No free tier.");
-    expect(screen.queryByRole("button", { name: /Back to feedback/ })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: /Back to practice/ }));
-    expect(goList).toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: /Back to feedback/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Revise this answer" }));
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe(`${ANSWER} No free tier.`);
+
     await userEvent.click(screen.getByRole("button", { name: "Submit revision" }));
     await waitFor(() => expect(screen.getByText("+2")).toBeTruthy());
     expect(screen.queryByText(/mastery|Before|of 5 now/i)).toBeNull();
