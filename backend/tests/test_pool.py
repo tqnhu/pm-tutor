@@ -71,7 +71,7 @@ def test_other_kinds_are_not_pooled():
                 "strong_points": ["commits"], "pitfalls": ["lists options"]}
     ok = {"stop_reason": "end_turn", "content": [{"type": "text", "text": json.dumps({"verified": True, "notes": "ok"})}]}
     text = lambda t: {"stop_reason": "end_turn", "content": [{"type": "text", "text": t}]}
-    c, store, _ = setup([text(json.dumps(strategy)), ok])
+    c, store, _ = setup([text(json.dumps(strategy)), text(json.dumps({"checks": [], "consistent": True, "mismatch": ""})), ok])
     assert c.post("/api/learners/a/practice/case?kind=strategy").status_code == 200
     assert store.pool == {}
 

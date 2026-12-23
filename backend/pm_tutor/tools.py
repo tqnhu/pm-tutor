@@ -59,6 +59,16 @@ REVIEW_SYSTEM = (
     "the public part, and (c) the public part does not give the private notes away. "
     'JSON: {"verified": bool, "notes": str}'
 )
+NUMBERS_SYSTEM = (
+    "You check the arithmetic of a teaching case. List every figure in the public part that can be tied to another "
+    "(customers x price = revenue, signups x conversion x price = new revenue per year, a percentage of a total, "
+    "costs against savings). For each link, multiply it out and compare with the stated total. A yearly flow such "
+    "as signups x conversion x price cannot exceed the stated total revenue or ARR unless the text says why; do not "
+    "invent explanations the text does not give. If a link cannot be made to agree within about 15 percent, or you "
+    "are unsure, set consistent to false and name it in mismatch. If there are no linked figures, set consistent to "
+    'true. JSON: {"checks": [{"link": str, "computed": str, "stated": str, "agrees": bool}], '
+    '"consistent": bool, "mismatch": str}'
+)
 PUSHBACK_CHECK_SYSTEM = (
     "You check a stakeholder-pushback exercise before a learner sees it. Set verified to true only if (a) the "
     "opening message is a realistic objection from this stakeholder to a decision the learner made, (b) the "
@@ -375,8 +385,14 @@ class Tools:
             verdict = ask_json(self.llm, PUSHBACK_CHECK_SYSTEM, json.dumps(
                 {"public": sc["public"], "private": sc["private"]}))
         elif sc["type"] in ("strategy", "prd", "critique"):
-            verdict = ask_json(self.llm, REVIEW_SYSTEM, json.dumps(
-                {"kind": sc["type"], "public": sc["public"], "private": sc["private"]}))
+            verdict = None
+            if sc["type"] == "strategy":  # strategy cases lean on numbers: multiply them out in a step of their own
+                nums = ask_json(self.llm, NUMBERS_SYSTEM, json.dumps(sc["public"]))
+                if nums.get("consistent") is not True:
+                    verdict = {"verified": False, "notes": "Numbers do not reconcile: " + str(nums.get("mismatch", ""))}
+            if verdict is None:
+                verdict = ask_json(self.llm, REVIEW_SYSTEM, json.dumps(
+                    {"kind": sc["type"], "public": sc["public"], "private": sc["private"]}))
         else:
             verdict = ask_json(self.llm, CONSISTENCY_SYSTEM, json.dumps(
                 {"public": sc["public"], "private": sc["private"]}))

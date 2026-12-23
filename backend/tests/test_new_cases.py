@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from pm_tutor.api import create_app
 from pm_tutor.skills import RUBRICS
 from pm_tutor.store import MemoryStore
-from tests.fake_llm import FakeLLM, text
+from tests.fake_llm import NUMBERS_OK, FakeLLM, text
 
 OK = text(json.dumps({"verified": True, "notes": "fine"}))
 BAD = text(json.dumps({"verified": False, "notes": "the numbers contradict each other"}))
@@ -37,7 +37,7 @@ def setup(script):
 
 def test_each_text_case_hides_its_private_notes_then_grades_and_reveals_them():
     for kind in ("strategy", "prd", "critique"):
-        c, llm = setup([text(json.dumps(CASES[kind])), OK])
+        c, llm = setup([text(json.dumps(CASES[kind])), *([NUMBERS_OK] if kind == "strategy" else []), OK])
         r = c.post(f"/api/learners/a/practice/case?kind={kind}")
         assert r.status_code == 200, r.text
         body = r.json()
@@ -54,7 +54,7 @@ def test_each_text_case_hides_its_private_notes_then_grades_and_reveals_them():
 
 def test_a_case_with_missing_parts_is_rewritten_once_then_refused():
     broken = {**CASES["strategy"], "strong_points": []}
-    c, llm = setup([text(json.dumps(broken)), text(json.dumps(CASES["strategy"])), OK])
+    c, llm = setup([text(json.dumps(broken)), text(json.dumps(CASES["strategy"])), NUMBERS_OK, OK])
     assert c.post("/api/learners/a/practice/case?kind=strategy").status_code == 200
     c, _ = setup([text(json.dumps(broken)), text(json.dumps(broken))])
     assert c.post("/api/learners/a/practice/case?kind=strategy").status_code == 502
@@ -122,3 +122,13 @@ def test_progress_counts_mocks_by_kind_for_the_plan():
     llm.script = [grade("mock_interview", "Weekly active teams")]
     assert c.post(f"/api/learners/a/mock/{sid}/finish").status_code == 200
     assert c.get("/api/learners/a/progress").json()["mocks"] == {"metrics": 1}
+
+
+def test_a_strategy_case_whose_numbers_do_not_reconcile_is_refused_without_the_review_step():
+    mismatch = text(json.dumps({"checks": [], "consistent": False,
+                                "mismatch": "40,000 x 8% x $15,000 is $48M, not $12M ARR"}))
+    c, llm = setup([text(json.dumps(CASES["strategy"])), mismatch,
+                    text(json.dumps(CASES["strategy"])), mismatch])
+    r = c.post("/api/learners/a/practice/case?kind=strategy")
+    assert r.status_code == 502
+    assert llm.script == []  # only the writer and the numbers check ran: no review call was made after a mismatch
