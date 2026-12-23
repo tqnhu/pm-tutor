@@ -53,7 +53,9 @@ MOCK_CHECK_SYSTEM = (
 )
 REVIEW_SYSTEM = (
     "You check a teaching case before a learner sees it. Set verified to true only if (a) the public part has "
-    "everything needed to answer and no contradictions, (b) the private notes are concrete and defensible given "
+    "everything needed to answer and no contradictions, including numbers: multiply out any revenue, "
+    "customer count, conversion rate and price given, and set verified to false if they cannot all be "
+    "true at once, naming the mismatch in notes, (b) the private notes are concrete and defensible given "
     "the public part, and (c) the public part does not give the private notes away. "
     'JSON: {"verified": bool, "notes": str}'
 )

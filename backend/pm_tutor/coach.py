@@ -34,6 +34,7 @@ MODES = {
     "case": (
         "The learner is working on the exercise and has NOT submitted. You do not know the answer key and must not "
         "guess at one. Never give a ranking, a recommendation, or text the learner could paste in as their answer. "
+        "Never say which items, options or facts in the case are the important ones. "
         "{ladder}"
     ),
     "feedback": (
@@ -48,7 +49,7 @@ MODES = {
     ),
 }
 LADDER = {
-    1: "This is hint 1: answer with one guiding question and point at what in the case to look at. Do not explain the method yet.",
+    1: "This is hint 1: answer with one guiding question about the method or the decision criteria, for example how to compare value against cost. Do not name or compare specific items, options or numbers from the case, and do not say which part of the case matters most. Do not explain the method yet.",
     2: "This is hint 2 or later: explain the idea or method plainly, with a tiny example that is not from this case. Still do not give the answer.",
 }
 

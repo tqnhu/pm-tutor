@@ -23,9 +23,14 @@ CASE_SYSTEM = (
     "realistic, solvable from the evidence shown. Give exactly {n} candidate items with short "
     "ids (a to f), each with a one-line name and a detail of two or three sentences containing "
     "concrete evidence (customers affected, revenue, effort, deadlines). One or two items must "
-    "be tempting but weaker (a loud request, a pet project). The private answer key lists the "
-    "best three item ids in order and a short rationale. Do not hint at the answer in the public "
-    "part. Difficulty: {difficulty}. Skills being practised: {skills}.\n"
+    "be tempting but weaker, in a way a careful reader can see from the evidence (for example a "
+    "large request with little revenue behind it, or a high cost for a small gain). Pick a fresh "
+    "decoy each time: do not default to dark mode, a CEO's relative or a junior developer's weekend "
+    "prototype. Vary the company, product and constraint (weeks, points, budget, headcount). The "
+    "context states the situation and the capacity limit only. It must not name which kind of "
+    "outcome leadership cares about (revenue, retention, enterprise deals), because that points at "
+    "the answer. The private answer key lists the best three item ids in order and a short "
+    "rationale. Do not hint at the answer in the public part. Difficulty: {difficulty}. Skills being practised: {skills}.\n"
     'JSON: {{"title": str, "context": str, "items": [{{"id": str, "name": str, "detail": str}}], '
     '"answer_key": {{"top3": [str], "rationale": str}}}}'
 )
@@ -42,7 +47,10 @@ INTERVIEW_SYSTEM = (
 )
 STRATEGY_SYSTEM = (
     "You write one product-strategy case for a product manager learning on the job. A realistic company, a market "
-    "move (a competitor, a new segment, a pricing or platform decision) and concrete numbers. The learner writes a "
+    "move (a competitor, a new segment, a pricing or platform decision) and concrete numbers. The numbers "
+    "must reconcile: if you give ARR, customer counts, conversion and price, multiply them out and make "
+    "sure they agree before you write the case. Vary the setting; do not default to a freemium launch "
+    "against a competitor. The learner writes a "
     "short recommendation, so the case must have enough facts to reason from but no single right answer. "
     "'question' asks what to do. 'strong_points' (3 to 5) are the things a strong answer contains, 'pitfalls' (2 to 4) "
     "are common weak answers. Do not hint at the recommendation in the public part. Difficulty: {difficulty}. "
