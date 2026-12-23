@@ -14,6 +14,7 @@ const BLURB: Record<PracticeKind, string> = {
   prd: "Draft a short spec from a brief.",
   critique: "Find what is wrong in a plan.",
   metrics: "Say how you would know it worked.",
+  experiment: "Decide from a table of results.",
   pushback: "Hold your ground under questioning.",
 };
 

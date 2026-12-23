@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { Case, Kind, LEARNER, newCase, Result, submitAnswer } from "../api";
-import { Bar, Doodle, Label, TaskCard, Title } from "../components/ui";
+import { Case, Kind, LEARNER, newCase, Result, reviseCase, submitAnswer } from "../api";
+import { Bar, Doodle, Label, TaskCard, Tips, Title } from "../components/ui";
 import Timer from "../components/Timer";
 import { suggestedFor, useClock } from "../timer";
 import Discovery from "./Discovery";
-import Feedback from "./Feedback";
-import Written, { BOXES, boxedAnswer, KIND_NAME } from "./Written";
+import Feedback, { type TimeUsed } from "./Feedback";
+import Written, { BOXES, boxedAnswer, experimentAnswer, KIND_NAME, type WrittenKind } from "./Written";
 import { useCoach } from "../coach/Coach";
 import useIsDesktop from "../layout/useIsDesktop";
 import CaseDesktop from "../layout/desktop/Case";
 import CasePhone from "../layout/phone/Case";
-import { pull, readLocal, Synced, useSync, writeLocal, type Note } from "../sync";
+import { pull, readLocal, Synced, useSync, push, writeLocal, type Note } from "../sync";
 
 export type Saved = { case: Case; picks: string[]; why: string; parts?: string[]; startedAt: number; elapsed?: number; paused?: boolean; auto?: boolean; chat: { q: string; a: string }[]; left: number; summarising: boolean } & Synced;
 const SYNCED = ["picks", "why", "parts", "summarising", "startedAt", "elapsed", "paused", "auto"];
@@ -38,6 +38,7 @@ const LOCK = "The coach opens again after your score, so the exercise stays fair
 const draftOf = (s: Saved): string => {
   const t = s.case.type, items = s.case.public.items ?? [];
   if (t === "prioritization") return `${s.picks.map((p, i) => `${i + 1}. ${items.find((x) => x.id === p)?.name ?? p}`).join("\n")}\n${s.why}`.trim();
+  if (t === "experiment") return experimentAnswer(s.picks[0], s.parts ?? []);
   const boxes = BOXES[t];
   return boxes ? boxedAnswer(boxes, s.parts ?? []) : t === "interview" ? "" : s.why;
 };
@@ -60,15 +61,22 @@ export default function Practice({ goList, kind, onResult }: { goList: () => voi
   const finished = useRef(false); finished.current = !!result;
   useEffect(() => { onResult?.(!!result); }, [result]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { if (finished.current) writeLocal(kind, null); onResult?.(false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const timer = useClock(state, (c) => update({ startedAt: c.startedAt, elapsed: c.elapsed, paused: c.paused, auto: c.auto }), !result, LEARNER, seenKey);
+  const revision = state?.case.revision;
+  const timer = useClock(revision ? null : state, // a revision is not timed
+    (c) => update({ startedAt: c.startedAt, elapsed: c.elapsed, paused: c.paused, auto: c.auto }), !result, LEARNER, seenKey);
   const started = useRef(false);
+  // The feedback a revision started from, and the unsent revision when the learner steps back to it.
+  const [from, setFrom] = useState<{ state: Saved; result: Result; time: TimeUsed | null } | null>(null);
+  const stash = useRef<Saved | null>(null);
+  const [reviseErr, setReviseErr] = useState("");
+  const [revising, setRevising] = useState(false);
   useCoach(state ? { sid: state.case.scenario_id, phase: result ? "feedback" : "case", label: state.case.public.title ?? KIND_NAME[state.case.type],
     draft: draftOf(state), locked: !result && state.case.type === "interview" ? LOCK : null } : null);
 
   const adopt = (n: Note) => { setState(load()); if (n) setNote(n); };
   useSync(kind, state, !result && busy === "", adopt);
   const begin = async () => {
-    setBusy("case"); setErr(""); setResult(null); setNote("");
+    setBusy("case"); setErr(""); setResult(null); setNote(""); setFrom(null); stash.current = null; setReviseErr("");
     try {
       const s = fresh(await newCase(kind));
       save(s); setState(s);
@@ -89,7 +97,27 @@ export default function Practice({ goList, kind, onResult }: { goList: () => voi
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const update = (patch: Partial<Saved>) => setState((s) => { if (!s) return s; const n = { ...s, ...patch, dirty: s.dirty || SYNCED.some((k) => k in patch) }; save(n); return n; });
 
-  if (result && state) return <Feedback answer={answerOf(state)} result={result} items={state.case.public.items ?? []} time={timer.off ? null : { secs: timer.secs, suggestedMin: suggestedFor(state.case.type), stopped: timer.stopped }} onNext={() => { save(null); setState(null); setResult(null); started.current = true; void begin(); }} onDone={() => { save(null); setState(null); setResult(null); goList(); }} />;
+  const time: TimeUsed | null = revision || timer.off || !state ? null : { secs: timer.secs, suggestedMin: suggestedFor(state.case.type), stopped: timer.stopped };
+  /** Edit the graded answer: a copy of the case that starts with what was written. */
+  const revise = async () => {
+    if (!state || !result) return;
+    setRevising(true); setReviseErr("");
+    try {
+      const s = stash.current ?? await reviseCase(state.case.scenario_id).then((c): Saved => (
+        { ...fresh(c), picks: state.picks, why: state.why, parts: state.parts, dirty: true }));
+      stash.current = null;
+      setFrom({ state, result, time: from?.state === state ? from.time : time });
+      save(s); setState(s); setResult(null); setErr("");
+      window.scrollTo?.(0, 0);
+    } catch (e) { setReviseErr((e as Error).message); } finally { setRevising(false); }
+  };
+  const backToFeedback = () => {
+    if (!from) return;
+    void push(kind); // the unsent revision is kept, here and for another device
+    stash.current = state; setState(from.state); setResult(from.result);
+  };
+
+  if (result && state) return <Feedback onRevise={revise} revising={revising} reviseErr={reviseErr} answer={answerOf(state)} result={result} metrics={state.case.public.metrics} items={state.case.public.items ?? []} time={from && state === from.state ? from.time : time} onNext={() => { save(null); setState(null); setResult(null); started.current = true; void begin(); }} onDone={() => { save(null); setState(null); setResult(null); goList(); }} />;
   if (!state && note === "gone" && !busy && !err) return <><Title title="Practice" /><p className="note3" role="status">This case was finished or closed on your other device.</p><button className="btn" onClick={begin}>Write a new case</button></>;
   if (busy === "check") return <p className="aside">Loading…</p>;
   if (busy === "case" || (!state && !err)) return <><Title title="Writing your case" sub="Checking it reads fairly before you see it. About 20 seconds." /><div className="sheet" aria-busy="true"><Bar pct={35} /></div></>;
@@ -122,21 +150,22 @@ export default function Practice({ goList, kind, onResult }: { goList: () => voi
 
   const timerRow = <>
     {note === "updated" && <p className="note3" role="status">Updated with what you did on your other device.</p>}
+    {revision && from && <div className="revtop"><button type="button" className="link backlink" onClick={backToFeedback}>&larr; Back to feedback</button></div>}
     {state.case.retake && <p className="note3" role="note"><b>Retake, attempt {state.case.retake.attempt_no}.</b> It will not change your mastery or review dates. The answer key stays hidden until you submit.</p>}
-    <Timer label={`${KIND_NAME[state.case.type]} · ${state.case.difficulty}`} secs={timer.secs} suggestedMin={suggestedFor(state.case.type)}
-      paused={timer.paused} auto={timer.auto} stopped={timer.stopped} off={timer.off} onToggle={timer.toggle} onOff={timer.setOff} /></>;
+    {!revision && <Timer label={`${KIND_NAME[state.case.type]} · ${state.case.difficulty}`} secs={timer.secs} suggestedMin={suggestedFor(state.case.type)}
+      paused={timer.paused} auto={timer.auto} stopped={timer.stopped} off={timer.off} onToggle={timer.toggle} onOff={timer.setOff} />}</>;
   if (state.case.type === "interview") return <>
     {timerRow}
     <Discovery state={state} update={update} busy={busy === "submit"} err={err} setErr={setErr} send={send} /></>;
 
-  if (state.case.type === "strategy" || state.case.type === "prd" || state.case.type === "critique" || state.case.type === "metrics") {
-    const t = state.case.type, parts = state.parts ?? [], boxes = BOXES[t];
+  if (state.case.type !== "prioritization") {
+    const t: WrittenKind = state.case.type, parts = state.parts ?? [], boxes = BOXES[t];
     return <>
       {timerRow}
-      <Written kind={t} c={state.case} text={why} parts={parts} busy={busy === "submit"} err={err}
+      <Written kind={t} c={state.case} pick={picks[0]} setPick={(id) => update({ picks: [id] })} text={why} parts={parts} busy={busy === "submit"} err={err}
         setText={(v) => update({ why: v })}
         setPart={(i, v) => update({ parts: (boxes ?? []).map((_, j) => (j === i ? v : parts[j] ?? "")) })}
-        submit={() => send(boxes ? boxedAnswer(boxes, parts) : why.trim())} />
+        submit={() => send(boxes ? answerOf(state) : why.trim())} />
     </>;
   }
 
@@ -147,6 +176,7 @@ export default function Practice({ goList, kind, onResult }: { goList: () => voi
           <p className="lead">{state.case.public.context}</p>
         </div>
         <TaskCard>Pick your top three in order, then say why.{state.case.public.question ? ` ${state.case.public.question}` : ""}</TaskCard>
+        {revision && <Tips tips={revision.tips} />}
         <div className="rule"><Label>Pick your top three, in order ({picks.length}/3)</Label></div>
   </>;
   const summary = picks.length === 3 && <div className="t3sum" role="group" aria-label="Your top three">
@@ -174,7 +204,7 @@ export default function Practice({ goList, kind, onResult }: { goList: () => voi
             : <li key={i} className="empty"><b>{i + 1}</b>{i === picks.length ? "Choose an item" : "\u2013"}</li>)}</ol>
         </section>;
   const answer = <section className="sheet stack" aria-labelledby="why-h">
-          <div><h2 id="why-h" className="asklabel" style={{ fontSize: 26 }}>Write your answer</h2></div>
+          <div><h2 id="why-h" className="asklabel" style={{ fontSize: 26 }}>{revision ? "Revise your answer" : "Write your answer"}</h2></div>
           <textarea id="why-text" value={why} onChange={(e) => update({ why: e.target.value })} rows={6} maxLength={3000} aria-labelledby="why-h" placeholder="Name the trade-off. What did you leave out, and why?" />
           <p className="aside" style={{ margin: 0, fontSize: 14 }}>{why.trim().split(/\s+/).filter(Boolean).length} words &middot; draft saved{why.trim().length < 20 ? ". Write a sentence or two to submit." : "."}</p>
           {err && <p className="err" role="alert">{err}</p>}
@@ -182,7 +212,7 @@ export default function Practice({ goList, kind, onResult }: { goList: () => voi
             {!ready && <p className="aside" id="why-not" style={{ margin: 0, fontSize: 14 }}>{submitHint(picks.length, why)}</p>}
             <div className="subrow">
               {!desktop && <button type="button" className="btn2 askcoach" onClick={() => window.dispatchEvent(new Event("coach:open"))}>Ask the coach</button>}
-              <button className="btn" aria-describedby={ready ? undefined : "why-not"} disabled={!ready || busy === "submit"} onClick={submit}>{busy === "submit" ? "Grading…" : "Submit answer"}</button>
+              <button className="btn" aria-describedby={ready ? undefined : "why-not"} disabled={!ready || busy === "submit"} onClick={submit}>{busy === "submit" ? "Grading…" : revision ? "Submit revision" : "Submit answer"}</button>
             </div>
           </div>
         </section>;

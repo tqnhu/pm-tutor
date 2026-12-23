@@ -19,17 +19,17 @@ from pydantic import BaseModel
 from . import work
 from .analytics import maybe_wrap
 from .coach import CoachError, ask_coach, thread as coach_thread
-from .practice import KINDS, MAX_ATTEMPTS, PracticeError, ask, mock_answer, mock_finish, new_case, new_mock, new_pushback, retake, submit, submit_sample
+from .practice import KINDS, MAX_ATTEMPTS, PracticeError, ask, mock_answer, mock_finish, new_case, new_mock, new_pushback, retake, revise, submit, submit_sample
 from .skills import CRUNCH_DAYS, IN_SCOPE, INTERVIEW_PREFIX, SKILLS
 from .tools import ToolError, wants_interview
 from .store import FirestoreStore, MemoryStore
 
 GROUPS = {"prio": "Prioritization", "disc": "Customer discovery", "int": "Interview preparation",
           "str": "Strategy", "prd": "Writing a PRD", "crit": "Spot the flaw", "stk": "Stakeholders",
-          "met": "Metrics and success"}
+          "met": "Metrics and success", "exp": "Reading experiments"}
 # Which Practice case type trains each skill group ("mock" skills are trained in Interview prep).
 KIND_BY_PREFIX = {"prio": "prioritization", "disc": "interview", "int": "mock", "str": "strategy",
-                  "prd": "prd", "crit": "critique", "stk": "pushback", "met": "metrics"}
+                  "prd": "prd", "crit": "critique", "stk": "pushback", "met": "metrics", "exp": "experiment"}
 
 
 SLOTS = (*KINDS, "pushback", "mock")
@@ -252,6 +252,13 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
         except PracticeError as e:
             raise HTTPException(e.status, e.message)
 
+    @app.post("/api/learners/{lid}/practice/{sid}/revise", dependencies=[Depends(guard)])
+    def practice_revise(lid: str, sid: str):
+        try:
+            return revise(tools_for(lid), app.state.store, lid, sid)
+        except PracticeError as e:
+            raise HTTPException(e.status, e.message)
+
     def graded_sessions(lid: str, limit: int = 400) -> list[dict]:
         """Graded cases and interviews that still hold full detail, newest first, with title, scores and feedback."""
         out = []
@@ -285,7 +292,8 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
             kept = {a["grade_id"] for a in att if a.get("detail", True)}  # a pruned attempt may linger until its delete succeeds
             out.append({**latest, "attempt_no": no_of.get(latest["id"], len(att)),
                         "attempts": [{"no": a["no"], "id": a["grade_id"], "at": a.get("at"), "avg": a["avg"],
-                                      "scores": a["scores"], "detail": a.get("detail", True)} for a in att],
+                                      "scores": a["scores"], "detail": a.get("detail", True),
+                                      "revision": a.get("revision", False)} for a in att],
                         "full": [{**r, "no": no_of[r["id"]]} for r in reversed(rs) if r["id"] in kept],
                         "first_avg": att[0]["avg"], "can_retake": latest["type"] in KINDS and len(att) < MAX_ATTEMPTS,
                         "max_attempts": MAX_ATTEMPTS})
@@ -295,6 +303,13 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
     @app.get("/api/learners/{lid}/history", dependencies=[Depends(guard)])
     def history(lid: str):
         return {"sessions": cases(lid, graded_sessions(lid))[:50]}
+
+    @app.get("/api/learners/{lid}/activity", dependencies=[Depends(guard)])
+    def activity(lid: str):
+        """Every graded attempt as its date, case type and scores, for the weekly and monthly review. Unlike /history
+        it is not cut to 50 cases, and it carries no answers or feedback."""
+        return {"attempts": [{"at": a["at"], "type": c["type"], "first": a["no"] == 1, "scores": a["scores"]}
+                             for c in cases(lid, graded_sessions(lid)) for a in c["attempts"] if a["at"]]}
 
     @app.get("/api/learners/{lid}/progress", dependencies=[Depends(guard)])
     def progress(lid: str):
@@ -307,10 +322,11 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
         first: dict[str, list] = {}
         latest: dict[str, list] = {}
         for c in cases(lid, graded):  # skills the learner has improved on cases they retook
-            if len(c["attempts"]) > 1:
-                for sk, v in c["attempts"][0]["scores"].items():
+            tries = [a for a in c["attempts"] if not a["revision"]]  # an edited answer is not a gain
+            if len(tries) > 1:
+                for sk, v in tries[0]["scores"].items():
                     first.setdefault(sk, []).append(v)
-                for sk, v in c["attempts"][-1]["scores"].items():
+                for sk, v in tries[-1]["scores"].items():
                     latest.setdefault(sk, []).append(v)
         gains = sorted(({"skill": sk, "name": _cap(SKILLS[sk].split(": ", 1)[1]), "cases": len(v),
                          "first": round(sum(v) / len(v), 1), "latest": round(sum(latest[sk]) / len(latest[sk]), 1),

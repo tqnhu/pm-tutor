@@ -2,8 +2,9 @@ import FeedbackFooter from "./FeedbackFooter";
 import useIsDesktop from "../layout/useIsDesktop";
 import FeedbackDesktop from "../layout/desktop/Feedback";
 import FeedbackPhone from "../layout/phone/Feedback";
-import { Item, Result } from "../api";
-import { Bar, Label, Num, Pill } from "../components/ui";
+import { ExpMetric, Item, Result } from "../api";
+import { ExperimentKey } from "../components/Experiment";
+import { Bar, Label, Num, Pencil, Pill } from "../components/ui";
 import { Marked } from "./Mock";
 import { KIND_NAME } from "./Written";
 import { clockText } from "../timer";
@@ -17,18 +18,24 @@ const timeLine = (t: TimeUsed) => {
     : { over: false, text: <>Time <b>{clockText(t.secs)}</b> of {t.suggestedMin} min suggested</> };
 };
 
-export default function Feedback({ result, items, time, answer, onNext, onDone }: { result: Result; answer?: string; items: Item[]; time?: TimeUsed | null; onNext: () => void; onDone: () => void }) {
+export default function Feedback({ result, items, metrics, time, answer, onNext, onDone, onRevise, revising, reviseErr }: { result: Result; answer?: string; items: Item[]; metrics?: ExpMetric[]; time?: TimeUsed | null; onNext: () => void; onDone: () => void; onRevise?: () => void; revising?: boolean; reviseErr?: string }) {
   const desktop = useIsDesktop();
   const name = (id: string) => items.find((i) => i.id === id)?.name ?? id;
   const k = result.answer_key;
   const list = (title: string, xs?: string[]) => xs && xs.length > 0 && <div className="stack" style={{ gap: 4 }}><b style={{ fontSize: 14 }}>{title}</b>
     <ul style={{ margin: 0, paddingLeft: 20, fontSize: 15, color: "var(--color-secondary)" }}>{xs.map((x) => <li key={x}>{x}</li>)}</ul></div>;
   const weakest = [...result.scores].sort((a, b) => a.score - b.score)[0];
-  const mastery = (s: Result["scores"][number]) => result.retake
+  const rev = result.revision, again = rev || result.retake; // neither moves mastery, so no mastery bar
+  /** How far a revised score moved, beside the score itself. Nothing when it did not move. */
+  const delta = (s: Result["scores"][number]) => {
+    const was = rev?.before[s.skill], d = was === undefined ? 0 : s.score - was;
+    return d !== 0 && <span className={`dl2 ${d > 0 ? "up" : "same"}`}>{d > 0 ? `+${d}` : `−${-d}`}</span>;
+  };
+  const mastery = (s: Result["scores"][number]) => rev ? null : result.retake
     ? <div className="mastery"><span>Last try {result.retake.previous[s.skill] ?? "–"}</span></div>
     : <div className="mastery"><span>{s.first ? "First graded answer" : `Mastery ${s.before}%`}</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b></div>;
   const slots = {
-    top: <><div className="fbtop mockfbtop pushfbtop">{!desktop && <button type="button" className="link backlink" onClick={onDone}>&larr; Practice</button>}<Pill live>{KIND_NAME[result.type]}{result.retake ? ` · attempt ${result.retake.attempt_no}` : ""}</Pill></div>
+    top: <><div className="fbtop mockfbtop pushfbtop">{!desktop && <button type="button" className="link backlink" onClick={onDone}>&larr; Practice</button>}<Pill live>{KIND_NAME[result.type]}{rev ? " · revision" : result.retake ? ` · attempt ${result.retake.attempt_no}` : ""}</Pill></div>
       {result.retake && <div className="stack" style={{ gap: 8 }}>
         <Label>Attempt {result.retake.attempt_no} of this case</Label>
         <p className="note3" role="note">Retakes do not change your mastery or review dates. Only new cases count.</p>
@@ -39,7 +46,9 @@ export default function Feedback({ result, items, time, answer, onNext, onDone }
           <p className="lead" style={{ whiteSpace: "pre-wrap" }}>{result.feedback}</p>
           {!!result.coach_asks && <p className="aside" style={{ margin: 0, fontSize: 14 }}>You asked the coach {result.coach_asks} time{result.coach_asks === 1 ? "" : "s"} on this case.</p>}
         </section>,
-    answers: answer && answer.trim() && <section className="answerfold stack" aria-label="Your answer" style={{ gap: 0 }}><Label>Your answer</Label>
+    answers: answer && answer.trim() && <section className="answerfold stack" aria-label="Your answer" style={{ gap: 0 }}><div className="answerhead"><Label>Your answer</Label>
+            {onRevise && result.type !== "interview" && <button type="button" className="ibtn revbtn" aria-label="Revise this answer" title="Revise this answer" disabled={revising} onClick={onRevise}><Pencil /></button>}</div>
+          {reviseErr && <p className="err" role="alert" style={{ margin: 0 }}>{reviseErr}</p>}
           <details open><summary><span className="qtext">{result.type === "prioritization" ? "Your picks and reasons" : result.type === "interview" ? "Your summary" : "What you wrote"}</span></summary><div className="ans"><Marked text={answer} quotes={result.scores.map((s) => s.quote)} /></div></details>
           <p className="aside" style={{ margin: "10px 0 0", fontSize: 14 }}>The numbered marks show which words earned which score.</p></section>,
     extra: <section className="sheet stack answerkey" aria-label="The answer key">
@@ -54,22 +63,22 @@ export default function Feedback({ result, items, time, answer, onNext, onDone }
                 ? <>{k.flaws.map((f) => <div key={f.flaw} className="stack" style={{ gap: 2 }}><div className="serif" style={{ fontSize: 18 }}>{f.flaw}</div>
                       <p style={{ margin: 0, fontSize: 15, color: "var(--color-secondary)" }}>{f.why}</p></div>)}
                     {list("Ways to fix it", k.fix_ideas)}</>
-                : <>{list("What a strong answer contains", k.strong_points)}{list("Common weak answers", k.pitfalls)}</>}
+                : <>{k.decision && <ExperimentKey k={k} metrics={metrics ?? []} />}{list("What a strong answer contains", k.strong_points)}{list("Common weak answers", k.pitfalls)}</>}
         </section>,
     footer: <FeedbackFooter unit="case" weakest={weakest?.name} onAgain={onNext} onBack={onDone} />,
   };
   if (desktop) return <FeedbackDesktop {...slots} cards={result.scores.map((s, i) => <section className="plate score" key={s.skill} aria-label={s.name}>
           <div className="head"><h3><span style={{ color: "var(--color-green)" }}>{i + 1}</span>&nbsp; {s.name}</h3>
-            <span className="big" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></span></div>
+            <span style={{ display: "flex", gap: 10, alignItems: "baseline" }}>{delta(s)}<span className="big" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></span></span></div>
           <p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p>
           <q>{s.quote}</q>
-          {!result.retake && <Bar pct={s.after} />}
-          {result.retake
+          {!again && <Bar pct={s.after} />}
+          {rev ? null : result.retake
             ? <div className="mastery"><span>Last try {result.retake.previous[s.skill] ?? "–"}</span></div>
             : <div className="mastery"><span>{s.first ? "First graded answer" : `Mastery ${s.before}%`}</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b><span style={{ flex: 1 }} /><span className="aside" style={{ margin: 0, fontSize: 14 }}>Next review in {s.next_review_in_days} day{s.next_review_in_days === 1 ? "" : "s"}</span></div>}
         </section>)} />;
   return <FeedbackPhone {...slots} summary={<section className="scoreover" aria-label="Your scores"><Label>Your scores</Label>
-          {result.scores.map((s, i) => <details key={s.skill} className="srow"><summary><div className="top"><span className="serif"><Num n={i + 1} /> {s.name}</span><b className="serif" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></b></div>{!result.retake && <Bar pct={s.after} />}</summary>
+          {result.scores.map((s, i) => <details key={s.skill} className="srow"><summary><div className="top"><span className="serif"><Num n={i + 1} /> {s.name}</span><span style={{ display: "flex", gap: 10, alignItems: "baseline" }}>{delta(s)}<b className="serif" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></b></span></div>{!again && <Bar pct={s.after} />}</summary>
             <div className="sbody stack" style={{ gap: 8 }}><p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p><q>{s.quote}</q>{mastery(s)}</div></details>)}
         </section>} />;
 }

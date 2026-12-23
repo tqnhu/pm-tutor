@@ -6,6 +6,7 @@ import Mock, { discardPushback, hasSavedPushback } from "./screens/Mock";
 import Practice, { hasDraft } from "./screens/Practice";
 import PracticeHome from "./screens/PracticeHome";
 import Today from "./screens/Today";
+import Review from "./screens/Review";
 import useIsDesktop from "./layout/useIsDesktop";
 import Sidebar from "./layout/desktop/Sidebar";
 import TabBar from "./layout/phone/TabBar";
@@ -78,13 +79,14 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
   const [pushRun, setPushRun] = useState(0); // bumping it starts a fresh pushback exercise
   const [week, setWeek] = useState<number | null>(null);
   const [askGoal, setAskGoal] = useState(false);
+  const [review, setReview] = useState(false); // the weekly and monthly review, opened from Today
   const skipKey = `pm-tutor.goalskip.${LEARNER}`;
   const refresh = () => { getProgress().then((p) => setWeek(p.sessions_week)).catch(() => {}); };
   useEffect(() => {
     refresh();
     getGoal().then((g) => { if (!g.goal && !localStorage.getItem(skipKey)) setAskGoal(true); }).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const go = (t: Tab) => { setTab(t); refresh(); };
+  const go = (t: Tab) => { setTab(t); setReview(false); refresh(); };
   // "← Practice" and "Back to practice" share this. A finished case is already graded and recorded in History, so it just leaves and refreshes the counts.
   // An unfinished one asks first, and keeps the draft (or the pushback replies) so it can be picked up again.
   const exitPractice = () => { setKind(null); refresh(); };
@@ -122,7 +124,9 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
     {desktop && <Sidebar tabs={TABS} tab={tab} kind={kind} go={go} openKind={setKind} account={<AccountMenu name={name} week={week} out={out} className="side" />} />}
     <main className="app">
       {!desktop && <AccountMenu name={name} week={week} out={out} className="top" />}
-      {tab === "Today" && <Today go={{ practice: (k) => { setKind(k); go("Practice"); }, interview: () => go("Interview prep"), progress: () => go("Progress") }} />}
+      {tab === "Today" && !review && <Today go={{ practice: (k) => { setKind(k); go("Practice"); }, interview: () => go("Interview prep"), progress: () => go("Progress"), review: () => setReview(true) }} />}
+      {tab === "Today" && review && <Review onBack={() => setReview(false)}
+        onPractise={(s) => { if (s.kind === "mock") go("Interview prep"); else { setKind(s.kind); go("Practice"); } }} />}
       {tab === "Practice" && !kind && <PracticeHome onPick={setKind} />}
       {tab === "Practice" && kind && <>
         {!desktop && <button className="link back" onClick={leavePractice}>&larr; Practice</button>}

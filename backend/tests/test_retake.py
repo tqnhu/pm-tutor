@@ -147,3 +147,50 @@ def test_only_your_own_written_cases_can_be_retaken(env):
     g = store.create_grade("a", {"scenario_id": sc, "scores": [], "feedback": "", "applied": True, "created_at": now()})
     assert c.post(f"/api/learners/a/practice/retake/{g}").status_code == 422
     assert [r for r in history(c) if r["id"] == g][0]["can_retake"] is False
+
+
+def test_activity_lists_every_attempt_and_marks_the_first(env):
+    c, llm, _ = env
+    first_case(c, llm, score=2)
+    retake(c, llm, history(c)[0]["id"], 4)
+    rows = sorted(c.get("/api/learners/a/activity").json()["attempts"], key=lambda r: r["at"])
+    assert [(r["type"], r["first"], set(r["scores"].values())) for r in rows] == [("strategy", True, {2}), ("strategy", False, {4})]
+    assert set(rows[0]) == {"at", "type", "first", "scores"}
+    assert c.get("/api/learners/other/activity").json() == {"attempts": []}
+
+
+def test_activity_is_not_cut_to_the_history_page(env):
+    c, _, store = env
+    for _ in range(55):
+        sc = store.create_scenario({"type": "strategy", "learner_id": "a", "public": {}, "private": {}})
+        store.create_grade("a", {"scenario_id": sc, "scores": [], "feedback": "", "applied": True, "created_at": now()})
+    assert len(history(c)) == 50
+    assert len(c.get("/api/learners/a/activity").json()["attempts"]) == 55
+
+
+def test_a_revision_keeps_mastery_and_gains_and_reports_the_scores_before(env):
+    c, llm, store = env
+    sid, _ = first_case(c, llm, score=2)
+    after_first = mastery(store)
+    llm.script = []  # any model call would raise
+    r = c.post(f"/api/learners/a/practice/{sid}/revise").json()
+    assert r["scenario_id"] != sid and r["public"]["title"] == CASE["title"]
+    assert [t["score"] for t in r["revision"]["tips"]] == [2] * len(RUBRICS["strategy"])
+    llm.script = [grade(4)]
+    out = c.post(f"/api/learners/a/practice/{r['scenario_id']}/submit", json={"answer": MY}).json()
+    assert set(out["revision"]["before"].values()) == {2} and "retake" not in out
+    assert mastery(store) == after_first
+    assert [a["revision"] for a in history(c)[0]["attempts"]] == [False, True]
+    assert c.get("/api/learners/a/progress").json()["gains"] == []
+    # a later retake compares with real tries only, not the revision
+    _, done = retake(c, llm, history(c)[0]["id"], 3)
+    assert set(done["retake"]["previous"].values()) == {2}
+    gains = c.get("/api/learners/a/progress").json()["gains"]
+    assert gains and all(g["latest"] == 3.0 for g in gains)
+
+
+def test_only_a_graded_case_of_your_own_can_be_revised(env):
+    c, llm, _ = env
+    sid, _ = first_case(c, llm)
+    assert c.post(f"/api/learners/b/practice/{sid}/revise").status_code == 404
+    assert c.post("/api/learners/a/practice/nope/revise").status_code == 404

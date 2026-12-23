@@ -26,3 +26,4 @@ The two layouts share colours, type and components, and are otherwise kept apart
 
 - Original phone mock-ups (8 screens): https://claude.ai/artifact/6mJXgFW1WgoZ9Jv1VDwgxW
 - Phone and desktop web mock-ups: https://claude.ai/artifact/EeW6jCtJmo1XmDNDpEiW4H
+- Weekly and monthly review mock-ups: https://claude.ai/artifact/W4dSkpasmUgsDD2F2VyY1i

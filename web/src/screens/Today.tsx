@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getGoal, getHistory, getSkills, getToday, type GoalState, type HistoryItem, type PracticeKind, type Skill, type Today as TodayData } from "../api";
+import { DEFAULT_DAYS, getActivity, getGoal, getSkills, getToday, type Activity, type GoalState, type PracticeKind, type Skill, type Today as TodayData } from "../api";
 import { Doodle, Label } from "../components/ui";
 import { ago, fmtDate, parseDay, pickLine } from "../lib";
 import { suggestedFor } from "../timer";
@@ -11,7 +11,7 @@ import TodayDesktop from "../layout/desktop/Today";
 import TodayPhone from "../layout/phone/Today";
 
 /** Where a skill is trained: the mock interview lives in Interview prep, every other kind in Practice. */
-export type Go = { practice: (k: PracticeKind) => void; interview: () => void; progress: () => void };
+export type Go = { practice: (k: PracticeKind) => void; interview: () => void; progress: () => void; review: () => void };
 const open = (s: Skill, go: Go) => (s.kind === "mock" ? go.interview() : go.practice(s.kind));
 
 /** The home tab: the weakest skill to work on, and the reviews that are due. Built from GET /today, no model call. */
@@ -19,14 +19,14 @@ export default function Today({ go }: { go: Go }) {
   const [data, setData] = useState<TodayData | null>(null);
   const [goal, setGoal] = useState<GoalState | null>(null);
   const [skills, setSkills] = useState<Skill[]>([]);
-  const [history, setHistory] = useState<HistoryItem[] | null>(null);
+  const [activity, setActivity] = useState<Activity[] | null>(null);
   const [err, setErr] = useState("");
   const desktop = useIsDesktop();
   // The cards beside today's pick fill in as they arrive; only /today can fail the screen.
   const loadCards = () => {
     getGoal().then(setGoal, () => {});
     getSkills().then(setSkills, () => {});
-    getHistory().then(setHistory, () => {});
+    getActivity().then(setActivity, () => {});
   };
   useEffect(() => { getToday().then(setData).catch((e) => setErr(String(e.message))); loadCards(); }, []);
   useOnReturn(() => { getToday().then(setData, () => {}); loadCards(); });
@@ -41,7 +41,7 @@ export default function Today({ go }: { go: Go }) {
   const Layout = desktop ? TodayDesktop : TodayPhone;
   return <Layout
     goal={goal && <GoalCard state={goal} skills={skills} onOpen={go.interview} />}
-    week={history && <WeekCard items={history} />}
+    week={activity && <WeekCard items={activity} due={due.length} planned={g ? g.days ?? DEFAULT_DAYS : undefined} onOpen={go.review} />}
     header={<div className="stack" style={{ gap: 6 }}>
       <Label>{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(/^(\w+) /, "$1 \u00b7 ")}</Label>
       <h1>Today</h1>

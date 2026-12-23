@@ -2,18 +2,18 @@ import { HistoryItem } from "../api";
 import { Label } from "./ui";
 
 const TYPES = [["prioritization", "Prioritization"], ["interview", "Customer interview"], ["strategy", "Strategy"], ["prd", "Write a PRD"],
-  ["critique", "Spot the flaw"], ["metrics", "Metrics and success"], ["pushback", "Stakeholder pushback"], ["mock_interview", "Mock interview"]];
+  ["critique", "Spot the flaw"], ["metrics", "Metrics and success"], ["experiment", "Read an experiment"], ["pushback", "Stakeholder pushback"], ["mock_interview", "Mock interview"]];
 const order = (t: string) => TYPES.findIndex(([id]) => id === t);
 const WEEK = 7 * 86400000;
 const pos = (v: number) => `${((v - 1) / 4) * 100}%`;
 
 type Row = { id: string; type: string; name: string; scores: { at: number; score: number }[] };
 
-/** For each skill practised in the last 7 days: its latest score, and its latest score from before then. Retake attempts count. */
+/** For each skill practised in the last 7 days: its latest score, and its latest score from before then. Retake attempts count; revised answers do not. */
 export function summarise(items: HistoryItem[], now: number) {
   const rows = new Map<string, Row>();
   for (const h of items) {
-    const tries = h.attempts?.length ? h.attempts : [{ at: h.at, scores: Object.fromEntries(h.scores.map((s) => [s.skill, s.score])) }];
+    const tries = h.attempts?.length ? h.attempts.filter((a) => !a.revision) : [{ at: h.at, scores: Object.fromEntries(h.scores.map((s) => [s.skill, s.score])) }];
     for (const s of h.scores) {
       const row = rows.get(s.skill) ?? { id: s.skill, type: h.type, name: s.name, scores: [] };
       for (const t of tries) if (t.at && t.scores[s.skill] !== undefined) row.scores.push({ at: +new Date(t.at), score: t.scores[s.skill] });

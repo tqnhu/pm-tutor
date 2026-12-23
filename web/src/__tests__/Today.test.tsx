@@ -5,13 +5,13 @@ import { stubApi } from "../test-utils";
 import { setScreen } from "../test-screen";
 import { progress, sk, skills } from "./fixtures";
 
-const go = { practice: () => {}, interview: () => {}, progress: () => {} };
+const go = { practice: () => {}, interview: () => {}, progress: () => {}, review: () => {} };
 const interview = [30, 50].map((m, i) => sk(`int.${i}`, `Interview skill ${i}`, "Interview preparation", m, { interview_only: true, evidence: 1 }));
 const goal = { goal: { role: "PM", level: "Senior", company_style: "", interview_date: "2027-01-12", days: [0, 1, 2, 3, 4], minutes: 20, focus: "interview" }, days_left: 9, crunch_days: 7 };
 const at = (day: number) => new Date(2026, 11, day, 12).toISOString();
-const session = (day: number) => ({ id: `s${day}`, at: at(day), type: "prioritization", title: "t", feedback: "f", scores: [] });
+const attempt = (day: number) => ({ at: at(day), type: "prioritization", first: true, scores: {} });
 const routes = (g: unknown) => ({ "GET /today": { pick: skills[0], due: progress.due, has_goal: true }, "GET /goal": g,
-  "GET /skills": { skills: interview }, "GET /history": { sessions: [session(22), session(21), session(18)] } });
+  "GET /skills": { skills: interview }, "GET /activity": { attempts: [attempt(22), attempt(21), attempt(18)] } });
 
 describe.each(["phone", "desktop"] as const)("Today on a %s", (screenSize) => {
   it("shows the upcoming interview, how ready you are, and this week's streak", async () => {

@@ -23,14 +23,15 @@ STRONG_MIN, WEAK_MAX, GAP_MIN = 3.5, 2.5, 1.5  # what a useful grader should do
 class Metered:
     """Wraps a model client and counts calls, seconds and tokens."""
 
-    def __init__(self, llm):
+    def __init__(self, llm, min_gap=4.2):
+        self.min_gap = min_gap
         self.llm, self.calls, self.seconds, self.tokens_in, self.tokens_out = llm, 0, 0.0, 0, 0
 
     def create(self, **kw):
         # Free tier allows about 15 requests a minute: space calls out and wait out a 429 or 503.
         gap = time.time() - getattr(self, "_last", 0.0)
-        if gap < 4.2:
-            time.sleep(4.2 - gap)
+        if gap < self.min_gap:
+            time.sleep(self.min_gap - gap)
         for attempt in range(6):
             t = time.time()
             try:

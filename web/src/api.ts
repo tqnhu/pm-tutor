@@ -1,10 +1,11 @@
 /** Case types that are one written answer. Stakeholder pushback is a conversation, so it is listed apart. */
-export type Kind = "prioritization" | "interview" | "strategy" | "prd" | "critique" | "metrics";
+export type Kind = "prioritization" | "interview" | "strategy" | "prd" | "critique" | "metrics" | "experiment";
 export type PracticeKind = Kind | "pushback";
 export const PRACTICE_KINDS: { id: PracticeKind; label: string }[] = [
   { id: "prioritization", label: "Prioritization" }, { id: "interview", label: "Customer interview" },
   { id: "strategy", label: "Strategy" }, { id: "prd", label: "Write a PRD" },
   { id: "critique", label: "Spot the flaw" }, { id: "metrics", label: "Metrics and success" },
+  { id: "experiment", label: "Read an experiment" },
   { id: "pushback", label: "Stakeholder pushback" }];
 export type Skill = { id: string; name: string; group: string; mastery: number; due: boolean; interview_only: boolean; kind: PracticeKind | "mock";
   evidence: number; last_practiced: string | null; next_review: string | null };
@@ -31,15 +32,23 @@ export async function chat(text: string): Promise<string> {
 }
 
 export type Item = { id: string; name: string; detail: string };
+/** One row of an experiment's results: shares in percent, differences in percentage points. */
+export type ExpRow = { name: string; old: number; new: number; diff: number; low: number; high: number };
+export type ExpMetric = ExpRow & { role: "main" | "must_not_fall" | "must_not_rise"; limit: number };
+export type ExpKey = { decision?: string; why?: string; notes?: { metric: string; text: string; decides: boolean }[] };
 export type Case = { scenario_id: string; type: Kind; focus_skill: string; difficulty: string;
   public: { title: string; context?: string; items?: Item[]; situation?: string; persona_intro?: string;
-    question?: string; request?: string; intro?: string; artifact?: string; change?: string };
-  retake?: { of: string; attempt_no: number; title: string }; version?: number };
+    question?: string; request?: string; intro?: string; artifact?: string; change?: string;
+    people?: string; groups?: number[]; planned?: number; days?: number; ran?: number; metrics?: ExpMetric[]; split?: (ExpRow & { groups: number[] })[] };
+  retake?: { of: string; attempt_no: number; title: string }; version?: number;
+  /** Set while editing a graded answer: what the grader said about it. */
+  revision?: { tips: { skill: string; name: string; score: number; reason: string }[] } };
 export type Score = { skill: string; name: string; score: number; quote: string; reason: string; before: number; first?: boolean; after: number; next_review_in_days: number };
 export type Result = { type: Kind; feedback: string; scores: Score[];
   answer_key: { top3?: string[]; rationale?: string; underlying_problem?: string; stated_request?: string;
-    strong_points?: string[]; pitfalls?: string[]; flaws?: { flaw: string; why: string }[]; fix_ideas?: string[] }; coach_asks?: number;
-  retake?: { attempt_no: number; first: Record<string, number>; previous: Record<string, number> } };
+    strong_points?: string[]; pitfalls?: string[]; flaws?: { flaw: string; why: string }[]; fix_ideas?: string[] } & ExpKey; coach_asks?: number;
+  retake?: { attempt_no: number; first: Record<string, number>; previous: Record<string, number> };
+  revision?: { before: Record<string, number> } };
 async function post<T>(path: string, body?: unknown): Promise<T> {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!r.ok) {
@@ -52,12 +61,13 @@ async function post<T>(path: string, body?: unknown): Promise<T> {
 export const newCase = (kind: Kind) => post<Case>(`/api/learners/${LEARNER}/practice/case?kind=${kind}`);
 export const askCustomer = (sid: string, question: string) => post<{ answer: string; questions_left: number }>(`/api/learners/${LEARNER}/practice/${sid}/ask`, { question });
 export const retakeCase = (gradeId: string) => post<Case>(`/api/learners/${LEARNER}/practice/retake/${gradeId}`);
+export const reviseCase = (sid: string) => post<Case>(`/api/learners/${LEARNER}/practice/${sid}/revise`);
 export const submitAnswer = (sid: string, answer: string) => post<Result>(`/api/learners/${LEARNER}/practice/${sid}/submit`, { answer });
 
 export type Gain = { skill: string; name: string; first: number; latest: number; delta: number; cases: number };
 export type Progress = { gains?: Gain[]; skills: Skill[]; mocks: Record<string, number>; sessions_week: number; sessions_30d: number; due: Skill[]; strongest: Skill | null };
 export type HistoryScore = { skill: string; name: string; score: number; quote: string; reason: string };
-export type Attempt = { no: number; id: string; at: string | null; avg: number; scores: Record<string, number>; detail: boolean };
+export type Attempt = { no: number; id: string; at: string | null; avg: number; scores: Record<string, number>; detail: boolean; revision?: boolean };
 export type HistoryItem = { id: string; at: string | null; type: string; title: string; feedback: string; scores: HistoryScore[]; coach_asks?: number;
   attempt_no?: number; attempts?: Attempt[]; full?: (HistoryItem & { no: number })[]; first_avg?: number; can_retake?: boolean; max_attempts?: number };
 export type Goal = { role: string; level: string; company_style: string; interview_date: string;
@@ -66,6 +76,9 @@ export const DEFAULT_DAYS = [0, 1, 2, 3, 4]; // Monday = 0
 export type GoalState = { goal: Goal | null; days_left: number | null; crunch_days: number };
 export const getProgress = () => get<Progress>(`/api/learners/${LEARNER}/progress`);
 export const getHistory = () => get<{ sessions: HistoryItem[] }>(`/api/learners/${LEARNER}/history`).then((d) => d.sessions);
+/** One graded attempt. `first` is false for a retake. */
+export type Activity = { at: string; type: string; first: boolean; scores: Record<string, number> };
+export const getActivity = () => get<{ attempts: Activity[] }>(`/api/learners/${LEARNER}/activity`).then((d) => d.attempts);
 export const getGoal = () => get<GoalState>(`/api/learners/${LEARNER}/goal`);
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   const r = await fetch(path, { method, headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -106,7 +119,7 @@ export const askCoach = (b: { text: string; sid?: string; draft?: string; plan?:
 /** An unfinished case as the server holds it. */
 export type Work = { slot: string; sid: string; type: string; version: number; writer: string;
   draft: { picks?: string[]; why?: string; parts?: string[]; summarising?: boolean; reply?: string; elapsed?: number; paused?: boolean; auto?: boolean };
-  public: unknown; turns: { q: string; a: string }[]; difficulty?: string; focus_skill?: string; retake?: Case["retake"];
+  public: unknown; turns: { q: string; a: string }[]; difficulty?: string; focus_skill?: string; retake?: Case["retake"]; revision?: Case["revision"];
   pending?: string; done?: boolean; questions_left?: number };
 export const getWork = () => get<{ items: Work[] }>(`/api/learners/${LEARNER}/work`).then((d) => d.items);
 /** The new version, or null when the server holds something newer. `keepalive` lets the save finish as the app closes. */

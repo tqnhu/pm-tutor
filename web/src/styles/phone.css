@@ -159,4 +159,6 @@
   /* First-run goal screen: no tab bar here, so the save bar sits at the bottom and matches the card */
   body:has(.gate) .goalform .savebar { bottom: 0; background: var(--color-sticker); }
   .askcoach { flex: none; }
+  /* Revising: "Back to feedback" takes the place of the back link */
+  body:has(.revtop) .back, body:has(.revtop) .acct.top { display: none; }
 }
