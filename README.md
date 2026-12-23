@@ -26,7 +26,7 @@ Phone or laptop browser
 # API
 cd backend && python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
-pytest                                   # 114 tests, no model calls
+pytest                                   # 138 tests, no model calls
 # With the store tests on Firestore too, with the emulator running: firebase emulators:start --only firestore --project demo-test
 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 pytest
 uvicorn pm_tutor.api:app --reload        # http://localhost:8000
@@ -42,10 +42,10 @@ The skill map and today's pick work without a model. "Start practice" calls the 
 | Area | State |
 | --- | --- |
 | Agent loop, tools, learner model, interview prep | Built; tested with a fake model |
-| HTTP API: skills, today, chat, practice case/ask/submit, history, progress, goal, mock interview (start, answer, finish), end | Built and tested |
+| HTTP API: skills, today, chat, practice case/ask/submit, history, activity, progress, goal, mock interview (start, answer, finish), end | Built and tested |
 | Web (phone and desktop, Butter Hatch): Today, Practice with pause/resume timer, Feedback, customer discovery, Interview prep, Mock interview, Progress, History, weekly and monthly review, goal setup | Built |
 | Sync between devices: unfinished cases, drafts, timer, mock interviews | Live; storage tests run on the Firestore emulator |
-| Automated tests | 114 backend (more with the Firestore emulator), 163 web; CI runs without the emulator |
+| Automated tests | 138 backend (more with the Firestore emulator), 175 web; CI runs without the emulator |
 | Sign-in: Google through Firebase Authentication; the API checks the token and serves only that learner | Built; on only when `FIREBASE_PROJECT_ID` is set |
 | Model backends: Gemini API key, Gemini on Vertex AI | Built; default `gemini-3.5-flash` |
 | Google Cloud: Cloud Run, Firestore, BigQuery event copy | Deployed; the one backend and database |
@@ -63,7 +63,7 @@ The full ranked list is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 2. Set a billing budget alert and use a billed key.
 3. "Challenge this score": disagree, and the tutor re-grades with your argument.
 4. Before and after answers: rewrite an answer and see the score change.
-5. Metrics and success cases: pick a metric, a guardrail and what would prove you wrong.
+5. Stop chat overwrites between instances: check the version when saving.
 
 ## Deploying to Google Cloud (Cloud Run)
 

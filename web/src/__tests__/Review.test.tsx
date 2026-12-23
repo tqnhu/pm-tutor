@@ -73,7 +73,7 @@ describe.each(["phone", "desktop"] as const)("the review on a %s", (screenSize) 
     expect(screen.getByRole("listitem", { name: "21 December: practised" })).toBeTruthy();
     const types = screen.getByRole("region", { name: "Case types" });
     expect(within(types).getByText("2 cases")).toBeTruthy();
-    expect(within(types).getAllByText("Not this month")).toHaveLength(7);
+    expect(within(types).getAllByText("Not this month")).toHaveLength(8);
   });
 
   it("says so when nothing is graded yet", async () => {
