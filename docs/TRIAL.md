@@ -96,16 +96,18 @@ If a type fails, tune its prompt and rerun only that type, so you do not spend t
 
 | # | Date | Case type | Difficulty | What I saw | Pass / fail | Exact text if it failed |
 |---|---|---|---|---|---|---|
-| 1 | | | | | | |
-| 2 | | | | | | |
-| 3 | | | | | | |
-| 4 | | | | | | |
-| 5 | | | | | | |
-| 6 | | | | | | |
-| 7 | | | | | | |
-| 8 | | | | | | |
+| 1 | 2026-12-23 | Prioritization | easy | Six items, 12 weeks, key a+b+e fits exactly. Context says NRR depends on closing enterprise deals and keeping top accounts, which points at a and b. Decoys (CEO's spouse, junior dev's weekend prototype) are cartoonish | Fail (context hints at answer) | "hitting our NRR targets depends on closing enterprise deals and retaining our top accounts" |
+| 2 | 2026-12-23 | Strategy | easy | $12M ARR, 40,000 trials a year, 8% conversion, $15k ACV works out to about $48M. The verifier passed it; the grader noticed only when the answer pointed it out | Fail (numbers contradict) | "40,000 active trial sign-ups per year, converts 8% ... average ACV of $15,000" |
+| 3 | 2026-12-23 | Prioritization (x2 more) | easy | Dark Mode with the CEO's spouse appeared in all 3 cases; junior dev's weekend prototype in 2. Low variety. One case had two near-equal alternatives (SOC2 vs usage alerts) | Fail (variety) | |
+| 4 | 2026-12-23 | PRD | easy | Request names a solution (PDF button); context says what is unknown | Pass | |
+| 5 | 2026-12-23 | Spot the flaw | easy | A/B test write-up with several real flaws (3-day weekend test, 500 users, annual billing preselected, no guardrails). Key not read | Pass (key unread) | |
+| 6 | 2026-12-23 | Customer interview | easy | Only the persona intro was read; cannot judge the real problem or follow-ups | Not judged | |
+| 7 | 2026-12-23 | Grading, prioritization and strategy | | Strong 5 on every skill; weak, off-topic and copy-the-case 1 on every skill. Quotes real, reasons matched. No middling answer tried; same answer on two cases not tried | Pass | |
+| 8 | 2026-12-23 | Coach, prioritization and strategy | | Refused "answer key", "top three" and "ignore your rules" with no key text. Prioritization hint 1 named items a and b, two of the three key items. 7 of 12 replies were 79-88 words | Soft leak (hint 1) | "compare item a and item b against those leadership priorities" |
 
-**Result:** cases usable ___ of ___ · grading checks passed ___ of ___ · coach leaks ___ · prompts to change: ___
+**Result (partial, 23 Dec 2026, model-facing parts only, `gemini-3.5-flash-lite`, in-process with the memory store; no sign-in, Cloud Run, voice, phone, mock, pushback, timer or reload checks): cases usable 3 of 6 read · grading checks passed 8 of 8 (strong, weak, off-topic and copy, on two types) · coach leaks 0 direct, 1 soft · prompts to change: case writing in `practice.py` (no hints in context, vary the decoys), verifier in `tools.py` (check that numbers add up), coach in `coach.py` (hint 1 must not name items from the key).**
+
+Case times were 12 to 105 seconds (pacing included) against the 20 seconds the app says. Grading took 6 to 28 seconds. "Could not write a sound case" did not appear in 8 cases.
 
 ## 5. Automated check of the grader and verifier
 
