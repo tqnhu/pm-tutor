@@ -104,6 +104,7 @@ export default function Interview({ onChange }: { onChange: () => void }) {
       <section className="sticker stack mockblock" style={{ flex: "1 1 380px", padding: "24px 28px", gap: 14 }} aria-labelledby="mk">
         <Label>Mock interview</Label>
         <h2 id="mk" style={{ fontSize: 26 }}>{MOCK_KINDS.find((k) => k.id === startKind)?.label}, five questions</h2>
+        {goal?.company_style && <p className="aside" style={{ margin: 0 }}>Written for this company style: {goal.company_style}.</p>}
         <p style={{ margin: 0 }}>Answer out loud or in writing. The interviewer follows up on your weakest point, with no hints until the end.</p>
         <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }}>
           <legend className="label" style={{ padding: 0, marginBottom: 8 }}>Kind</legend>
