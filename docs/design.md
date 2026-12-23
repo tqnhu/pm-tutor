@@ -177,7 +177,7 @@ The web app has its own tests (`cd web && npm test`, 163 tests) and a type check
 
 ### What has and has not been tested
 
-The 114 backend tests exercise the HTTP API and the in-memory store, and with `FIRESTORE_EMULATOR_HOST` set more run the store, retake and sync tests on the Firestore emulator. They cover the pool and its fill, retakes and pruning, the BigQuery event copy and the real loop, tools, mastery rule, quote validation, verification guard, step cap and every practice flow against a scripted fake model. The 163 web tests cover the screens.
+The 114 backend tests exercise the HTTP API and the in-memory store, and with `FIRESTORE_EMULATOR_HOST` set more run the store, retake and sync tests on the Firestore emulator. They cover the pool and its fill, retakes and pruning, the BigQuery event copy and the real loop, tools, mastery rule, quote validation, verification guard, step cap and every practice flow against a scripted fake model. The 165 web tests cover the screens.
 
 Checked against real services: the Gemini backend, the Cloud Run deploy and Firestore pool index (a count query returned 0 before the fill, and 30 prioritization cases were written), and Cloud Run logs after each deploy. On Dec 22, 2026 the owner confirmed that sync works between their two devices.
 
