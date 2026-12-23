@@ -9,7 +9,7 @@ const kase = {
   public: { title: "Q3 backlog at Ledgerly", context: "Three requests.", items: [{ id: "a", name: "Single sign-on", detail: "x" }] },
 };
 const seed = (o: Partial<Saved> = {}) => localStorage.setItem("pm-tutor.practice.me", JSON.stringify({ case: kase, picks: [], why: "", startedAt: Date.now(), chat: [], left: 10, summarising: false, ...o }));
-const open = () => render(<Practice kind="prioritization" goProgress={() => {}} />);
+const open = () => render(<Practice kind="prioritization" goList={() => {}} />);
 const tick = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
 const press = (name: string) => act(() => { screen.getByRole("button", { name }).click(); });
 const timerGroup = () => screen.queryByRole("group", { name: /^Timer,/ });
@@ -21,7 +21,7 @@ describe("clock helpers", () => {
     expect(restartAt(7)).toEqual({ startedAt: 7, elapsed: 0, paused: false, auto: false });
   });
   it("suggests a time for each case type", () => {
-    expect(["prioritization", "interview", "strategy", "prd", "critique"].map(suggestedFor)).toEqual([15, 20, 20, 25, 15]);
+    expect(["prioritization", "interview", "strategy", "prd", "critique", "metrics"].map(suggestedFor)).toEqual([15, 20, 20, 25, 15, 15]);
   });
 });
 

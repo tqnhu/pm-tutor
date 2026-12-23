@@ -2,17 +2,23 @@ import { useEffect, useState } from "react";
 import GoalForm from "./components/GoalForm";
 import History from "./screens/History";
 import Interview from "./screens/Interview";
-import Mock from "./screens/Mock";
-import Practice from "./screens/Practice";
+import Mock, { discardPushback, hasSavedPushback } from "./screens/Mock";
+import Practice, { hasDraft } from "./screens/Practice";
+import PracticeHome from "./screens/PracticeHome";
+import Today from "./screens/Today";
+import useIsDesktop from "./layout/useIsDesktop";
+import Sidebar from "./layout/desktop/Sidebar";
+import TabBar from "./layout/phone/TabBar";
+import AccountMenu from "./components/AccountMenu";
 import Progress from "./screens/Progress";
 import { getGoal, getProgress, LEARNER, PRACTICE_KINDS, setLearner, submitSample, type PracticeKind, type Result } from "./api";
 import Feedback from "./screens/Feedback";
 import { keepSample, pendingSample, SAMPLE } from "./sample";
 import { authEnabled, signInWithGoogle, signOutNow, watchSession, type Session } from "./auth";
-import { Bar, Label, Logo, Squiggle } from "./components/ui";
+import { Bar, Label, Logo } from "./components/ui";
 import { CoachProvider } from "./coach/Coach";
 
-const TABS = ["Practice", "Interview prep", "Progress", "History"] as const;
+const TABS = ["Today", "Practice", "Interview prep", "Progress", "History"] as const;
 type Tab = (typeof TABS)[number];
 
 export default function App() {
@@ -27,12 +33,13 @@ function SignIn() {
   const [err, setErr] = useState("");
   const [answer, setAnswer] = useState(pendingSample);
   const [open, setOpen] = useState(() => pendingSample() !== "");
+  const desktop = useIsDesktop();
   const signIn = () => signInWithGoogle().catch((e) => setErr(String(e.message || e)));
   const getFeedback = () => { keepSample(answer.trim()); void signIn(); };
   return <>
-    <header className="topbar"><Logo /></header>
+    {desktop && <header className="topbar"><Logo /></header>}
     <main className="app" style={{ gap: 56 }}>
-      <div style={{ paddingBottom: 0 }} className="mobile-only"><Logo /></div>
+      {!desktop && <div><Logo /></div>}
       <section className="landing" aria-labelledby="h">
         <div>
           <h1 id="h">Practise product management, scored on <span className="wavy">your own words</span></h1>
@@ -63,12 +70,14 @@ function SignIn() {
 }
 
 function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null }) {
-  const [tab, setTab] = useState<Tab>("Practice");
-  const [kind, setKind] = useState<PracticeKind>("prioritization");
+  const desktop = useIsDesktop();
+  const [tab, setTab] = useState<Tab>("Today");
+  const [leaving, setLeaving] = useState(false);
+  const [finished, setFinished] = useState(false); // a graded case is on screen, so leaving needs no confirmation
+  const [kind, setKind] = useState<PracticeKind | null>(null); // null shows the list of case types
   const [pushRun, setPushRun] = useState(0); // bumping it starts a fresh pushback exercise
   const [week, setWeek] = useState<number | null>(null);
   const [askGoal, setAskGoal] = useState(false);
-  const initial = (name.trim()[0] || "S").toUpperCase();
   const skipKey = `pm-tutor.goalskip.${LEARNER}`;
   const refresh = () => { getProgress().then((p) => setWeek(p.sessions_week)).catch(() => {}); };
   useEffect(() => {
@@ -76,6 +85,10 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
     getGoal().then((g) => { if (!g.goal && !localStorage.getItem(skipKey)) setAskGoal(true); }).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const go = (t: Tab) => { setTab(t); refresh(); };
+  // "← Practice" and "Back to practice" share this. A finished case is already graded and recorded in History, so it just leaves and refreshes the counts.
+  // An unfinished one asks first, and keeps the draft (or the pushback replies) so it can be picked up again.
+  const exitPractice = () => { setKind(null); refresh(); };
+  const leavePractice = () => { if (!finished && kind && (hasDraft(kind) || (kind === "pushback" && hasSavedPushback()))) setLeaving(true); else exitPractice(); };
   const [sample, setSample] = useState(pendingSample);
   const [sampleResult, setSampleResult] = useState<Result | null>(null);
   const [sampleErr, setSampleErr] = useState("");
@@ -87,49 +100,47 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
   const leaveSample = (t: Tab) => { keepSample(""); setSample(""); setSampleResult(null); setTab(t); };
 
   if (sample) return <>
-    <header className="topbar"><Logo /></header>
+    {desktop && <header className="topbar"><Logo /></header>}
     <main className="app">
       {sampleResult
-        ? <Feedback result={sampleResult} items={SAMPLE.items} onNext={() => leaveSample("Practice")} onDone={() => leaveSample("Progress")} />
+        ? <Feedback result={sampleResult} items={SAMPLE.items} onNext={() => leaveSample("Practice")} onDone={() => leaveSample("Practice")} />
         : sampleErr
           ? <><h1>Your sample answer</h1><p className="err" role="alert">{sampleErr}</p><div className="actions"><button className="btn inline" onClick={gradeSample}>Try again</button><button className="btn2" onClick={() => leaveSample("Practice")}>Skip to practice</button></div></>
           : <><div><h1>Grading your sample answer</h1><p className="aside">Scoring it against the rubric, using your own words as evidence. About 15 seconds.</p></div><div className="sheet" aria-busy="true"><Bar pct={40} /></div></>}
     </main></>;
 
   if (askGoal) return <>
-    <header className="topbar"><Logo /></header>
-    <main className="app"><section className="sticker hero stack" style={{ maxWidth: 560, margin: "24px auto 0" }} aria-labelledby="g">
+    {desktop && <header className="topbar"><Logo /></header>}
+    <main className="app"><section className="sticker hero stack gate" style={{ maxWidth: 560, margin: "24px auto 0" }} aria-labelledby="g">
       <Label>After sign-up, step 1 of 1</Label>
       <h1 id="g">Do you have an interview coming up?</h1>
       <p className="aside" style={{ margin: "0 0 6px" }}>Optional. A goal tells the tutor what to practise and when.</p>
       <GoalForm onSaved={() => { setAskGoal(false); setTab("Interview prep"); }} onSkip={() => { try { localStorage.setItem(skipKey, "1"); } catch { /* storage unavailable */ } setAskGoal(false); }} />
     </section></main></>;
 
-  return <>
-    <header className="topbar">
-      <Logo onClick={() => go("Practice")} />
-      <nav className="topnav" aria-label="Main">
-        {TABS.map((t) => <button key={t} aria-current={t === tab ? "page" : undefined} onClick={() => go(t)}>{t}</button>)}
-      </nav>
-      <div className="who">{!!week && <span>{week} session{week === 1 ? "" : "s"} this week</span>}{out && <button className="link" onClick={out}>Sign out</button>}<span className="avatar" aria-hidden="true">{initial}</span></div>
-    </header>
+  return <div className="shell">
+    {desktop && <Sidebar tabs={TABS} tab={tab} kind={kind} go={go} openKind={setKind} account={<AccountMenu name={name} week={week} out={out} className="side" />} />}
     <main className="app">
-      {tab === "Practice" && <>
-        <div className="switch" role="group" aria-label="Case type">
-          {PRACTICE_KINDS.map(({ id, label }) =>
-            <button key={id} aria-pressed={kind === id} onClick={() => setKind(id)}>{label}</button>)}
-        </div>
+      {!desktop && <AccountMenu name={name} week={week} out={out} className="top" />}
+      {tab === "Today" && <Today go={{ practice: (k) => { setKind(k); go("Practice"); }, interview: () => go("Interview prep"), progress: () => go("Progress") }} />}
+      {tab === "Practice" && !kind && <PracticeHome onPick={setKind} />}
+      {tab === "Practice" && kind && <>
+        {!desktop && <button className="link back" onClick={leavePractice}>&larr; Practice</button>}
         {kind === "pushback"
-          ? <Mock key={`push${pushRun}`} kind="pushback" onExit={() => go("Progress")} onAgain={() => setPushRun((n) => n + 1)} />
-          : <Practice key={kind} kind={kind} goProgress={() => go("Progress")} />}
+          ? <Mock key={`push${pushRun}`} kind="pushback" onExit={exitPractice} onAgain={() => { setPushRun((n) => n + 1); refresh(); }} />
+          : <Practice key={kind} kind={kind} goList={leavePractice} onResult={(shown) => { setFinished(shown); if (shown) refresh(); }} />}
       </>}
       {tab === "Interview prep" && <Interview onChange={refresh} />}
-      {tab === "Progress" && <Progress goPractice={(k) => { setKind(k); go("Practice"); }} goInterview={() => go("Interview prep")} />}
+      {tab === "Progress" && <Progress goInterview={() => go("Interview prep")} />}
       {tab === "History" && <History onRetake={(c) => { setKind(c.type); go("Practice"); }} onNew={(k) => { setKind(k as PracticeKind); go("Practice"); }} />}
-      {out && <p className="mobile-only" style={{ textAlign: "center" }}><button className="link" onClick={out}>Sign out</button></p>}
     </main>
-    <nav className="tabbar" aria-label="Main">
-      {TABS.map((t) => <button key={t} className="tab" aria-current={t === tab ? "page" : undefined} onClick={() => go(t)}>{t === "Interview prep" ? "Interview" : t}{t === tab && <Squiggle />}</button>)}
-    </nav>
-  </>;
+    {leaving && <div className="sheetwrap" onClick={() => setLeaving(false)}>
+      <div className="leave" role="dialog" aria-modal="true" aria-labelledby="lv" onClick={(e) => e.stopPropagation()}>
+        <h2 id="lv" style={{ fontSize: 24, margin: 0 }}>Leave this case?</h2>
+        <p style={{ margin: 0, fontSize: 17, lineHeight: 1.5 }}>{kind === "pushback" ? "Your replies so far are kept. You can pick the exercise up from Practice." : "Your answer so far is kept as a draft, and the timer keeps its place. You can pick the case up from Practice."}</p>
+        <div className="leaveacts"><button className="btn2" onClick={() => { setLeaving(false); exitPractice(); }}>Leave</button><button className="btn" autoFocus onClick={() => setLeaving(false)}>Keep writing</button></div>
+        {kind === "pushback" && <button className="link" onClick={() => { discardPushback(); setLeaving(false); setKind(null); }}>Quit and discard this exercise</button>}
+      </div></div>}
+    {!desktop && <TabBar tabs={TABS} tab={tab} go={go} />}
+  </div>;
 }

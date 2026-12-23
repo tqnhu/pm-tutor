@@ -1,8 +1,13 @@
+import FeedbackFooter from "./FeedbackFooter";
+import useIsDesktop from "../layout/useIsDesktop";
+import FeedbackDesktop from "../layout/desktop/Feedback";
+import FeedbackPhone from "../layout/phone/Feedback";
 import { Item, Result } from "../api";
-import { Bar, Label, Steps } from "../components/ui";
+import { Bar, Label, Num, Pill } from "../components/ui";
+import { Marked } from "./Mock";
+import { KIND_NAME } from "./Written";
 import { clockText } from "../timer";
 import { scoreHeadline } from "../lib";
-import { LABELS } from "./Written";
 
 export type TimeUsed = { secs: number; suggestedMin: number; stopped: boolean };
 const timeLine = (t: TimeUsed) => {
@@ -12,24 +17,29 @@ const timeLine = (t: TimeUsed) => {
     : { over: false, text: <>Time <b>{clockText(t.secs)}</b> of {t.suggestedMin} min suggested</> };
 };
 
-export default function Feedback({ result, items, time, onNext, onDone }: { result: Result; items: Item[]; time?: TimeUsed | null; onNext: () => void; onDone: () => void }) {
+export default function Feedback({ result, items, time, answer, onNext, onDone }: { result: Result; answer?: string; items: Item[]; time?: TimeUsed | null; onNext: () => void; onDone: () => void }) {
+  const desktop = useIsDesktop();
   const name = (id: string) => items.find((i) => i.id === id)?.name ?? id;
-  const labels = LABELS[result.type];
   const k = result.answer_key;
   const list = (title: string, xs?: string[]) => xs && xs.length > 0 && <div className="stack" style={{ gap: 4 }}><b style={{ fontSize: 14 }}>{title}</b>
     <ul style={{ margin: 0, paddingLeft: 20, fontSize: 15, color: "var(--color-secondary)" }}>{xs.map((x) => <li key={x}>{x}</li>)}</ul></div>;
-  return <>
-    <Steps at={3} labels={labels} />
-    <div className="split">
-      <div className="main">
-        <section className="sticker hero stack" aria-labelledby="fb">
+  const weakest = [...result.scores].sort((a, b) => a.score - b.score)[0];
+  const mastery = (s: Result["scores"][number]) => result.retake
+    ? <div className="mastery"><span>First try {result.retake.first[s.skill] ?? "–"}</span><span aria-hidden="true">&rarr;</span><b>{s.score} of 5 now</b><span style={{ flex: 1 }} /><span className="aside" style={{ margin: 0, fontSize: 14 }}>Last try {result.retake.previous[s.skill] ?? "–"}</span></div>
+    : <div className="mastery"><span>{s.first ? "First graded answer" : `Mastery ${s.before}%`}</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b></div>;
+  const slots = {
+    top: <div className="fbtop mockfbtop pushfbtop">{!desktop && <button type="button" className="link backlink" onClick={onDone}>&larr; Practice</button>}<Pill live>{KIND_NAME[result.type]}{result.retake ? ` · attempt ${result.retake.attempt_no}` : ""}</Pill></div>,
+    hero: <section className="sheet hero stack" aria-labelledby="fb">
           <h1 id="fb" style={{ fontSize: 26, lineHeight: 1.3 }}>{scoreHeadline(result.scores)}</h1>
           {result.retake && <p className="note3" role="note"><b>Attempt {result.retake.attempt_no} of this case.</b> Retakes do not change your mastery or review dates. Only new cases count.</p>}
           {time && <p className={`timeline${timeLine(time).over ? " over" : ""}`}>{timeLine(time).text}</p>}
           <p className="lead" style={{ whiteSpace: "pre-wrap" }}>{result.feedback}</p>
           {!!result.coach_asks && <p className="aside" style={{ margin: 0, fontSize: 14 }}>You asked the coach {result.coach_asks} time{result.coach_asks === 1 ? "" : "s"} on this case.</p>}
-        </section>
-        <section className="sheet stack" aria-label="The answer key">
+        </section>,
+    answers: answer && answer.trim() && <section className="answerfold stack" aria-label="Your answer" style={{ gap: 0 }}><Label>Your answer</Label>
+          <details open><summary><span className="qtext">{result.type === "prioritization" ? "Your picks and reasons" : result.type === "interview" ? "Your summary" : "What you wrote"}</span></summary><div className="ans"><Marked text={answer} quotes={result.scores.map((s) => s.quote)} /></div></details>
+          <p className="aside" style={{ margin: "10px 0 0", fontSize: 14 }}>The numbered marks show which words earned which score.</p></section>,
+    extra: <section className="sheet stack answerkey" aria-label="The answer key">
           <h2 style={{ fontSize: 22 }}>The answer key</h2>
           {k.top3
             ? <><div className="serif" style={{ fontSize: 20 }}>{k.top3.map((id, i) => `${i + 1}. ${name(id)}`).join("  ·  ")}</div>
@@ -42,10 +52,10 @@ export default function Feedback({ result, items, time, onNext, onDone }: { resu
                       <p style={{ margin: 0, fontSize: 15, color: "var(--color-secondary)" }}>{f.why}</p></div>)}
                     {list("Ways to fix it", k.fix_ideas)}</>
                 : <>{list("What a strong answer contains", k.strong_points)}{list("Common weak answers", k.pitfalls)}</>}
-        </section>
-      </div>
-      <div className="side" style={{ gap: 18 }}>
-        {result.scores.map((s, i) => <section className="plate score" key={s.skill} aria-label={s.name}>
+        </section>,
+    footer: <FeedbackFooter unit="case" weakest={weakest?.name} onAgain={onNext} onBack={onDone} />,
+  };
+  if (desktop) return <FeedbackDesktop {...slots} cards={result.scores.map((s, i) => <section className="plate score" key={s.skill} aria-label={s.name}>
           <div className="head"><h3><span style={{ color: "var(--color-green)" }}>{i + 1}</span>&nbsp; {s.name}</h3>
             <span className="big" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></span></div>
           <p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p>
@@ -53,10 +63,10 @@ export default function Feedback({ result, items, time, onNext, onDone }: { resu
           {!result.retake && <Bar pct={s.after} />}
           {result.retake
             ? <div className="mastery"><span>First try {result.retake.first[s.skill] ?? "–"}</span><span aria-hidden="true">&rarr;</span><b>{s.score} of 5 now</b><span style={{ flex: 1 }} /><span className="aside" style={{ margin: 0, fontSize: 14 }}>Last try {result.retake.previous[s.skill] ?? "–"}</span></div>
-            : <div className="mastery"><span>Mastery {s.before}%</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b><span style={{ flex: 1 }} /><span className="aside" style={{ margin: 0, fontSize: 14 }}>Next review in {s.next_review_in_days} day{s.next_review_in_days === 1 ? "" : "s"}</span></div>}
-        </section>)}
-        <div className="actions"><button className="btn inline" onClick={onNext}>Another case</button><button className="btn2" onClick={onDone}>Done for today</button></div>
-      </div>
-    </div>
-  </>;
+            : <div className="mastery"><span>{s.first ? "First graded answer" : `Mastery ${s.before}%`}</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b><span style={{ flex: 1 }} /><span className="aside" style={{ margin: 0, fontSize: 14 }}>Next review in {s.next_review_in_days} day{s.next_review_in_days === 1 ? "" : "s"}</span></div>}
+        </section>)} />;
+  return <FeedbackPhone {...slots} summary={<section className="scoreover" aria-label="Your scores"><Label>Your scores</Label>
+          {result.scores.map((s, i) => <details key={s.skill} className="srow"><summary><div className="top"><span className="serif"><Num n={i + 1} /> {s.name}</span><b className="serif" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></b></div>{!result.retake && <Bar pct={s.after} />}</summary>
+            <div className="sbody stack" style={{ gap: 8 }}><p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p><q>{s.quote}</q>{mastery(s)}</div></details>)}
+        </section>} />;
 }

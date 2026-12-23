@@ -1,8 +1,7 @@
 """Skill map, rubrics and the mastery update rule (see the design doc)."""
 
 # Active skill areas: prioritization, discovery, and interview performance.
-# Strategy, metrics, execution and communication from the design doc are added
-# here when they ship. Skills with the "int." prefix are only practised when the
+# Execution and communication from the design doc are added here when they ship. Skills with the "int." prefix are only practised when the
 # learner has an interview goal (see Tools._t_pick_next_activity).
 SKILLS = {
     "prio.tradeoffs": "Prioritization: trade-offs",
@@ -29,19 +28,32 @@ SKILLS = {
     "stk.listens_first": "Stakeholders: listening first",
     "stk.holds_with_evidence": "Stakeholders: holding a position with evidence",
     "stk.explicit_tradeoff": "Stakeholders: making the trade-off explicit",
+    "met.primary_metric": "Metrics: the metric that matters",
+    "met.guardrail": "Metrics: guardrail",
+    "met.proof_wrong": "Metrics: what would prove you wrong",
 }
 IN_SCOPE = list(SKILLS)
 INITIAL_MASTERY = 0.3
 
-SCENARIO_TYPES = ("prioritization", "interview", "mock_interview", "strategy", "prd", "critique", "pushback")
+SCENARIO_TYPES = ("prioritization", "interview", "mock_interview", "strategy", "prd", "critique", "pushback", "metrics")
 TYPE_BY_PREFIX = {"prio": "prioritization", "disc": "interview", "int": "mock_interview",
-                  "str": "strategy", "prd": "prd", "crit": "critique", "stk": "pushback"}
+                  "str": "strategy", "prd": "prd", "crit": "critique", "stk": "pushback", "met": "metrics"}
 # The chat tutor only knows how to run these three; the others have their own screens in the web app.
 CHAT_PREFIXES = ("prio", "disc", "int")
 CHAT_TYPES = ("mock_interview", "pushback")  # scenarios that are a back-and-forth recorded in the transcript
 MAX_PUSHBACK_REPLIES = 4
 INTERVIEW_PREFIX = "int."
 MOCK_KINDS = ("behavioral", "product_sense", "metrics", "strategy")
+# Kinds of company a mock can be written for. The keys are what the goal form saves; they name no real company.
+COMPANY_STYLES = {
+    "Big tech": "a very large technology company: structured questions, products at huge scale, trade-offs "
+                "argued with metrics, and work across many teams",
+    "Startup": "an early-stage startup: few people, little data and money, speed, and doing work outside the "
+               "job description",
+    "B2B enterprise": "a company selling software to large businesses: buyers who are not users, sales "
+                      "commitments, a few big accounts and long sales cycles",
+    "Consumer": "a consumer app company: many individual users, activation and retention, experiments and taste",
+}
 CRUNCH_DAYS = 14  # this close to the interview date, practise only interview skills
 
 # skill id -> (what a 5 looks like, what a 1 looks like)
@@ -129,6 +141,20 @@ RUBRICS["prd"] = {
     "prd.success_measure": (
         "A measurable result with a baseline or target and a date to check it",
         "No measure, or a vanity measure such as 'users like it'",
+    ),
+}
+RUBRICS["metrics"] = {
+    "met.primary_metric": (
+        "One metric that shows the user behaviour the change should move, with what is counted, for whom and over what time",
+        "Several metrics with none first, or a vanity count such as clicks or page views",
+    ),
+    "met.guardrail": (
+        "Names something this change could plausibly make worse and the level at which you would act",
+        "No guardrail, or one this change could not affect",
+    ),
+    "met.proof_wrong": (
+        "States in advance a result and a date that would count as failure, and what you would then do",
+        "Describes only success, so any result can be read as a win",
     ),
 }
 RUBRICS["critique"] = {

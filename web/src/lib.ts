@@ -30,15 +30,16 @@ export function plateaued(avgs: number[]): boolean {
 
 export type PlanDay = { date: Date; label: string; note: string; kind: "mock" | "skill" | "rest" | "review" | "day"; today: boolean; mock?: MockKind };
 
-/** Interview skills with a better home than a behavioral mock. */
-const MOCK_FOR: Record<string, MockKind> = { "int.product_sense": "product_sense" };
+/** Skills with a better home than a behavioral mock. */
+const MOCK_FOR: Record<string, MockKind> = {
+  "int.product_sense": "product_sense", "met.primary_metric": "metrics", "met.guardrail": "metrics", "met.proof_wrong": "metrics" };
 const SKILL_DROPS_AT = 80; // above this a skill is strong enough to leave out of the plan
 
 /** A countdown that follows the learner's scores. Due skills come first, then the weakest; skills already above
  * 80% drop out. Every third working day is a mock, rotating through the kinds tried least. A rest day follows
  * every three days, then a light review the day before and the interview itself. Each day says why it is there.
  * Deterministic from its inputs, and nothing is stored: it moves as the scores move. */
-export function buildPlan(interviewDate: string, skills: Skill[], mocks: Record<string, number>, now = new Date()): PlanDay[] {
+export function buildPlan(interviewDate: string, skills: Skill[], mocks: Record<string, number>, now = new Date(), days?: number[]): PlanDay[] {
   const today = startOfDay(now), end = parseDay(interviewDate);
   const total = Math.round((end.getTime() - today.getTime()) / DAY);
   const need = skills.filter((s) => s.mastery < SKILL_DROPS_AT);
@@ -51,14 +52,15 @@ export function buildPlan(interviewDate: string, skills: Skill[], mocks: Record<
     const date = new Date(today.getTime() + i * DAY), t = i === 0;
     if (i === total) { out.push({ date, label: "Interview day", note: "", kind: "day", today: t }); continue; }
     if (i === total - 1 && total > 1) { out.push({ date, label: "Light review", note: "no new material", kind: "review", today: t }); continue; }
-    if (i % 4 === 3) { out.push({ date, label: "Rest", note: "", kind: "rest", today: t }); continue; }
+    if (days && !days.includes((date.getDay() + 6) % 7)) { out.push({ date, label: "Rest", note: "not a practice day", kind: "rest", today: t }); continue; }
+    if (!days && i % 4 === 3) { out.push({ date, label: "Rest", note: "", kind: "rest", today: t }); continue; }
     if (work++ % 3 === 1 || !order.length) {
       const k = kinds[nextMock++ % kinds.length], tried = mocks[k.id] ?? 0;
-      out.push({ date, label: `Mock: ${k.label}`, note: tried === 0 ? "not tried yet" : weakest ? `weakest area: ${weakest.name.toLowerCase()}` : `tried ${tried} time${tried === 1 ? "" : "s"}`, kind: "mock", today: t, mock: k.id });
+      out.push({ date, label: `Mock: ${k.label}`, note: tried === 0 ? "not tried yet" : weakest && weakest.evidence > 0 ? `weakest area: ${weakest.name.toLowerCase()}` : `tried ${tried} time${tried === 1 ? "" : "s"}`, kind: "mock", today: t, mock: k.id });
     } else {
       const s = order[nextSkill % order.length], pass = Math.floor(nextSkill++ / order.length);
       const why = s.due ? "due now" : s.evidence === 0 ? "not practised yet" : "weakest first";
-      out.push({ date, label: s.name, note: pass > 0 ? `second pass · ${s.mastery}%` : `${s.mastery}% · ${why}`, kind: "skill", today: t, mock: MOCK_FOR[s.id] ?? "behavioral" });
+      out.push({ date, label: s.name, note: s.evidence === 0 ? "not practised yet" : pass > 0 ? `second pass · ${s.mastery}%` : `${s.mastery}% · ${why}`, kind: "skill", today: t, mock: MOCK_FOR[s.id] ?? "behavioral" });
     }
   }
   return out;
@@ -79,3 +81,16 @@ export function scoreHeadline(scores: { name: string; score: number }[]): string
   if (hi.score === lo.score) return `Even across all ${scores.length} skills.`;
   return `Strongest: ${shortSkill(hi.name)}. Work on: ${shortSkill(lo.name)}.`;
 }
+
+/** How many practice sessions fit between today and the interview on the chosen weekdays (Monday = 0). */
+export function sessionsBetween(interviewDate: string, days: number[], now = new Date()): number {
+  const today = startOfDay(now), total = Math.round((parseDay(interviewDate).getTime() - today.getTime()) / DAY);
+  let n = 0;
+  for (let i = 0; i < total; i++) if (days.includes((new Date(today.getTime() + i * DAY).getDay() + 6) % 7)) n++;
+  return n;
+}
+
+/** Why this skill: only a measured skill has a mastery figure to quote. */
+export const pickLine = (s: { evidence: number; due: boolean; mastery: number }) =>
+  s.evidence === 0 ? "You have not practised this yet, so it is a good place to begin."
+    : `${s.due ? "Due now, and your" : "Your"} lowest skill, at ${s.mastery}%.`;

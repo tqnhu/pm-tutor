@@ -48,7 +48,8 @@ MOCK_CHECK_SYSTEM = (
     "answered from the learner's own experience or reasoning without hidden information, "
     "(b) the private notes list concrete things a strong answer would contain, "
     "(c) the follow-ups probe deeper or challenge the answer rather than repeat the opening question, and "
-    "(d) the public part does not leak the private notes. "
+    "(d) the public part does not leak the private notes, and "
+    "(e) if a company_style is given, the setting and question fit that kind of company. "
     'JSON: {"verified": bool, "notes": str}'
 )
 REVIEW_SYSTEM = (
@@ -125,7 +126,7 @@ SCHEMAS = [
                 "role": {"type": "string"},
                 "interview_date": {"type": "string", "description": "YYYY-MM-DD"},
                 "level": {"type": "string"},
-                "company_style": {"type": "string"},
+                "company_style": {"type": "string", "description": "Big tech, Startup, B2B enterprise or Consumer"},
                 "clear": {"type": "boolean"},
             },
         },
@@ -227,6 +228,11 @@ SCHEMAS = [
 ]
 
 
+def wants_interview(goal) -> bool:
+    """A goal unlocks interview skills unless the learner chose general skills."""
+    return bool(goal) and goal.get("focus", "interview") != "general"
+
+
 class Tools:
     def __init__(self, store, llm, learner_id, session_id):
         self.store, self.llm = store, llm
@@ -293,16 +299,26 @@ class Tools:
             return None
         return (date.fromisoformat(goal["interview_date"]) - now().date()).days
 
-    def _t_set_goal(self, role="", interview_date="", level="", company_style="", clear=False):
+    def _t_set_goal(self, role="", interview_date="", level="", company_style="", clear=False,
+                    focus="interview", days=None, minutes=20):
         learner = self.store.get_learner(self.learner_id)
         if clear:
             learner["goal"] = None
             self.store.save_learner(self.learner_id, learner)
             return {"goal": None}
-        if not role.strip():
+        if focus not in ("interview", "general"):
+            raise ToolError("focus must be 'interview' or 'general'")
+        days = [0, 1, 2, 3, 4] if days is None else sorted(set(days))
+        if not days or any(d not in range(7) for d in days):
+            raise ToolError("days must be weekday numbers 0 (Monday) to 6 (Sunday), at least one")
+        if minutes not in (10, 20, 30):
+            raise ToolError("minutes must be 10, 20 or 30")
+        if focus == "general":
+            role, interview_date = role.strip() or "General skills", ""
+        elif not role.strip():
             raise ToolError("role is required, for example 'Senior PM, B2B SaaS'")
         goal = {"role": role.strip(), "level": level.strip(), "company_style": company_style.strip(),
-                "interview_date": ""}
+                "interview_date": "", "focus": focus, "days": days, "minutes": minutes}
         if interview_date:
             try:
                 d = date.fromisoformat(interview_date)
@@ -331,7 +347,7 @@ class Tools:
             if focus_type not in SCENARIO_TYPES:
                 raise ToolError(f"focus_type must be one of {SCENARIO_TYPES}")
             items = [kv for kv in items if TYPE_BY_PREFIX[kv[0].split(".")[0]] == focus_type]
-        elif learner["goal"] is None:
+        elif not wants_interview(learner["goal"]):
             items = [kv for kv in items if not is_int(kv[0])]   # no goal: skill-building only
         elif days is not None and 0 <= days <= CRUNCH_DAYS:
             items = [kv for kv in items if is_int(kv[0])]       # close to the date: interview skills only
@@ -384,7 +400,7 @@ class Tools:
         elif sc["type"] == "pushback":
             verdict = ask_json(self.llm, PUSHBACK_CHECK_SYSTEM, json.dumps(
                 {"public": sc["public"], "private": sc["private"]}))
-        elif sc["type"] in ("strategy", "prd", "critique"):
+        elif sc["type"] in ("strategy", "prd", "critique", "metrics"):
             verdict = None
             if sc["type"] == "strategy":  # strategy cases lean on numbers: multiply them out in a step of their own
                 nums = ask_json(self.llm, NUMBERS_SYSTEM, json.dumps(sc["public"]))
@@ -444,6 +460,7 @@ class Tools:
         else:
             system = INTERVIEWER_SYSTEM.format(private=json.dumps(sc["private"]))
             payload = {"role": pub.get("role"), "level": pub.get("level"), "kind": pub.get("kind"),
+                       "company_style": pub.get("company_style"),
                        "exchange_so_far": [{"interviewer": e["q"], "candidate": e["a"]} for e in transcript]}
         resp = self.llm.create(system=system, messages=[{"role": "user", "content": json.dumps(payload)}], max_tokens=200)
         follow = "".join(b["text"] for b in resp["content"] if b["type"] == "text").strip()

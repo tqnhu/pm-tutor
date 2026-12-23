@@ -17,12 +17,12 @@ def test_health():
 
 def test_skills_lists_all_with_groups():
     rows = client().get("/api/learners/a/skills").json()["skills"]
-    assert len(rows) == 24
+    assert len(rows) == 27
     assert {r["group"] for r in rows} == {"Prioritization", "Customer discovery", "Interview preparation", "Strategy",
-                                          "Writing a PRD", "Spot the flaw", "Stakeholders"}
+                                          "Writing a PRD", "Spot the flaw", "Stakeholders", "Metrics and success"}
     kinds = {r["id"].split(".")[0]: r["kind"] for r in rows}
     assert kinds == {"prio": "prioritization", "disc": "interview", "int": "mock", "str": "strategy",
-                     "prd": "prd", "crit": "critique", "stk": "pushback"}
+                     "prd": "prd", "crit": "critique", "stk": "pushback", "met": "metrics"}
     assert all(r["mastery"] == 30 for r in rows)
 
 
@@ -113,6 +113,7 @@ def test_submit_grades_applies_mastery_and_returns_before_after():
     out = r.json()
     assert out["answer_key"]["top3"] == ["a", "c", "e"]
     assert all(s["after"] > s["before"] == 30 for s in out["scores"])
+    assert all(s["first"] is True for s in out["scores"])  # the 30% was only a starting guess
     assert store.get_learner("a")["skills"][out["scores"][0]["skill"]]["evidence_count"] == 1
     # a second submit of the same case is refused
     again = c.post(f"/api/learners/a/practice/{case['scenario_id']}/submit", json={"answer": ans})
@@ -180,14 +181,12 @@ def test_ask_rejects_prioritization_cases_and_empty_questions():
 
 
 def test_case_made_on_one_instance_can_be_submitted_on_another_with_a_shared_store():
-    from tests.test_store import FakeRedis
-    from pm_tutor.store import RedisStore
-    shared = FakeRedis()
+    shared = MemoryStore()
     llm1 = FakeLLM(case_script())
-    one = TestClient(create_app(RedisStore(shared), lambda: llm1))
+    one = TestClient(create_app(shared, lambda: llm1))
     sid = one.post("/api/learners/a/practice/case").json()["scenario_id"]
     llm2 = FakeLLM([grade(["prio.tradeoffs", "prio.evidence_weighting", "prio.effort_estimation", "prio.saying_no"], "retention first")])
-    two = TestClient(create_app(RedisStore(shared), lambda: llm2))
+    two = TestClient(create_app(shared, lambda: llm2))
     r = two.post(f"/api/learners/a/practice/{sid}/submit", json={"answer": "Why: retention first because accounts could leave."})
     assert r.status_code == 200, r.text
     assert two.get("/api/learners/a/skills").json()["skills"][0]["mastery"] > 30
@@ -243,6 +242,36 @@ def test_goal_roundtrip_and_validation():
     assert c.delete("/api/learners/a/goal").json()["goal"] is None
 
 
+def test_removing_a_goal_keeps_scores_and_history():
+    c = client()
+    future = (now() + timedelta(days=21)).date().isoformat()
+    c.put("/api/learners/a/goal", json={"role": "Senior PM", "interview_date": future})
+    before = c.get("/api/learners/a/progress").json()["skills"]
+    out = c.delete("/api/learners/a/goal").json()
+    assert out["goal"] is None and out["days_left"] is None
+    after = c.get("/api/learners/a/progress").json()["skills"]
+    assert [(s["id"], s["mastery"], s["evidence"]) for s in after] == [(s["id"], s["mastery"], s["evidence"]) for s in before]
+    assert c.delete("/api/learners/a/goal").status_code == 200  # removing twice is harmless
+
+
+def test_goal_keeps_practice_days_minutes_and_general_focus():
+    c = client()
+    g = c.put("/api/learners/a/goal", json={"role": "Senior PM"}).json()["goal"]
+    assert g["focus"] == "interview" and g["days"] == [0, 1, 2, 3, 4] and g["minutes"] == 20
+    g = c.put("/api/learners/a/goal", json={"role": "Senior PM", "days": [6, 2, 2], "minutes": 30}).json()["goal"]
+    assert g["days"] == [2, 6] and g["minutes"] == 30
+    assert c.put("/api/learners/a/goal", json={"role": "PM", "days": []}).status_code == 422
+    assert c.put("/api/learners/a/goal", json={"role": "PM", "days": [7]}).status_code == 422
+    assert c.put("/api/learners/a/goal", json={"role": "PM", "minutes": 15}).status_code == 422
+    assert c.put("/api/learners/a/goal", json={"role": "PM", "focus": "other"}).status_code == 422
+    # general skills: no role needed, no interview date kept, and interview skills stay hidden
+    future = (now() + timedelta(days=21)).date().isoformat()
+    out = c.put("/api/learners/a/goal", json={"role": "", "focus": "general", "interview_date": future}).json()
+    assert out["goal"]["role"] == "General skills" and out["goal"]["interview_date"] == "" and out["days_left"] is None
+    today = c.get("/api/learners/a/today").json()
+    assert today["has_goal"] is False and not today["pick"]["interview_only"]
+
+
 def test_mock_interview_runs_five_answers_then_grades_and_lands_in_history():
     store = MemoryStore()
     llm = FakeLLM([text(json.dumps(MOCK)), text(json.dumps({"verified": True, "notes": "ok"}))])
@@ -275,6 +304,28 @@ def test_mock_interview_runs_five_answers_then_grades_and_lands_in_history():
     assert all("last_practiced" in r and "next_review" in r for r in prog["skills"])
 
 
+def test_mock_is_written_and_checked_for_the_company_style():
+    llm = FakeLLM([text(json.dumps(MOCK)), text(json.dumps({"verified": True, "notes": "ok"}))])
+    c = TestClient(create_app(MemoryStore(), lambda: llm))
+    c.put("/api/learners/a/goal", json={"role": "PM", "level": "Senior", "company_style": "Startup"})
+    start = c.post("/api/learners/a/mock?kind=behavioral").json()
+    writer, checker = llm.calls[0], llm.calls[1]
+    assert "Level: Senior" in writer["system"] and "early-stage startup" in writer["system"]
+    assert "company_style" in checker["messages"][0]["content"]
+    assert start["public"]["company_style"] == "Startup"
+    llm.script = [text("What did you give up?")]
+    c.post(f"/api/learners/a/mock/{start['scenario_id']}/answer", json={"answer": "I shipped a manual version first."})
+    assert "Startup" in llm.calls[-1]["messages"][0]["content"]
+
+
+def test_mock_without_a_company_style_says_so_and_stores_none():
+    llm = FakeLLM([text(json.dumps(MOCK)), text(json.dumps({"verified": True, "notes": "ok"}))])
+    c = TestClient(create_app(MemoryStore(), lambda: llm))
+    start = c.post("/api/learners/a/mock?kind=behavioral").json()
+    assert "Company style: not stated" in llm.calls[0]["system"]
+    assert "company_style" not in start["public"]
+
+
 def test_mock_rejects_unknown_kind_and_other_learners():
     c = client(lambda: FakeLLM([]))
     assert c.post("/api/learners/a/mock?kind=nonsense").status_code == 422
@@ -285,7 +336,7 @@ def test_progress_and_history_are_empty_for_a_new_learner():
     c = client()
     assert c.get("/api/learners/a/history").json() == {"sessions": []}
     p = c.get("/api/learners/a/progress").json()
-    assert p["sessions_30d"] == 0 and p["strongest"] is None and len(p["skills"]) == 24
+    assert p["sessions_30d"] == 0 and p["strongest"] is None and len(p["skills"]) == 27
 
 
 def test_sample_case_is_graded_once_signed_in_and_counts_as_a_session():

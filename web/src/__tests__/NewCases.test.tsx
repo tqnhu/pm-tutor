@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import Practice from "../screens/Practice";
 import Feedback from "../screens/Feedback";
 import Mock, { MockFeedback } from "../screens/Mock";
-import { prdAnswer, prdReady } from "../screens/Written";
+import { boxedAnswer, boxesReady, PRD_FIELDS } from "../screens/Written";
 import { fail, stubApi } from "../test-utils";
 import { mockScores } from "./fixtures";
 
@@ -13,9 +13,10 @@ const cases = {
   strategy: { ...base, type: "strategy", public: { title: "A free tier from a rival", context: "Churn is 2.1% a month.", question: "Do you respond, and how?" } },
   prd: { ...base, type: "prd", public: { title: "Reminders", request: "Customers keep asking for reminders.", context: "Three tickets mention missed deadlines." } },
   critique: { ...base, type: "critique", public: { title: "A checkout test", intro: "A team tested a new page.", artifact: "B won after 3 days, during a sale." } },
+  metrics: { ...base, type: "metrics", public: { title: "Reorder last meal", context: "18% of weekly users order twice.", change: "A one-tap reorder button ships next week." } },
 } as const;
 const scores = [{ skill: "str.recommendation", name: "Clear recommendation", score: 4, quote: "I would hold the price", reason: "Committed.", before: 30, after: 45, next_review_in_days: 6 }];
-const open = (kind: "strategy" | "prd" | "critique") => render(<Practice kind={kind} goProgress={() => {}} />);
+const open = (kind: "strategy" | "prd" | "critique" | "metrics") => render(<Practice kind={kind} goList={() => {}} />);
 
 describe("Strategy, PRD and spot-the-flaw cases", () => {
   beforeEach(() => localStorage.clear());
@@ -33,7 +34,7 @@ describe("Strategy, PRD and spot-the-flaw cases", () => {
   it("needs a few sentences before a strategy answer can be sent, and sends it as written", async () => {
     const calls = stubApi({ "POST /practice/case": cases.strategy, "POST /practice/c1/submit": { type: "strategy", feedback: "A firm recommendation.", scores, answer_key: { strong_points: ["Commits to one option"], pitfalls: ["Lists options only"] } } });
     open("strategy");
-    const submit = (await screen.findByRole("button", { name: "Submit for feedback" })) as HTMLButtonElement;
+    const submit = (await screen.findByRole("button", { name: "Submit answer" })) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
     const text = "I would hold the price and double down on the agency niche, because the churn is low.";
     await userEvent.type(screen.getByRole("textbox"), text);
@@ -52,17 +53,35 @@ describe("Strategy, PRD and spot-the-flaw cases", () => {
     await screen.findByRole("heading", { name: "Reminders" });
     expect(screen.getByText(/Customers keep asking for reminders/)).toBeTruthy();
     const boxes = ["Problem", "Goal and success measure", "Non-goals", "Proposed solution"].map((n) => screen.getByLabelText(n) as HTMLTextAreaElement);
-    const submit = screen.getByRole("button", { name: "Submit for feedback" }) as HTMLButtonElement;
+    const submit = screen.getByRole("button", { name: "Submit answer" }) as HTMLButtonElement;
     const fill = ["Agency leads miss deadlines.", "Cut missed deadlines by 20% in Q2.", "No SMS, no recurring rules.", "Email reminders a day before."];
     for (let i = 0; i < 3; i++) await userEvent.type(boxes[i], fill[i]);
     expect(submit.disabled).toBe(true); // the fourth box is still empty
-    expect(screen.getByText(/Fill all four boxes/)).toBeTruthy();
+    expect(screen.getByText(/3 of 4 boxes filled/)).toBeTruthy();
     await userEvent.type(boxes[3], fill[3]);
     expect(submit.disabled).toBe(false);
     await userEvent.click(submit);
     await screen.findByText("Problem first, good.");
     expect((calls.find((c) => c.path.endsWith("/submit"))!.body as { answer: string }).answer).toBe(
       "Problem:\nAgency leads miss deadlines.\n\nGoal and success measure:\nCut missed deadlines by 20% in Q2.\n\nNon-goals:\nNo SMS, no recurring rules.\n\nProposed solution:\nEmail reminders a day before.");
+  });
+
+  it("metrics: three boxes, all needed, joined in order into one answer", async () => {
+    const calls = stubApi({ "POST /practice/case": cases.metrics, "POST /practice/c1/submit": { type: "metrics", feedback: "A clear failure line.", scores, answer_key: { strong_points: ["Counts repeat orders"] } } });
+    open("metrics");
+    await screen.findByRole("heading", { name: "Reorder last meal" });
+    expect(screen.getByText(/one-tap reorder button/)).toBeTruthy();
+    const boxes = ["Primary metric", "Guardrail", "What would prove you wrong"].map((n) => screen.getByLabelText(n) as HTMLTextAreaElement);
+    const submit = screen.getByRole("button", { name: "Submit answer" }) as HTMLButtonElement;
+    const fill = ["Second orders per weekly user.", "Average order value stays above 23.", "No lift after four weeks."];
+    for (let i = 0; i < 2; i++) await userEvent.type(boxes[i], fill[i]);
+    expect(submit.disabled).toBe(true);
+    expect(screen.getByText(/2 of 3 boxes filled/)).toBeTruthy();
+    await userEvent.type(boxes[2], fill[2]);
+    await userEvent.click(submit);
+    await screen.findByText("A clear failure line.");
+    expect((calls.find((c) => c.path.endsWith("/submit"))!.body as { answer: string }).answer).toBe(
+      "Primary metric:\nSecond orders per weekly user.\n\nGuardrail:\nAverage order value stays above 23.\n\nWhat would prove you wrong:\nNo lift after four weeks.");
   });
 
   it("PRD draft survives a reload, box by box", async () => {
@@ -80,7 +99,7 @@ describe("Strategy, PRD and spot-the-flaw cases", () => {
     open("critique");
     expect(await screen.findByText("B won after 3 days, during a sale.")).toBeTruthy();
     await userEvent.type(screen.getByRole("textbox"), "The test is too short and ran during a sale, so the result may not hold.");
-    await userEvent.click(screen.getByRole("button", { name: "Submit for feedback" }));
+    await userEvent.click(screen.getByRole("button", { name: "Submit answer" }));
     expect(await screen.findByText("Ran during a sale")).toBeTruthy();
     expect(screen.getByText("Traffic was unusual")).toBeTruthy();
     expect(screen.getByText("Run two full weeks")).toBeTruthy();
@@ -106,23 +125,16 @@ describe("Strategy, PRD and spot-the-flaw cases", () => {
 
 describe("PRD helpers", () => {
   it("joins the four boxes with their headings", () => {
-    expect(prdAnswer(["a", " b ", "c", "d"])).toBe("Problem:\na\n\nGoal and success measure:\nb\n\nNon-goals:\nc\n\nProposed solution:\nd");
-    expect(prdAnswer([])).toContain("Non-goals:\n\n");
+    expect(boxedAnswer(PRD_FIELDS, ["a", " b ", "c", "d"])).toBe("Problem:\na\n\nGoal and success measure:\nb\n\nNon-goals:\nc\n\nProposed solution:\nd");
+    expect(boxedAnswer(PRD_FIELDS, [])).toContain("Non-goals:\n\n");
   });
   it("is ready only when every box has some substance", () => {
-    expect(prdReady(["aaaaaaaaaa", "bbbbbbbbbb", "cccccccccc", "dddddddddd"])).toBe(true);
-    expect(prdReady(["aaaaaaaaaa", "bbbbbbbbbb", "cccccccccc", "short"])).toBe(false);
-    expect(prdReady([])).toBe(false);
+    expect(boxesReady(PRD_FIELDS, ["aaaaaaaaaa", "bbbbbbbbbb", "cccccccccc", "dddddddddd"])).toBe(true);
+    expect(boxesReady(PRD_FIELDS, ["aaaaaaaaaa", "bbbbbbbbbb", "cccccccccc", "short"])).toBe(false);
+    expect(boxesReady(PRD_FIELDS, [])).toBe(false);
   });
 });
 
-describe("Feedback for the new types", () => {
-  it("labels the steps for the case type", () => {
-    render(<Feedback result={{ type: "critique", feedback: "ok", scores, answer_key: { flaws: [], fix_ideas: [] } }} items={[]} onNext={() => {}} onDone={() => {}} />);
-    expect(screen.getByText("3 · Get feedback")).toBeTruthy();
-    expect(screen.getByText("Find the flaws")).toBeTruthy();
-  });
-});
 
 describe("Stakeholder pushback", () => {
   beforeEach(() => localStorage.clear());
@@ -157,17 +169,21 @@ describe("Stakeholder pushback", () => {
     await userEvent.click(screen.getByRole("button", { name: "Get my feedback" }));
     expect(await screen.findByText("You listened first.")).toBeTruthy();
     expect(screen.getByText("1 of 4 replies sent")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Another one" }));
+    await userEvent.click(screen.getByRole("button", { name: "Another case" }));
     expect(onAgain).toHaveBeenCalled();
     expect(onExit).not.toHaveBeenCalled();
     expect(localStorage.getItem("pm-tutor.pushback.me")).toBeNull();
   });
 
-  it("Done for today leaves instead of starting another", async () => {
-    const onDone = vi.fn();
+  it("Coach opens the coach instead of leaving or starting another", async () => {
+    const onDone = vi.fn(), heard = vi.fn();
+    window.addEventListener("coach:open", heard);
     render(<MockFeedback r={{ kind: "pushback", feedback: "ok", transcript: [{ q: "q", a: "a" }], scores: mockScores }} onDone={onDone} />);
-    await userEvent.click(screen.getByRole("button", { name: "Done for today" }));
-    expect(onDone).toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Ask the coach" }));
+    window.removeEventListener("coach:open", heard);
+    expect(heard).toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Next review/)).toBeNull();
   });
 
   it("picks up a saved exercise after a reload without writing a new one", async () => {
@@ -182,5 +198,16 @@ describe("Stakeholder pushback", () => {
     stubApi({ "POST /pushback": fail(502, "Could not write a sound exercise just now. Try again in a moment.") });
     render(<Mock kind="pushback" onExit={() => {}} />);
     expect((await screen.findByRole("alert")).textContent).toContain("sound exercise");
+  });
+});
+
+describe("Practice list tags", () => {
+  it("marks a case in progress with its clock time beside the name", async () => {
+    const { default: PracticeHome } = await import("../screens/PracticeHome");
+    stubApi({ "GET /learners/me/today": { pick: null, due: [{ kind: "prioritization" }], has_goal: true } });
+    localStorage.setItem("pm-tutor.practice.me.strategy", JSON.stringify({ case: { id: "c", type: "strategy", public: {} }, picks: [], why: "", startedAt: 1, elapsed: 370, chat: [], left: 5, summarising: false }));
+    render(<PracticeHome onPick={() => {}} />);
+    expect(await screen.findByText(/6:10/)).toBeTruthy();
+    expect(await screen.findByText("Due")).toBeTruthy();
   });
 });

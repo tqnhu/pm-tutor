@@ -2,7 +2,7 @@
 
   uvicorn pm_tutor.api:app --reload          # from backend/
 
-Env: PM_TUTOR_STORE=memory|firestore|redis (default memory), GOOGLE_CLOUD_PROJECT,
+Env: PM_TUTOR_STORE=memory|firestore (default memory), GOOGLE_CLOUD_PROJECT,
 PM_TUTOR_BQ_TABLE (copy events to BigQuery), PM_TUTOR_WEB_DIR (serve the built web app),
 FIREBASE_PROJECT_ID (require a Google sign-in token; the learner id in the URL must be the token's uid.
 Unset means no login, for local runs).
@@ -13,28 +13,32 @@ import os
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from . import work
 from .analytics import maybe_wrap
 from .coach import CoachError, ask_coach, thread as coach_thread
 from .practice import KINDS, MAX_ATTEMPTS, PracticeError, ask, mock_answer, mock_finish, new_case, new_mock, new_pushback, retake, submit, submit_sample
 from .skills import CRUNCH_DAYS, IN_SCOPE, INTERVIEW_PREFIX, SKILLS
-from .tools import ToolError
-from .store import FirestoreStore, MemoryStore, RedisStore
+from .tools import ToolError, wants_interview
+from .store import FirestoreStore, MemoryStore
 
 GROUPS = {"prio": "Prioritization", "disc": "Customer discovery", "int": "Interview preparation",
-          "str": "Strategy", "prd": "Writing a PRD", "crit": "Spot the flaw", "stk": "Stakeholders"}
+          "str": "Strategy", "prd": "Writing a PRD", "crit": "Spot the flaw", "stk": "Stakeholders",
+          "met": "Metrics and success"}
 # Which Practice case type trains each skill group ("mock" skills are trained in Interview prep).
 KIND_BY_PREFIX = {"prio": "prioritization", "disc": "interview", "int": "mock", "str": "strategy",
-                  "prd": "prd", "crit": "critique", "stk": "pushback"}
+                  "prd": "prd", "crit": "critique", "stk": "pushback", "met": "metrics"}
+
+
+SLOTS = (*KINDS, "pushback", "mock")
 
 
 def make_store():
     kind = os.environ.get("PM_TUTOR_STORE", "memory")
     if kind == "firestore":
         store = FirestoreStore(os.environ.get("GOOGLE_CLOUD_PROJECT"))
-    elif kind == "redis":
-        store = RedisStore()
     else:
         store = MemoryStore()
     return maybe_wrap(store)
@@ -95,11 +99,26 @@ class AnswerIn(BaseModel):
     answer: str
 
 
+class ReplyIn(AnswerIn):
+    turn: int | None = None
+
+
+class DraftIn(BaseModel):
+    sid: str
+    base: int = 0       # the version this draft was made on top of
+    writer: str = ""    # which device, so it can recognise its own save if the reply was lost
+    draft: dict
+    meta: dict | None = None
+
+
 class GoalIn(BaseModel):
     role: str
     level: str = ""
     interview_date: str = ""
     company_style: str = ""
+    focus: str = "interview"          # "interview" or "general"
+    days: list[int] = [0, 1, 2, 3, 4]  # practice weekdays, Monday = 0
+    minutes: int = 20                  # minutes a day: 10, 20 or 30
 
 
 def firebase_verifier(project_id: str):
@@ -119,7 +138,6 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
     async def model_errors(request, exc):
         """Turn a failed model call into a readable message instead of a bare 500."""
         import logging
-        from fastapi.responses import JSONResponse
         logging.getLogger("pm_tutor").exception("unhandled error")
         text = str(exc)
         if any(k in text for k in ("RESOURCE_EXHAUSTED", "429", "402", "credits", "quota")):
@@ -176,7 +194,7 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
     def today(lid: str):
         learner = app.state.store.get_learner(lid)
         rows = skill_rows(learner)
-        has_goal = bool(learner.get("goal"))
+        has_goal = wants_interview(learner.get("goal"))
         pool = [r for r in rows if has_goal or not r["interview_only"]]
         pick = min(pool, key=lambda r: r["mastery"])
         return {"pick": pick, "due": [r for r in rows if r["due"]], "has_goal": has_goal}
@@ -320,7 +338,8 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
     @app.put("/api/learners/{lid}/goal", dependencies=[Depends(guard)])
     def put_goal(lid: str, body: GoalIn):
         try:
-            goal_tools(lid)._t_set_goal(body.role, body.interview_date, body.level, body.company_style)
+            goal_tools(lid)._t_set_goal(body.role, body.interview_date, body.level, body.company_style,
+                                        focus=body.focus, days=body.days, minutes=body.minutes)
         except ToolError as e:
             raise HTTPException(422, str(e))
         return get_goal(lid)
@@ -338,9 +357,9 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
             raise HTTPException(e.status, e.message)
 
     @app.post("/api/learners/{lid}/mock/{sid}/answer", dependencies=[Depends(guard)])
-    def mock_reply(lid: str, sid: str, body: AnswerIn):
+    def mock_reply(lid: str, sid: str, body: ReplyIn):
         try:
-            return mock_answer(tools_for(lid), app.state.store, lid, sid, body.answer)
+            return mock_answer(tools_for(lid), app.state.store, lid, sid, body.answer, body.turn)
         except PracticeError as e:
             raise HTTPException(e.status, e.message)
 
@@ -357,6 +376,29 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
             return new_pushback(tools_for(lid), llm())
         except PracticeError as e:
             raise HTTPException(e.status, e.message)
+
+    @app.get("/api/learners/{lid}/work", dependencies=[Depends(guard)])
+    def work_list(lid: str):
+        return {"items": work.listing(app.state.store, lid)}
+
+    @app.put("/api/learners/{lid}/work/{slot}", dependencies=[Depends(guard)])
+    def work_save(lid: str, slot: str, body: DraftIn):
+        if slot not in SLOTS:
+            raise HTTPException(404, "no such kind of work")
+        try:
+            return {"version": work.save(app.state.store, lid, slot, body.sid, body.base, body.draft,
+                                         body.writer, body.meta)}
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+        except work.Conflict as e:
+            return JSONResponse({"detail": str(e), "work": e.work}, status_code=409)
+
+    @app.delete("/api/learners/{lid}/work/{slot}", dependencies=[Depends(guard)])
+    def work_discard(lid: str, slot: str, sid: str):
+        if slot not in SLOTS:
+            raise HTTPException(404, "no such kind of work")
+        work.clear(app.state.store, lid, sid, slot)
+        return {"ok": True}
 
     @app.post("/api/learners/{lid}/end", dependencies=[Depends(guard)])
     def end(lid: str):

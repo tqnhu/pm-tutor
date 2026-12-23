@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Mock, { Marked, MockFeedback, ranges } from "../screens/Mock";
 import { fail, stubApi } from "../test-utils";
+import { setScreen } from "../test-screen";
 import { answers, mockScores, questions } from "./fixtures";
 
 describe("ranges (where each score's quote sits in an answer)", () => {
@@ -33,6 +34,7 @@ describe("Marked", () => {
 describe("MockFeedback", () => {
   const result = { kind: "behavioral" as const, feedback: "Clear decision. Add the result.", transcript: [{ q: questions[0], a: answers[0] }, { q: questions[1], a: answers[1] }], scores: mockScores };
   it("shows every score with its quote, the marked answers and the weakest skill", () => {
+    setScreen("desktop"); // a card per score
     const onDone = vi.fn();
     const { container } = render(<MockFeedback r={result} onDone={onDone} />);
     expect(screen.getByText("Clear decision. Add the result.")).toBeTruthy();
@@ -40,7 +42,34 @@ describe("MockFeedback", () => {
     expect(screen.getByLabelText("Concrete specifics").textContent).toContain("Mastery 30%");
     expect(container.querySelectorAll("mark")).toHaveLength(2); // one quote sits in each answer
     expect(screen.getByLabelText("Next step").textContent).toContain("Concrete specifics is your weakest skill");
-    expect(screen.getByText("2 of 5 answers sent")).toBeTruthy();
+    expect(screen.getByText("Behavioral · 2 answers")).toBeTruthy();
+  });
+});
+
+describe("MockFeedback layout", () => {
+  it("shows the scores overview, folds the answers, and offers Ask the coach and Another mock", async () => {
+    const calls: string[] = [];
+    const r = { kind: "behavioral" as const, feedback: "ok", transcript: [{ q: "q1", a: "first answer" }, { q: "q2", a: "second answer" }], scores: mockScores };
+    render(<MockFeedback r={r} onDone={() => calls.push("done")} onAgain={() => calls.push("again")} />);
+    expect(screen.getByRole("region", { name: "Your scores" })).toBeTruthy();
+    expect(document.querySelectorAll(".answerfold details").length).toBe(2);
+    await userEvent.click(screen.getByRole("button", { name: "Back to interview" }));
+    expect(calls).toContain("done");
+    await userEvent.click(screen.getByRole("button", { name: "Another mock" }));
+    await userEvent.click(screen.getByRole("button", { name: "← Interview prep" }));
+    expect(calls).toEqual(["done", "again", "done"]);
+    expect(screen.getByRole("button", { name: "Ask the coach" })).toBeTruthy();
+  });
+});
+
+describe("MockFeedback first answers", () => {
+  it("says First graded answer instead of quoting the 30% starting guess", () => {
+    setScreen("desktop");
+    const r = { kind: "behavioral" as const, feedback: "ok", transcript: [{ q: "q", a: "a" }], scores: [{ ...mockScores[0], first: true }, mockScores[1]] };
+    render(<MockFeedback r={r} onDone={() => {}} />);
+    expect(screen.getByLabelText("Answer structure").textContent).toContain("First graded answer");
+    expect(screen.getByLabelText("Answer structure").textContent).not.toContain("Mastery 30%");
+    expect(screen.getByLabelText("Concrete specifics").textContent).toContain("Mastery 30%");
   });
 });
 
@@ -61,11 +90,11 @@ describe("Mock interview flow", () => {
     const onExit = vi.fn();
     render(<Mock kind="behavioral" onExit={onExit} />);
     expect(await screen.findByText(questions[0])).toBeTruthy();
-    expect(screen.getByText("Answer 1 of 5")).toBeTruthy();
+    expect(screen.getByText("Question 1 of 5")).toBeTruthy();
     for (let i = 0; i < 5; i++) {
       await userEvent.type(screen.getByRole("textbox"), answers[i]);
       await userEvent.click(screen.getByRole("button", { name: "Send answer" }));
-      if (i < 4) await screen.findByText(`Answer ${i + 2} of 5`); else await screen.findByRole("button", { name: "Get my feedback" });
+      if (i < 4) await screen.findByText(`Question ${i + 2} of 5`); else await screen.findByRole("button", { name: "Get my feedback" });
     }
     expect(screen.getByText("All 5 answered")).toBeTruthy();
     expect(screen.queryByRole("textbox")).toBeNull();
@@ -74,7 +103,7 @@ describe("Mock interview flow", () => {
     await userEvent.click(screen.getByRole("button", { name: "Get my feedback" }));
     expect(await screen.findByRole("heading", { level: 1, name: /^(Strongest: .+\. Work on: .+\.|Even across all \d+ skills\.)$/ })).toBeTruthy();
     expect(localStorage.getItem("pm-tutor.mock.me")).toBeNull(); // graded, so nothing left to resume
-    await userEvent.click(screen.getByRole("button", { name: "Back to interview prep" }));
+    await userEvent.click(screen.getByRole("button", { name: "← Interview prep" }));
     expect(onExit).toHaveBeenCalled();
   });
 
@@ -82,7 +111,7 @@ describe("Mock interview flow", () => {
     const calls = stubApi(routes());
     localStorage.setItem("pm-tutor.mock.me", JSON.stringify({ sid: "m1", kind: "behavioral", role: "Senior PM", setting: "S.", turns: [{ q: questions[0], a: answers[0] }], pending: questions[1], done: false }));
     render(<Mock kind="behavioral" onExit={() => {}} />);
-    expect(await screen.findByText("Answer 2 of 5")).toBeTruthy();
+    expect(await screen.findByText("Question 2 of 5")).toBeTruthy();
     expect(screen.getByText(answers[0])).toBeTruthy();
     expect(calls.filter((c) => c.path.includes("/mock?"))).toHaveLength(0);
   });
@@ -111,6 +140,6 @@ describe("Mock interview flow", () => {
     await userEvent.click(screen.getByRole("button", { name: "Send answer" }));
     expect((await screen.findByRole("alert")).textContent).toBe("The interviewer did not reply");
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("My answer");
-    await waitFor(() => expect(screen.getByText("Answer 1 of 5")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Question 1 of 5")).toBeTruthy());
   });
 });

@@ -1,7 +1,8 @@
 """Fill the case pool ahead of time, so starting a practice needs no model call.
 
     cd backend
-    PM_TUTOR_STORE=redis LLM_BACKEND=gemini GEMINI_API_KEY=... python -m pm_tutor.pool --target 10 --pause 4.5
+    PM_TUTOR_STORE=firestore GOOGLE_CLOUD_PROJECT=... LLM_BACKEND=gemini GEMINI_API_KEY=... python -m pm_tutor.pool --target 10 --pause 4.5
+    ... --kind strategy --kind prd        (only some case types; default is every pooled type)
 
 Each missing case is written and verified exactly as a live one is. On the Gemini free tier
 (15 requests a minute) use --pause 4.5. Run it before launch and then on a schedule.
@@ -10,7 +11,7 @@ import argparse
 import logging
 import time
 
-from .practice import PracticeError, add_to_pool, write_case
+from .practice import POOLED_KINDS, PracticeError, add_to_pool, write_case
 from .skills import RUBRICS
 
 log = logging.getLogger(__name__)
@@ -33,6 +34,10 @@ def fill(store, llm, target=10, kind="prioritization", difficulties=DIFFICULTIES
             except PracticeError as e:
                 say(f"{kind}/{d}: {e.message}")
                 new = None
+            except Exception as e:  # the model service being busy or over its rate limit: wait, then carry on
+                say(f"{kind}/{d}: {type(e).__name__}, waiting before the next try")
+                time.sleep(max(pause, 30.0))
+                new = None
             if new:
                 added[d] += 1
                 say(f"{kind}/{d}: added {added[d]} ({store.pool_count(kind, d)}/{target})")
@@ -43,15 +48,21 @@ def fill(store, llm, target=10, kind="prioritization", difficulties=DIFFICULTIES
     return added
 
 
+def fill_all(store, llm, target=10, kinds=POOLED_KINDS, difficulties=DIFFICULTIES, pause=0.0, say=print) -> dict:
+    """fill() for every pooled case type. Returns {kind: {difficulty: added}}."""
+    return {k: fill(store, llm, target, k, difficulties, pause, say) for k in kinds}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--target", type=int, default=10, help="verified cases wanted per difficulty")
     ap.add_argument("--pause", type=float, default=0.0, help="seconds to wait between cases")
+    ap.add_argument("--kind", choices=POOLED_KINDS, action="append", help="only this case type (repeatable); default all")
     ap.add_argument("--difficulty", choices=DIFFICULTIES, action="append", help="only this difficulty (repeatable)")
     args = ap.parse_args()
     from .api import make_store
     from .llm import make_llm
-    result = fill(make_store(), make_llm(), args.target, difficulties=tuple(args.difficulty or DIFFICULTIES), pause=args.pause)
+    result = fill_all(make_store(), make_llm(), args.target, tuple(args.kind or POOLED_KINDS), tuple(args.difficulty or DIFFICULTIES), args.pause)
     print("added:", result)
 
 

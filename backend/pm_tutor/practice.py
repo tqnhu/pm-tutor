@@ -7,13 +7,15 @@ the mastery update."""
 import json
 import logging
 
+from . import work
 from .llm import ask_json
-from .skills import CHAT_TYPES, MAX_MOCK_ANSWERS, MAX_PUSHBACK_REPLIES, MOCK_KINDS, RUBRICS, SKILLS, review_days
+from .skills import CHAT_TYPES, COMPANY_STYLES, MAX_MOCK_ANSWERS, MAX_PUSHBACK_REPLIES, MOCK_KINDS, RUBRICS, SKILLS, review_days
 from .store import now
 from .tools import ToolError, Tools
 
 MAX_ANSWER_CHARS = 4000
-POOLED_KINDS = ("prioritization",)  # kinds served from the pool of verified cases
+POOLED_KINDS = ("prioritization", "interview", "strategy", "prd", "critique", "metrics")  # kinds served from the pool of verified cases
+# Mock interviews and pushback are not pooled: a mock is written for the learner's goal role.
 POOL_VERSION = 1  # bump when the case prompt changes, so old pooled cases can be told apart
 log = logging.getLogger(__name__)
 ITEMS = 6
@@ -75,6 +77,16 @@ CRITIQUE_SYSTEM = (
     "public part. Difficulty: {difficulty}. Skills being practised: {skills}.\n"
     'JSON: {{"title": str, "intro": str, "artifact": str, "flaws": [{{"flaw": str, "why": str}}], "fix_ideas": [str]}}'
 )
+METRICS_SYSTEM = (
+    "You write one 'metrics and success cases' exercise for a product manager learning on the job. A realistic product "
+    "and one change that is about to ship. The learner picks one primary metric, one guardrail metric and says what "
+    "result would prove them wrong. 'context' describes the product and gives a few current numbers to use as baselines. "
+    "'change' says what is shipping and why the team believes in it. The case must have a tempting vanity metric and a "
+    "real way the change could do harm. 'strong_points' (3 to 5) say what a strong answer to this case contains, "
+    "'pitfalls' (2 to 4) are tempting weak choices. Do not name the right metric or the risk in the public part. "
+    "Difficulty: {difficulty}. Skills being practised: {skills}.\n"
+    'JSON: {{"title": str, "context": str, "change": str, "strong_points": [str], "pitfalls": [str]}}'
+)
 PUSHBACK_SYSTEM = (
     "You write one stakeholder-pushback exercise for a product manager learning on the job. A stakeholder (sales, "
     "engineering, support, an executive) objects to a decision the learner made. 'situation' is one or two sentences "
@@ -85,7 +97,7 @@ PUSHBACK_SYSTEM = (
     '"opening_message": str, "private": str}}'
 )
 KINDS = {"prioritization": "prioritization", "interview": "interview", "strategy": "strategy", "prd": "prd",
-         "critique": "critique"}
+         "critique": "critique", "metrics": "metrics"}
 
 
 class PracticeError(Exception):
@@ -149,6 +161,7 @@ _CASES = {
     "strategy": (STRATEGY_SYSTEM, _clean_text_case(("title", "context", "question"), ("strong_points", "pitfalls"))),
     "prd": (PRD_SYSTEM, _clean_text_case(("title", "request", "context"), ("strong_points", "pitfalls"))),
     "critique": (CRITIQUE_SYSTEM, _clean_text_case(("title", "intro", "artifact"), ("flaws", "fix_ideas"))),
+    "metrics": (METRICS_SYSTEM, _clean_text_case(("title", "context", "change"), ("strong_points", "pitfalls"))),
 }
 
 
@@ -161,13 +174,12 @@ def new_case(tools: Tools, llm, kind: str = "prioritization") -> dict:
         act = tools._t_pick_next_activity(focus_type=kind)
     except ToolError as e:
         raise PracticeError(409, str(e))
-    if kind in POOLED_KINDS:
-        hit = _from_pool(tools, act, kind)
-        if hit:
-            return hit
-    out = write_case(tools, llm, kind, act)
-    if kind in POOLED_KINDS:
-        add_to_pool(tools, out["scenario_id"], act, seen_by=tools.learner_id)
+    out = _from_pool(tools, act, kind) if kind in POOLED_KINDS else None
+    if not out:
+        out = write_case(tools, llm, kind, act)
+        if kind in POOLED_KINDS:
+            add_to_pool(tools, out["scenario_id"], act, seen_by=tools.learner_id)
+    out["version"] = work.start(tools.store, tools.learner_id, out["scenario_id"], out)
     return out
 
 
@@ -302,9 +314,11 @@ def retake(tools: Tools, store, lid: str, grade_id: str) -> dict:
     clone = {k: v for k, v in sc.items() if k not in drop}
     clone.update(transcript=[], root_scenario_id=root_id, retake_of=grade_id, learner_id=lid, created_at=now(), verified=True)
     sid = store.create_scenario(clone)
-    return {"scenario_id": sid, "type": sc["type"], "focus_skill": sc["skills"][0], "difficulty": "retake",
-            "public": sc["public"], "retake": {"of": grade_id, "attempt_no": len(attempts) + 1,
-                                               "title": sc["public"].get("title", "")}}
+    out = {"scenario_id": sid, "type": sc["type"], "focus_skill": sc["skills"][0], "difficulty": "retake",
+           "public": sc["public"], "retake": {"of": grade_id, "attempt_no": len(attempts) + 1,
+                                              "title": sc["public"].get("title", "")}}
+    out["version"] = work.start(store, lid, sid, out)
+    return out
 
 
 def _owned(store, lid, scenario_id, kind=None) -> dict:
@@ -350,6 +364,7 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
         raise PracticeError(409, f"You have retaken this case {MAX_ATTEMPTS - 1} times. Try a new case to keep learning.")
     learner = store.get_learner(lid)
     before = {k: round(v["mastery"] * 100) for k, v in learner["skills"].items()}
+    first = {k: v.get("evidence_count", 0) == 0 for k, v in learner["skills"].items()}  # no graded answer yet: the 30% is only a starting guess
     graded = tools.call("grade_answer", {"scenario_id": scenario_id, "learner_answer": answer})
     if "error" in graded:
         raise PracticeError(502, "Grading did not pass its checks. Your answer is kept, so try submitting again.")
@@ -362,6 +377,7 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
         if "error" in applied:
             raise PracticeError(500, applied["error"])
     store.update_scenario(scenario_id, graded=True, answer=answer)
+    work.clear(store, lid, scenario_id, work.slot_of(sc))
     entry = _entry(len(attempts) + 1, graded["grade_id"], scenario_id, graded["scores"])
     store.update_scenario(root_id or scenario_id, attempts=[*attempts, entry])
     if root_id:
@@ -371,14 +387,14 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
         answer_key = {"underlying_problem": key["underlying_problem"], "stated_request": key.get("stated_request", "")}
     elif sc["type"] == "prioritization":
         answer_key = {"top3": key["top3"], "rationale": key.get("rationale", "")}
-    else:  # strategy, prd, critique: the private lists, shown once the answer is graded
+    else:  # strategy, prd, critique, metrics: the private lists, shown once the answer is graded
         answer_key = dict(key)
     out = {
         "type": sc["type"],
         "feedback": graded["feedback"],
         "scores": [{"skill": s["skill"], "name": _name(s["skill"]),
                     "score": s["score"], "quote": s["quote"], "reason": s["reason"],
-                    "before": before[s["skill"]], "after": round(applied["mastery"][s["skill"]] * 100),
+                    "before": before[s["skill"]], "first": first[s["skill"]], "after": round(applied["mastery"][s["skill"]] * 100),
                     "next_review_in_days": applied["next_review_in_days"][s["skill"]]}
                    for s in graded["scores"]],
         "answer_key": answer_key,
@@ -392,9 +408,10 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
 
 MOCK_SYSTEM = (
     "You write one mock product-management job interview for a learner. Kind: {kind}. Role: {role}. "
-    "Difficulty: {difficulty}. The interviewer asks {n} questions in total; you write only the opening "
+    "Level: {level}. Company style: {style}. Difficulty: {difficulty}. The interviewer asks {n} questions in total; you write only the opening "
     "question, which must be answerable from the learner's own experience or reasoning, with no hidden "
     "information. 'setting' is one or two sentences describing the company and who is interviewing. "
+    "The company is invented and fits the company style, and so do the question and what counts as a strong answer. "
     "'private' is for the interviewer only: concrete things a strong answer would contain, and three "
     "follow-up ideas that probe deeper or challenge the answer.\n"
     'JSON: {{"setting": str, "opening_question": str, "private": str}}'
@@ -409,18 +426,23 @@ def new_mock(tools: Tools, llm, kind: str) -> dict:
     goal = learner.get("goal") or {}
     role = (goal.get("role") or "Product manager").strip()
     level = (goal.get("level") or "").strip()
+    style = (goal.get("company_style") or "").strip()[:80]
     mastery = min(learner["skills"][k]["mastery"] for k in RUBRICS["mock_interview"])
     difficulty = "easy" if mastery < 0.4 else "medium" if mastery < 0.7 else "hard"
     notes = ""
     for _ in range(2):
         prompt = "Write the interview." + (f" Your previous attempt failed review: {notes}. Fix that." if notes else "")
         try:
-            raw = ask_json(llm, MOCK_SYSTEM.format(kind=kind, role=role, difficulty=difficulty, n=MAX_MOCK_ANSWERS),
+            raw = ask_json(llm, MOCK_SYSTEM.format(kind=kind, role=role, level=level or "not stated",
+                                                  style=COMPANY_STYLES.get(style, style) or "not stated",
+                                                  difficulty=difficulty, n=MAX_MOCK_ANSWERS),
                            prompt, max_tokens=1500)
             if not all(str(raw.get(f, "")).strip() for f in ("setting", "opening_question", "private")):
                 raise ValueError("setting, opening_question and private are all required")
             public = {"kind": kind, "role": role, "level": level, "setting": str(raw["setting"]).strip(),
                       "opening_question": str(raw["opening_question"]).strip()}
+            if style:
+                public["company_style"] = style
             made = tools.call("create_scenario", {"type": "mock_interview", "skills": list(RUBRICS["mock_interview"]),
                                                   "public": public, "private": {"notes": str(raw["private"]).strip()}})
             if "error" in made:
@@ -430,18 +452,23 @@ def new_mock(tools: Tools, llm, kind: str) -> dict:
             continue
         verdict = tools.call("verify_scenario", {"scenario_id": made["scenario_id"]})
         if verdict.get("verified"):
-            return {"scenario_id": made["scenario_id"], "public": public, "answers_left": MAX_MOCK_ANSWERS}
+            return {"scenario_id": made["scenario_id"], "public": public, "answers_left": MAX_MOCK_ANSWERS,
+                    "version": work.start(tools.store, tools.learner_id, made["scenario_id"])}
         notes = verdict.get("notes") or verdict.get("error") or "not verified"
     raise PracticeError(502, "Could not write a sound interview just now. Try again in a moment.")
 
 
-def mock_answer(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict:
+def mock_answer(tools: Tools, store, lid: str, scenario_id: str, answer: str, turn: int | None = None) -> dict:
+    """`turn` is how many replies the device had seen. If another device has sent one since, refuse, so an
+    answer is never filed under a question its writer did not see."""
     answer = answer.strip()
     if not answer:
         raise PracticeError(422, "Write your answer first.")
     if len(answer) > MAX_ANSWER_CHARS:
         raise PracticeError(422, f"Keep the answer under {MAX_ANSWER_CHARS} characters.")
-    _owned(store, lid, scenario_id, CHAT_TYPES)
+    sc = _owned(store, lid, scenario_id, CHAT_TYPES)
+    if turn is not None and turn != len(sc["transcript"]):
+        raise PracticeError(409, "This conversation moved on on another device.")
     out = tools.call("interviewer_reply", {"scenario_id": scenario_id, "answer": answer})
     if "error" in out:
         raise PracticeError(409 if "over" in out["error"] else 502, out["error"])
@@ -455,6 +482,7 @@ def mock_finish(tools: Tools, store, lid: str, scenario_id: str) -> dict:
     if len(sc["transcript"]) < need:
         raise PracticeError(409, f"Answer all {need} messages first.")
     before = {k: round(v["mastery"] * 100) for k, v in store.get_learner(lid)["skills"].items()}
+    first = {k: v.get("evidence_count", 0) == 0 for k, v in store.get_learner(lid)["skills"].items()}
     graded = tools.call("grade_answer", {"scenario_id": scenario_id, "learner_answer": ""})
     if "error" in graded:
         raise PracticeError(502, "Grading did not pass its checks. Your answers are kept, so try again.")
@@ -462,11 +490,12 @@ def mock_finish(tools: Tools, store, lid: str, scenario_id: str) -> dict:
     if "error" in applied:
         raise PracticeError(500, applied["error"])
     store.update_scenario(scenario_id, graded=True)
+    work.clear(store, lid, scenario_id, work.slot_of(sc))
     return {
         "type": sc["type"], "kind": sc["public"]["kind"], "feedback": graded["feedback"],
         "transcript": [{"q": e["q"], "a": e["a"]} for e in sc["transcript"]],
         "scores": [{"skill": s["skill"], "name": _name(s["skill"]), "score": s["score"],
-                    "quote": s["quote"], "reason": s["reason"], "before": before[s["skill"]],
+                    "quote": s["quote"], "reason": s["reason"], "before": before[s["skill"]], "first": first[s["skill"]],
                     "after": round(applied["mastery"][s["skill"]] * 100),
                     "next_review_in_days": applied["next_review_in_days"][s["skill"]]}
                    for s in graded["scores"]],
@@ -496,7 +525,8 @@ def new_pushback(tools: Tools, llm) -> dict:
             continue
         verdict = tools.call("verify_scenario", {"scenario_id": made["scenario_id"]})
         if verdict.get("verified"):
-            return {"scenario_id": made["scenario_id"], "public": public, "answers_left": MAX_PUSHBACK_REPLIES}
+            return {"scenario_id": made["scenario_id"], "public": public, "answers_left": MAX_PUSHBACK_REPLIES,
+                    "version": work.start(tools.store, tools.learner_id, made["scenario_id"])}
         notes = verdict.get("notes") or verdict.get("error") or "not verified"
     raise PracticeError(502, "Could not write a sound exercise just now. Try again in a moment.")
 

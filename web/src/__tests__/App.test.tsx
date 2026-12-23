@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,6 +13,7 @@ vi.mock("../auth", () => ({
 
 import App from "../App";
 import { stubApi } from "../test-utils";
+import { setScreen } from "../test-screen";
 import { progress } from "./fixtures";
 
 const long = "I would do CSV export first because it is one week, then single sign-on for the two deals.";
@@ -86,13 +87,16 @@ describe("signed in", () => {
     expect(localStorage.getItem("pm-tutor.sample")).toBe(long); // not lost
   });
 
-  it("shows the four tabs and neither Today nor Skills", async () => {
+  it("shows the five tabs, Today first, and no Skills tab", async () => {
     stubApi({ ...base(), "GET /today": { pick: progress.skills[2], due: [], has_goal: true } });
     render(<App />);
     const names = (await screen.findAllByRole("button")).map((b) => b.textContent);
-    for (const t of ["Practice", "Interview prep", "Progress", "History"]) expect(names).toContain(t);
-    expect(names).not.toContain("Today");
+    for (const t of ["Today", "Practice", "Interview", "Progress", "History"]) expect(names).toContain(t); // the tab bar shortens "Interview prep"
     expect(names).not.toContain("Skills");
+    act(() => setScreen("desktop"));
+    const side = screen.getAllByRole("button").map((b) => b.textContent);
+    for (const t of ["Today", "Practice", "Interview prep", "Progress", "History"]) expect(side).toContain(t);
+    expect(side).not.toContain("Skills");
   });
 
   it("asks for a goal once, and not again after it is skipped", async () => {
@@ -104,25 +108,84 @@ describe("signed in", () => {
     unmount();
     stubApi({ ...base(), "GET /goal": { goal: null, days_left: null, crunch_days: 14 } });
     render(<App />);
-    await screen.findByText("4 sessions this week");
+    await screen.findAllByRole("button", { name: "Account menu" });
     expect(screen.queryByRole("button", { name: /skip/i })).toBeNull();
+  });
+
+  it("puts the sessions this week and Sign out behind the account icon", async () => {
+    stubApi(base());
+    render(<App />);
+    expect(screen.queryByRole("menuitem", { name: "Sign out" })).toBeNull();
+    await userEvent.click((await screen.findAllByRole("button", { name: "Account menu" }))[0]);
+    expect(await screen.findByText("4 sessions this week")).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("menuitem", { name: "Sign out" })).toBeNull();
   });
 });
 
-describe("the case-type switch", () => {
+describe("case types and layouts", () => {
   beforeEach(() => { localStorage.clear(); auth.session = { uid: "u1", name: "Quynh" }; });
   const routes = () => ({
     "GET /progress": progress, "GET /today": { pick: progress.skills[3], due: [], has_goal: true },
     "GET /goal": { goal: { role: "PM", level: "Senior", company_style: "", interview_date: "" }, days_left: null, crunch_days: 14 },
   });
 
-  it("offers all six, with the first selected", async () => {
+  const openKind = async (label: string) => {
+    await userEvent.click((await screen.findAllByRole("button", { name: "Practice" }))[0]);
+    const list = await screen.findByRole("list", { name: "Case types" });
+    await userEvent.click(within(list).getByRole("button", { name: new RegExp(`^${label}`) }));
+  };
+
+  it("lists the seven case types on the Practice tab before opening one", async () => {
+    stubApi(routes());
+    render(<App />);
+    await userEvent.click((await screen.findAllByRole("button", { name: "Practice" }))[0]);
+    const list = await screen.findByRole("list", { name: "Case types" });
+    expect(list.querySelectorAll("button").length).toBe(7);
+  });
+
+  it("opens on Today with the pick and a Review button for each due skill", async () => {
+    const [a, b, c] = progress.skills;
+    stubApi({ ...routes(), "GET /today": { pick: c, due: [a, b], has_goal: true } });
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: c.name })).toBeTruthy();
+    expect(screen.getByRole("button", { name: `Review ${a.name}` })).toBeTruthy();
+    expect(screen.getByRole("button", { name: `Review ${b.name}` })).toBeTruthy();
+  });
+
+  it("lists the case types under Practice in the desktop sidebar, and Practice goes back to the list", async () => {
+    setScreen("desktop");
     stubApi({ ...routes(), "POST /practice/case": new Response("{}", { status: 502 }) });
     render(<App />);
-    const group = await screen.findByRole("group", { name: "Case type" });
-    const names = Array.from(group.querySelectorAll("button")).map((b) => b.textContent);
-    expect(names).toEqual(["Prioritization", "Customer interview", "Strategy", "Write a PRD", "Spot the flaw", "Stakeholder pushback"]);
-    expect(group.querySelector('[aria-pressed="true"]')!.textContent).toBe("Prioritization");
+    const side = await screen.findByRole("group", { name: "Practice case types" });
+    const names = Array.from(side.querySelectorAll("button")).map((x) => x.textContent);
+    expect(names).toEqual(["Prioritization", "Customer interview", "Strategy", "Write a PRD", "Spot the flaw", "Metrics and success", "Stakeholder pushback"]);
+    await userEvent.click(within(side).getByRole("button", { name: "Strategy" }));
+    expect(within(side).getByRole("button", { name: "Strategy" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.queryByRole("button", { name: "← Practice" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Practice" }));
+    expect(await screen.findByRole("list", { name: "Case types" })).toBeTruthy();
+  });
+
+  it("has a tab bar and a back link on a phone, and no sidebar", async () => {
+    stubApi({ ...routes(), "POST /practice/case": new Response("{}", { status: 502 }) });
+    render(<App />);
+    await openKind("Prioritization");
+    expect(screen.queryByRole("group", { name: "Practice case types" })).toBeNull();
+    expect(document.querySelector(".tabbar")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "← Practice" }));
+    expect(await screen.findByRole("list", { name: "Case types" })).toBeTruthy();
+  });
+
+  it("keeps what is on screen when the window crosses 900px", async () => {
+    stubApi(routes());
+    render(<App />);
+    await userEvent.click((await screen.findAllByRole("button", { name: "Practice" }))[0]);
+    const list = await screen.findByRole("list", { name: "Case types" });
+    act(() => setScreen("desktop"));
+    expect(screen.getByRole("group", { name: "Practice case types" })).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Case types" })).toBe(list);
   });
 
   it("asks for the chosen type, and the pushback option opens the conversation", async () => {
@@ -132,10 +195,11 @@ describe("the case-type switch", () => {
       "POST /pushback": { scenario_id: "p1", answers_left: 4, public: { title: "You cut bulk import", stakeholder_name: "Priya", stakeholder_role: "Head of Sales", situation: "s", opening_message: "Why was I not asked?" } },
     });
     render(<App />);
-    await userEvent.click(await screen.findByRole("button", { name: "Strategy" }));
+    await openKind("Strategy");
     expect(await screen.findByRole("heading", { name: "A free tier from a rival" })).toBeTruthy();
     expect(calls.some((c) => c.path.includes("kind=strategy"))).toBe(true);
-    await userEvent.click(screen.getByRole("button", { name: "Stakeholder pushback" }));
+    act(() => setScreen("desktop"));
+    await userEvent.click(within(screen.getByRole("group", { name: "Practice case types" })).getByRole("button", { name: "Stakeholder pushback" }));
     expect(await screen.findByText("Why was I not asked?")).toBeTruthy();
     expect(calls.some((c) => c.path.endsWith("/pushback"))).toBe(true);
   });

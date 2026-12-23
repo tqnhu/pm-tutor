@@ -12,7 +12,7 @@ const kase = {
     { id: "c", name: "CSV export", detail: "1 week." }] },
 };
 const seed = (o: Partial<Saved> = {}) => localStorage.setItem("pm-tutor.practice.me", JSON.stringify({ case: kase, picks: [], why: "", startedAt: Date.now(), chat: [], left: 10, summarising: false, ...o }));
-const open = () => render(<Practice kind="prioritization" goProgress={() => {}} />);
+const open = () => render(<Practice kind="prioritization" goList={() => {}} />);
 
 describe("Practice timer", () => {
   beforeEach(() => { localStorage.clear(); vi.useFakeTimers({ shouldAdvanceTime: false }); vi.setSystemTime(new Date("2026-12-20T10:00:00Z")); });
@@ -50,7 +50,7 @@ describe("Practice submit", () => {
   it("needs three picks and a written reason before it can be submitted", async () => {
     seed();
     open();
-    const submit = screen.getByRole("button", { name: "Submit for feedback" }) as HTMLButtonElement;
+    const submit = screen.getByRole("button", { name: "Submit answer" }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
     for (const n of ["CSV export", "Single sign-on", "Mobile app"]) await userEvent.click(screen.getByText(n).closest("button")!);
     expect(submit.disabled).toBe(true); // still no reason
@@ -58,15 +58,27 @@ describe("Practice submit", () => {
     expect(submit.disabled).toBe(false);
   });
 
-  it("shows the picks in a strip and its button leads to the reason box", async () => {
+  it("folds the list once three are picked, and opening it lets you change a pick", async () => {
     seed();
     open();
-    const strip = screen.getByRole("group", { name: "Your top three so far" });
-    expect(within(strip).queryByRole("button")).toBeNull();
+    const list = () => document.getElementById("item-list")!;
+    expect(screen.queryByRole("button", { name: /Change/ })).toBeNull();
     for (const n of ["CSV export", "Single sign-on", "Mobile app"]) await userEvent.click(screen.getByText(n).closest("button")!);
-    expect(strip.textContent).toContain("CSV export");
-    await userEvent.click(within(strip).getByRole("button", { name: /Write why/ }));
-    expect(document.activeElement).toBe(screen.getByPlaceholderText(/Name the trade-off/));
+    expect(list().className).toContain("folded");
+    const sum = screen.getByRole("button", { name: /Change/ });
+    const group = screen.getByRole("group", { name: "Your top three" });
+    expect(group.textContent).toContain("CSV export");
+    await userEvent.click(within(group).getByRole("button", { name: /Mobile app/ })); // a circle shows that option
+    expect(within(screen.getByRole("region", { name: "Picked option" })).getByText("12 weeks.")).toBeTruthy();
+    await userEvent.click(within(group).getByRole("button", { name: /Mobile app/ }));
+    expect(screen.queryByRole("region", { name: "Picked option" })).toBeNull();
+    await userEvent.click(sum);
+    expect(list().className).not.toContain("folded");
+    await userEvent.click(within(list()).getByText("Single sign-on").closest("button")!); // take one out
+    expect(screen.getByText("Pick your top three, in order (2/3)")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Done|Change/ })).toBeNull();
+    await userEvent.click(within(list()).getByText("Single sign-on").closest("button")!); // pick again: folds
+    expect(list().className).toContain("folded");
   });
 
   it("sends the ranked picks and the reason, then clears the saved draft", async () => {
@@ -78,22 +90,52 @@ describe("Practice submit", () => {
     open();
     for (const n of ["CSV export", "Single sign-on", "Mobile app"]) await userEvent.click(screen.getByText(n).closest("button")!);
     await userEvent.type(screen.getByPlaceholderText(/Name the trade-off/), "CSV is a week and ships first.");
-    await userEvent.click(screen.getByRole("button", { name: "Submit for feedback" }));
+    await userEvent.click(screen.getByRole("button", { name: "Submit answer" }));
     expect(await screen.findByText("Defensible order.")).toBeTruthy();
     const body = (calls.find((c) => c.path.endsWith("/submit"))!.body as { answer: string }).answer;
     expect(body).toBe("My top three, in order:\n1. CSV export\n2. Single sign-on\n3. Mobile app\n\nWhy: CSV is a week and ships first.");
     expect(localStorage.getItem("pm-tutor.practice.me")).not.toBeNull(); // kept while the feedback is on screen, so a reload does not lose it
-    await userEvent.click(screen.getByRole("button", { name: "Done for today" }));
+    await userEvent.click(screen.getByRole("button", { name: "Back to practice" }));
+    expect(localStorage.getItem("pm-tutor.practice.me")).toBeNull();
+  });
+
+  it("reports a graded case, and clears the finished case when you leave", async () => {
+    seed();
+    stubApi({
+      "POST /practice/s1/submit": { type: "prioritization", feedback: "Defensible order.", scores: [], answer_key: { top3: ["c", "a", "b"], rationale: "r" } },
+      "GET /progress": {}, "GET /today": {},
+    });
+    const seen: boolean[] = [];
+    const { unmount } = render(<Practice kind="prioritization" goList={() => {}} onResult={(b) => seen.push(b)} />);
+    for (const n of ["CSV export", "Single sign-on", "Mobile app"]) await userEvent.click(screen.getByText(n).closest("button")!);
+    await userEvent.type(screen.getByPlaceholderText(/Name the trade-off/), "CSV is a week and ships first.");
+    await userEvent.click(screen.getByRole("button", { name: "Submit answer" }));
+    expect(await screen.findByText("Defensible order.")).toBeTruthy();
+    expect(seen[seen.length - 1]).toBe(true);
+    expect(localStorage.getItem("pm-tutor.practice.me")).not.toBeNull();
+    unmount();
     expect(localStorage.getItem("pm-tutor.practice.me")).toBeNull();
   });
 
   it("picking a fourth item does nothing, and picking a chosen one again removes it", async () => {
     seed({ picks: ["a", "b", "c"] });
     open();
-    const sso = screen.getByRole("button", { name: /Single sign-on/ });
+    const sso = screen.getAllByRole("button", { name: /Single sign-on/ }).find((b) => b.hasAttribute("aria-pressed"))!;
     expect(sso.getAttribute("aria-pressed")).toBe("true");
     await userEvent.click(sso);
     expect(sso.getAttribute("aria-pressed")).toBe("false");
     expect(screen.getByText("Pick your top three, in order (2/3)")).toBeTruthy();
+  });
+});
+
+describe("Ask the coach beside Submit", () => {
+  it("opens the coach from the button next to Submit", async () => {
+    const heard = vi.fn();
+    window.addEventListener("coach:open", heard);
+    stubApi({ "GET /practice/case": { scenario_id: "p1", type: "prioritization", focus_skill: "prio.tradeoffs", difficulty: "medium", public: { title: "T", context: "C", items: [], question: "Q" } } });
+    render(<Practice goList={() => {}} kind="prioritization" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Ask the coach" }));
+    expect(heard).toHaveBeenCalled();
+    window.removeEventListener("coach:open", heard);
   });
 });

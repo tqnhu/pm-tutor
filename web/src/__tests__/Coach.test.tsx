@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { CoachProvider } from "../coach/Coach";
@@ -14,7 +14,7 @@ const DRAFT = "I would hold the price and double down on the agency niche.";
 const dock = () => screen.getByRole("complementary", { name: "Coach" });
 
 const openPractice = (kind: "strategy" | "interview" = "strategy") =>
-  render(<CoachProvider><Practice kind={kind} goProgress={() => {}} /></CoachProvider>);
+  render(<CoachProvider><Practice kind={kind} goList={() => {}} /></CoachProvider>);
 
 describe("Coach dock in Practice", () => {
   beforeEach(() => localStorage.clear());
@@ -24,7 +24,7 @@ describe("Coach dock in Practice", () => {
     openPractice();
     await screen.findByRole("heading", { name: "A free tier from a rival" });
     expect(screen.queryByRole("complementary")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Coach" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Coach" })); // the dock registers a tick after the heading
     expect(await within(dock()).findByRole("button", { name: "Where do I start?" })).toBeTruthy();
     expect(within(dock()).getByText(/answer key hidden until you submit/)).toBeTruthy();
     expect(calls.find((c) => c.method === "GET" && c.path.includes("/coach"))!.path).toContain("sid=c1");
@@ -63,12 +63,13 @@ describe("Coach dock in Practice", () => {
     await waitFor(() => expect(box.value).toBe("One more"));
   });
 
-  it("is locked during a customer interview: no input, and the reason is shown", async () => {
+  it("is locked during a customer interview: no Coach button, no input, and the reason is shown", async () => {
     const interview = { ...strategy, type: "interview", public: { title: "A customer call", situation: "s", persona_intro: "p" } };
     stubApi({ "POST /practice/case": interview, "GET /coach": thread({ locked: "The coach opens again after your score, so the exercise stays fair." }) });
     openPractice("interview");
     await screen.findByRole("heading", { name: /customer call/i });
-    await userEvent.click(screen.getByRole("button", { name: "Coach" }));
+    expect(screen.queryByRole("button", { name: "Coach" })).toBeNull();
+    act(() => { window.dispatchEvent(new Event("coach:open")); });
     expect(await within(dock()).findByText(/opens again after your score/)).toBeTruthy();
     expect(within(dock()).queryByRole("textbox")).toBeNull();
   });
@@ -91,7 +92,7 @@ describe("Coach dock in Practice", () => {
       "POST /practice/c1/submit": { type: "strategy", feedback: "A firm recommendation.", scores, coach_asks: 2, answer_key: { strong_points: ["Commits to one option"], pitfalls: [] } } });
     openPractice();
     await userEvent.type(await screen.findByRole("textbox"), DRAFT + " The churn is low, so the plan is sound.");
-    await userEvent.click(screen.getByRole("button", { name: "Submit for feedback" }));
+    await userEvent.click(screen.getByRole("button", { name: "Submit answer" }));
     expect(await screen.findByText(/You asked the coach 2 times on this case/)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: /Coach/ }));
     expect(await within(dock()).findByText(/your answer, the score and the key/)).toBeTruthy();
@@ -109,7 +110,7 @@ describe("Coach dock in Interview prep", () => {
       "GET /progress": progress, "GET /coach": thread({ phase: "plan" }),
       "POST /coach": { reply: "Do a short review.", hint: null, asks: 1, left_today: 19, phase: "plan" } });
     render(<CoachProvider><Interview onChange={() => {}} /></CoachProvider>);
-    await screen.findByRole("heading", { name: "Senior PM" });
+    await screen.findByRole("heading", { name: "10 days to go" });
     await userEvent.click(screen.getByRole("button", { name: "Coach" }));
     await userEvent.click(await within(dock()).findByRole("button", { name: "I only have 15 minutes today" }));
     expect(await within(dock()).findByText("Do a short review.")).toBeTruthy();
@@ -119,10 +120,14 @@ describe("Coach dock in Interview prep", () => {
     expect((post.body as { sid?: string }).sid).toBeUndefined();
   });
 
-  it("does not offer the coach before a goal with a date exists", async () => {
-    stubApi({ "GET /goal": { goal: null, days_left: null, crunch_days: 14 }, "GET /progress": progress });
+  it("offers the coach before a goal exists, with a note that there is no plan", async () => {
+    const calls = stubApi({ "GET /goal": { goal: null, days_left: null, crunch_days: 14 }, "GET /progress": progress, "GET /coach": thread({ phase: "plan" }),
+      "POST /coach": { reply: "Start with a behavioral mock.", hint: null, asks: 1, left_today: 19, phase: "plan" } });
     render(<CoachProvider><Interview onChange={() => {}} /></CoachProvider>);
     await screen.findByRole("heading", { name: /interview coming up/i });
-    expect(screen.queryByRole("button", { name: /Coach/ })).toBeNull();
+    await userEvent.click(await screen.findByRole("button", { name: "Coach" }));
+    await userEvent.click(await within(dock()).findByRole("button", { name: "Can I skip a mock?" }));
+    expect(await within(dock()).findByText("Start with a behavioral mock.")).toBeTruthy();
+    expect((calls.find((c) => c.method === "POST")!.body as { plan: string }).plan).toContain("no interview date");
   });
 });

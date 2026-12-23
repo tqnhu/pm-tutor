@@ -11,7 +11,7 @@ import uuid
 
 
 log = logging.getLogger("pm_tutor.usage")
-log.setLevel(logging.INFO)  # visible without config; on Cloud Run/Vercel stderr lines land in the logs
+log.setLevel(logging.INFO)  # visible without config; on Cloud Run stderr lines land in the logs
 if not logging.getLogger().handlers and not log.handlers:
     log.addHandler(logging.StreamHandler())
 

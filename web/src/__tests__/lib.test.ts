@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Skill } from "../api";
-import { ago, buildPlan, daysFrom, nextReview, parseDay, scoreHeadline, shortSkill } from "../lib";
+import { ago, buildPlan, daysFrom, nextReview, parseDay, scoreHeadline, sessionsBetween, shortSkill } from "../lib";
 
 const NOW = new Date(2026, 11, 20, 15, 0); // 20 Dec 2026, mid-afternoon, local time
 const at = (days: number) => new Date(2026, 11, 20 + days, 9, 0).toISOString();
@@ -70,7 +70,7 @@ describe("buildPlan", () => {
   it("says why each day is there", () => {
     expect(plan[0].note).toBe("28% · due now");
     expect(plan[2].note).toBe("35% · weakest first");
-    expect(plan[4].note).toBe("41% · not practised yet");
+    expect(plan[4].note).toBe("not practised yet");
     expect(plan[1].note).toBe("not tried yet");
   });
   it("rotates the mock kind to the ones tried least, and names the weakest area once a kind has been tried", () => {
@@ -116,5 +116,16 @@ describe("scoreHeadline", () => {
     expect(scoreHeadline([{ name: "A", score: 3 }, { name: "B", score: 3 }])).toBe("Even across all 2 skills.");
     expect(scoreHeadline([{ name: "A", score: 3 }])).toBe("A: 3 of 5.");
     expect(scoreHeadline([])).toBe("");
+  });
+});
+
+describe("practice days", () => {
+  it("rests on days the learner cannot practise and counts only the others", () => {
+    const now = new Date(2026, 11, 21); // a Monday
+    const skills = [{ id: "x", name: "X", group: "g", mastery: 30, due: false, interview_only: true, kind: "mock", evidence: 0, last_practiced: null, next_review: null }] as never;
+    const plan = buildPlan("2026-12-28", skills, {}, now, [0, 2, 4]);
+    expect(plan.filter((d) => d.label === "Rest").map((d) => d.date.getDay())).toEqual([2, 4, 6]);
+    expect(sessionsBetween("2026-12-28", [0, 2, 4], now)).toBe(3);
+    expect(sessionsBetween("2026-12-28", [0, 1, 2, 3, 4, 5, 6], now)).toBe(7);
   });
 });

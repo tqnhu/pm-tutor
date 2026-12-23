@@ -115,7 +115,7 @@ describe("plateaued", () => {
 describe("a retake in Practice and Feedback", () => {
   it("says on the case that it will not change mastery", () => {
     localStorage.setItem("pm-tutor.practice.me.strategy", JSON.stringify({ case: caseOut, picks: [], why: "", startedAt: Date.now(), chat: [], left: 10, summarising: false }));
-    render(<Practice kind="strategy" goProgress={() => {}} />);
+    render(<Practice kind="strategy" goList={() => {}} />);
     expect(screen.getByRole("note").textContent).toContain("Retake, attempt 3");
   });
 
@@ -124,9 +124,9 @@ describe("a retake in Practice and Feedback", () => {
       scores: [{ ...sc("prio.tradeoffs", "Trade-offs", 4), before: 60, after: 60, next_review_in_days: 0 }] };
     render(<Feedback result={result} items={[]} onNext={() => {}} onDone={() => {}} />);
     expect(screen.getByRole("note").textContent).toContain("Attempt 3 of this case");
-    expect(screen.getByText("First try 2")).toBeTruthy();
-    expect(screen.getByText("4 of 5 now")).toBeTruthy();
-    expect(screen.getByText("Last try 3")).toBeTruthy();
+    expect(screen.getAllByText("First try 2").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("4 of 5 now").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Last try 3").length).toBeGreaterThan(0);
     expect(screen.queryByText(/Mastery 60%/)).toBeNull();
     expect(screen.queryByText(/Next review/)).toBeNull();
   });
@@ -135,13 +135,13 @@ describe("a retake in Practice and Feedback", () => {
 describe("Progress gains", () => {
   it("lists skills improved on retaken cases, and stays out of the way otherwise", async () => {
     stubApi({ "GET /progress": { ...progress, gains: [{ skill: "prio.evidence_weighting", name: "Evidence weighting", first: 2, latest: 4, delta: 2, cases: 1 }] }, "GET /today": { pick: null, due: [], has_goal: false } });
-    const { unmount } = render(<Progress goPractice={() => {}} goInterview={() => {}} />);
+    const { unmount } = render(<Progress goInterview={() => {}} />);
     const g = await screen.findByRole("region", { name: "Your biggest gains" });
     expect(within(g).getByText("Evidence weighting")).toBeTruthy();
     expect(g.textContent).toContain("+2");
     unmount();
     stubApi({ "GET /progress": progress, "GET /today": { pick: null, due: [], has_goal: false } });
-    render(<Progress goPractice={() => {}} goInterview={() => {}} />);
+    render(<Progress goInterview={() => {}} />);
     await screen.findByText("Your progress");
     expect(screen.queryByText("Your biggest gains")).toBeNull();
   });
