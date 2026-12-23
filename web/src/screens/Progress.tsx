@@ -1,17 +1,13 @@
 import { useEffect, useState } from "react";
-import { getProgress, getToday, PracticeKind, Progress as Data, Today } from "../api";
+import { getProgress, getToday, Progress as Data, Today } from "../api";
 import { Bar, Label, Link } from "../components/ui";
-import { ago, nextReview, pickLine } from "../lib";
+import { ago, nextReview } from "../lib";
 import { useOnReturn } from "../sync";
-import useIsDesktop from "../layout/useIsDesktop";
-import ProgressDesktop from "../layout/desktop/Progress";
-import ProgressPhone from "../layout/phone/Progress";
 
-export default function Progress({ goPractice, goInterview }: { goPractice: (kind: PracticeKind) => void; goInterview: () => void }) {
+export default function Progress({ goInterview }: { goInterview: () => void }) {
   const [data, setData] = useState<Data | null>(null);
   const [today, setToday] = useState<Today | null>(null);
   const [err, setErr] = useState("");
-  const desktop = useIsDesktop();
   useEffect(() => {
     getProgress().then(setData).catch((e) => setErr(String(e.message)));
     getToday().then(setToday).catch(() => {});
@@ -21,14 +17,6 @@ export default function Progress({ goPractice, goInterview }: { goPractice: (kin
   if (!data) return <p className="aside">Loading…</p>;
   const groups = [...new Set(data.skills.map((s) => s.group))];
   const visible = (g: string) => data.skills.filter((s) => s.group === g && (!s.interview_only || today?.has_goal || s.evidence > 0));
-  const pick = today?.pick;
-  const header = <div><h1>Your progress</h1><p className="aside">Mastery is estimated from graded answers. Skills you have not practised for a while come back for review.</p></div>;
-  const todays = pick && <section className="sticker stack today-pick" style={{ gap: 10 }} aria-label="Today's 10 minutes">
-        <Label>Today&#8217;s 10 minutes</Label>
-        <h2>{pick.name}</h2>
-        <p className="aside" style={{ margin: 0, fontSize: 15 }}>{pickLine(pick)} One short case.</p>
-        <div className="actions"><button className="btn inline" onClick={() => (pick.kind === "mock" ? goInterview() : goPractice(pick.kind))}>Start</button></div>
-      </section>;
   const groupList = <div className="groups">
       {groups.map((g) => <section key={g} aria-label={g}>
         <div className="rule" style={{ marginBottom: 14 }}><Label>{g}</Label></div>
@@ -49,8 +37,5 @@ export default function Progress({ goPractice, goInterview }: { goPractice: (kin
         <span className="aside" style={{ margin: 0 }}>{g.first} &rarr; {g.latest}</span><b className={g.delta > 0 ? "up" : "same"}>{g.delta > 0 ? `+${g.delta}` : g.delta < 0 ? `\u2212${-g.delta}` : "0"}</b></div>)}
       <p className="aside" style={{ fontSize: 14, margin: "8px 0 0" }}>Retakes are not counted in the mastery bars above.</p>
     </section>;
-  return desktop
-    ? <ProgressDesktop header={header} pick={todays} groups={groupList} gains={gains}
-        strongest={<div className="sheet stat"><b style={{ fontSize: data.strongest ? 24 : undefined }}>{data.strongest ? data.strongest.name : "None yet"}</b><span>{data.strongest ? `your strongest skill, at ${data.strongest.mastery}%` : "practise a case to find out"}</span></div>} />
-    : <ProgressPhone header={header} pick={todays} groups={groupList} gains={gains} />;
+  return <><h1>Your progress</h1>{groupList}{gains}</>;
 }

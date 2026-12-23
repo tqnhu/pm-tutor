@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
-export default function TodayPhone({ header, pick, due }: { header: ReactNode; pick: ReactNode; due: ReactNode }) {
-  return <>{header}{pick}{due}</>;
+type Slots = { header: ReactNode; pick: ReactNode; due: ReactNode; goal: ReactNode; week: ReactNode };
+export default function TodayPhone({ header, pick, due, goal, week }: Slots) {
+  return <>{header}{pick}{goal}{week}{due}</>;
 }

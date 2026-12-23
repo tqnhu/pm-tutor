@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { getGoal, getToday, type GoalState, type PracticeKind, type Skill, type Today as TodayData } from "../api";
+import { getGoal, getHistory, getSkills, getToday, type GoalState, type HistoryItem, type PracticeKind, type Skill, type Today as TodayData } from "../api";
 import { Doodle, Label } from "../components/ui";
 import { ago, fmtDate, parseDay, pickLine } from "../lib";
 import { suggestedFor } from "../timer";
 import { useOnReturn } from "../sync";
+import GoalCard from "../components/GoalCard";
+import WeekCard from "../components/WeekCard";
 import useIsDesktop from "../layout/useIsDesktop";
 import TodayDesktop from "../layout/desktop/Today";
 import TodayPhone from "../layout/phone/Today";
@@ -16,13 +18,18 @@ const open = (s: Skill, go: Go) => (s.kind === "mock" ? go.interview() : go.prac
 export default function Today({ go }: { go: Go }) {
   const [data, setData] = useState<TodayData | null>(null);
   const [goal, setGoal] = useState<GoalState | null>(null);
+  const [skills, setSkills] = useState<Skill[]>([]);
+  const [history, setHistory] = useState<HistoryItem[] | null>(null);
   const [err, setErr] = useState("");
   const desktop = useIsDesktop();
-  useEffect(() => {
-    getToday().then(setData).catch((e) => setErr(String(e.message)));
-    getGoal().then(setGoal).catch(() => {});
-  }, []);
-  useOnReturn(() => { getToday().then(setData, () => {}); getGoal().then(setGoal, () => {}); });
+  // The cards beside today's pick fill in as they arrive; only /today can fail the screen.
+  const loadCards = () => {
+    getGoal().then(setGoal, () => {});
+    getSkills().then(setSkills, () => {});
+    getHistory().then(setHistory, () => {});
+  };
+  useEffect(() => { getToday().then(setData).catch((e) => setErr(String(e.message))); loadCards(); }, []);
+  useOnReturn(() => { getToday().then(setData, () => {}); loadCards(); });
   if (err) return <p className="err">Could not load today: {err}</p>;
   if (!data) return <p className="aside">Loading…</p>;
   const { pick, due } = data;
@@ -33,6 +40,8 @@ export default function Today({ go }: { go: Go }) {
   const what = pick.kind === "mock" ? "mock interview" : "case";
   const Layout = desktop ? TodayDesktop : TodayPhone;
   return <Layout
+    goal={goal && <GoalCard state={goal} skills={skills} onOpen={go.interview} />}
+    week={history && <WeekCard items={history} />}
     header={<div className="stack" style={{ gap: 6 }}>
       <Label>{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(/^(\w+) /, "$1 \u00b7 ")}</Label>
       <h1>Today</h1>

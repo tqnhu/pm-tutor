@@ -63,15 +63,12 @@ describe("History", () => {
     expect(screen.queryByText("Clear decision. Add the result.")).toBeNull();
   });
 
-  it("sums up this week, groups by week, and filters mock interviews from practice", async () => {
+  it("groups by week, and filters mock interviews from practice", async () => {
     vi.spyOn(Date, "now").mockReturnValue(new Date("2026-12-21T12:00:00Z").getTime());
     const old = { id: "g0", at: "2026-12-02T10:00:00Z", type: "strategy", title: "Pricing a free tier", feedback: "ok", scores: [{ skill: "s", name: "Framing", score: 3, quote: "q", reason: "r" }] };
     stubApi({ "GET /history": { sessions: [...sessions, old] } });
     render(<History />);
     await screen.findAllByRole("button", { expanded: false });
-    const strip = screen.getByRole("group", { name: "This week" });
-    expect(strip.textContent).toContain("2session");   // two sessions this week
-    expect(strip.textContent).toContain("3.5");        // mean of 3.0 and 4.0
     expect(screen.getByText("Earlier")).toBeTruthy();
     expect(rowsOf()).toHaveLength(3);
     await userEvent.click(within(screen.getByRole("group", { name: "Show" })).getByRole("button", { name: "Mock" }));
@@ -79,6 +76,31 @@ describe("History", () => {
     expect(rowsOf()[0].textContent).toContain("Mock interview: behavioral");
     await userEvent.click(within(screen.getByRole("group", { name: "Show" })).getByRole("button", { name: "Practice" }));
     expect(rowsOf()).toHaveLength(2);
+  });
+
+  it("ends with last week against today for the skills practised in the last 7 days, grouped by practice type", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(new Date("2026-12-21T12:00:00Z").getTime());
+    const score = (skill: string, name: string, n: number) => ({ skill, name, score: n, quote: "q", reason: "r" });
+    const extra = [
+      { id: "old", at: "2026-12-02T10:00:00Z", type: "prioritization", title: "Old backlog", feedback: "f", scores: [score("prio.tradeoffs", "Trade-offs", 2), score("prio.saying_no", "Saying no", 5)] },
+    ];
+    stubApi({ "GET /history": { sessions: [...sessions, ...extra] } });
+    render(<History />);
+    const summary = await screen.findByRole("region", { name: "Skill summary" });
+    expect(within(summary).getByRole("img", { name: "Change in Trade-offs: 2 last week, 4 today, out of 5" })).toBeTruthy();
+    expect(within(summary).getByRole("img", { name: "Change in Answer structure: 4 of 5 today, first time" })).toBeTruthy();
+    expect(within(summary).queryByText("Saying no")).toBeNull(); // not practised in the last 7 days
+    expect(summary.textContent).toMatch(/Prioritization.*Trade-offs.*Mock interview.*Concrete specifics/);
+  });
+
+  it("counts retake attempts in the summary", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(new Date("2026-12-21T12:00:00Z").getTime());
+    const retaken = { ...sessions[1], at: "2026-12-20T10:00:00Z", attempts: [
+      { no: 1, id: "a", at: "2026-12-01T10:00:00Z", avg: 1, scores: { "prio.tradeoffs": 1 }, detail: true },
+      { no: 2, id: "b", at: "2026-12-20T10:00:00Z", avg: 4, scores: { "prio.tradeoffs": 4 }, detail: true }] };
+    stubApi({ "GET /history": { sessions: [retaken] } });
+    render(<History />);
+    expect(await screen.findByRole("img", { name: "Change in Trade-offs: 1 last week, 4 today, out of 5" })).toBeTruthy();
   });
 
   it("has an empty state", async () => {

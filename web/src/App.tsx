@@ -131,7 +131,7 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
           : <Practice key={kind} kind={kind} goList={leavePractice} onResult={(shown) => { setFinished(shown); if (shown) refresh(); }} />}
       </>}
       {tab === "Interview prep" && <Interview onChange={refresh} />}
-      {tab === "Progress" && <Progress goPractice={(k) => { setKind(k); go("Practice"); }} goInterview={() => go("Interview prep")} />}
+      {tab === "Progress" && <Progress goInterview={() => go("Interview prep")} />}
       {tab === "History" && <History onRetake={(c) => { setKind(c.type); go("Practice"); }} onNew={(k) => { setKind(k as PracticeKind); go("Practice"); }} />}
     </main>
     {leaving && <div className="sheetwrap" onClick={() => setLeaving(false)}>

@@ -135,13 +135,13 @@ describe("a retake in Practice and Feedback", () => {
 describe("Progress gains", () => {
   it("lists skills improved on retaken cases, and stays out of the way otherwise", async () => {
     stubApi({ "GET /progress": { ...progress, gains: [{ skill: "prio.evidence_weighting", name: "Evidence weighting", first: 2, latest: 4, delta: 2, cases: 1 }] }, "GET /today": { pick: null, due: [], has_goal: false } });
-    const { unmount } = render(<Progress goPractice={() => {}} goInterview={() => {}} />);
+    const { unmount } = render(<Progress goInterview={() => {}} />);
     const g = await screen.findByRole("region", { name: "Your biggest gains" });
     expect(within(g).getByText("Evidence weighting")).toBeTruthy();
     expect(g.textContent).toContain("+2");
     unmount();
     stubApi({ "GET /progress": progress, "GET /today": { pick: null, due: [], has_goal: false } });
-    render(<Progress goPractice={() => {}} goInterview={() => {}} />);
+    render(<Progress goInterview={() => {}} />);
     await screen.findByText("Your progress");
     expect(screen.queryByText("Your biggest gains")).toBeNull();
   });

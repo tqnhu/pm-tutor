@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Attempt, Case, getHistory, HistoryItem, Kind, retakeCase } from "../api";
 import { Label } from "../components/ui";
+import SkillSummary from "../components/SkillSummary";
 import { plateaued } from "../lib";
 import { hasDraft, seedRetake } from "./Practice";
 import { syncAll, useOnReturn } from "../sync";
@@ -12,12 +13,6 @@ const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `\u2212${-n}` : "same")
 const WEEK = 7 * 86400000;
 type Filter = "all" | "practice" | "mock";
 const isMock = (h: HistoryItem) => h.type === "mock_interview";
-/** Sessions in a window, with their mean score. Retakes count as sessions too. */
-const windowStats = (xs: HistoryItem[], from: number, to: number, now: number) => {
-  const inside = xs.filter((h) => h.at && now - new Date(h.at).getTime() >= from && now - new Date(h.at).getTime() < to);
-  const scored = inside.filter((h) => h.scores.length);
-  return { n: inside.length, avg: scored.length ? scored.reduce((a, h) => a + avgOf(h), 0) / scored.length : null };
-};
 const BARS_FROM = 5; // from this many attempts a row shows a bar per attempt instead of a chip per attempt
 
 /** One bar per attempt: the first in green, the latest three dark, the rest grey (their detail is no longer kept). */
@@ -117,8 +112,6 @@ export default function History({ onRetake, onNew }: { onRetake?: (c: Case) => v
     try { const c = await retakeCase(h.id); seedRetake(c); onRetake?.(c); } catch (e) { setRerr({ id: h.id, msg: (e as Error).message }); } finally { setBusy(""); }
   };
   const now = Date.now();
-  const thisW = windowStats(items, 0, WEEK, now), lastW = windowStats(items, WEEK, 2 * WEEK, now);
-  const change = thisW.avg !== null && lastW.avg !== null ? Math.round((thisW.avg - lastW.avg) * 10) / 10 : null;
   const shown = items.filter((h) => (filter === "all" ? true : filter === "mock" ? isMock(h) : !isMock(h)));
   const recent = shown.filter((h) => h.at && now - new Date(h.at).getTime() < WEEK), earlier = shown.filter((h) => !recent.includes(h));
   const list = (xs: HistoryItem[]) => <ul className="stack" style={{ listStyle: "none", margin: 0, padding: 0, gap: 14 }}>
@@ -126,14 +119,9 @@ export default function History({ onRetake, onNew }: { onRetake?: (c: Case) => v
       onRetake={() => void retake(h)} onNew={() => onNew?.(h.type as Kind)} busy={busy === h.id} confirm={confirm === h.id} err={rerr?.id === h.id ? rerr.msg : ""} />)}
   </ul>;
   return <>
-    <div><h1>History</h1><p className="aside">Every graded case and interview, newest first. Open one to see its scores and the words they came from.</p></div>
+    <h1>History</h1>
     {items.length === 0 && <section className="sheet"><h2>Nothing here yet</h2><p className="aside">Finish a practice case or a mock interview and it will show up here.</p></section>}
     {items.length > 0 && <>
-      <div className="hstats" role="group" aria-label="This week">
-        <div><b className="serif">{thisW.n}</b><span>session{thisW.n === 1 ? "" : "s"} this week</span></div>
-        <div><b className="serif">{thisW.avg !== null ? thisW.avg.toFixed(1) : "\u2013"}</b><span>average score, of 5</span></div>
-        <div><b className="serif">{change === null ? "\u2013" : change > 0 ? `+${change}` : change < 0 ? `\u2212${-change}` : "0"}</b><span>since last week</span></div>
-      </div>
       <div className="seg" role="group" aria-label="Show">
         {([["all", "All"], ["practice", "Practice"], ["mock", "Mock"]] as const).map(([k, l]) => <button type="button" key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>)}
       </div>
@@ -141,6 +129,7 @@ export default function History({ onRetake, onNew }: { onRetake?: (c: Case) => v
       <div className="stack hlist" style={{ gap: 14 }}>
         {recent.length > 0 && <><Label>This week</Label>{list(recent)}</>}
         {earlier.length > 0 && <><Label>Earlier</Label>{list(earlier)}</>}
+        <SkillSummary items={items} />
       </div>
     </>}
   </>;

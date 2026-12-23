@@ -93,10 +93,6 @@ input { font: inherit; font-size: 16px; min-height: var(--control-touch-min); pa
 .chip { min-height: var(--control-touch-min); padding: 0 18px; border-radius: 999px; background: var(--color-sticker); border: 1.5px solid var(--color-hairline); color: var(--color-ink); font-family: var(--font-serif); font-weight: 700; font-size: 16px; cursor: pointer; }
 .chip[aria-pressed="true"] { border: 2px solid var(--color-green); }
 /* Progress */
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; align-content: start; }
-.stat { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; }
-.stat b { font-family: var(--font-serif); font-size: 40px; line-height: 1.05; }
-.stat span { color: var(--color-secondary); font-size: 14px; }
 .skill .meta { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: 13px; color: var(--color-secondary); }
 /* History */
 .histrow { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 16px; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: inherit; min-height: var(--control-touch-min); }
@@ -274,10 +270,6 @@ button.att[aria-pressed="true"] { background: var(--color-ink); color: var(--col
 .savesum span { font-size: 14px; color: var(--color-secondary); }
 .seg button:focus-visible, .dayb:focus-visible { outline: 2px solid var(--color-green); outline-offset: 2px; }
 /* History */
-.hstats { display: flex; gap: 16px; padding: 12px 16px; background: var(--color-sheet); border: 1px solid var(--color-hairline); border-radius: 14px; max-width: 820px; }
-.hstats > div { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.hstats b { font-size: 26px; }
-.hstats span { font-size: 13px; color: var(--color-secondary); }
 .hlist, .seg[aria-label="Show"] { max-width: 820px; }
 .att.sc { border-color: var(--color-hairline); background: var(--color-paper); color: #38332C; align-items: baseline; }
 .att.sc b { font: 700 14px var(--font-serif); color: var(--color-ink); }
@@ -363,3 +355,46 @@ body:has(.pushfbtop) .back { display: none; }
 /* Goal form: Skip and Save goal are two buttons on one pinned row */
 .saveacts { display: flex; gap: 12px; }
 .saveacts .btn, .saveacts .btn2 { flex: 1; width: auto; padding: 0 12px; }
+
+/* Today: the interview goal and this week's practice days */
+.cardhead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+.cardhead h2 { margin: 0; font-size: 24px; }
+.goalready .ready { font-size: 22px; color: var(--color-green-text); }
+.goalready ul { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.goalready li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
+.weekdots { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; list-style: none; margin: 0; padding: 0; text-align: center; }
+.weekdots i { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: 0 auto 4px; border-radius: 50%; border: 1.5px dashed var(--color-faint); font-style: normal; font-weight: 700; }
+.weekdots .done i { background: var(--color-ink); border: 1.5px solid var(--color-ink); color: var(--color-sticker); }
+.weekdots .now i { outline: 2px solid var(--color-green); outline-offset: 2px; }
+.weekdots span { font-family: var(--font-serif); font-weight: 700; font-size: 13px; color: var(--color-secondary); }
+
+/* Practice: a five-step level for each skill */
+.kind > span:first-child { flex: 1; min-width: 0; }
+.lvls { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; border-top: 1px solid var(--color-hairline); padding-top: 8px; }
+.lvls:empty { display: none; }
+.lvl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 13px; }
+.pips { display: flex; gap: 3px; }
+.pips i { width: 10px; height: 8px; border-radius: 2px; background: var(--color-hairline); }
+.pips i.on { background: var(--color-green); }
+
+/* History: last week against today, one line per skill */
+.hlist { container-type: inline-size; }
+.dumb.plate { padding: 18px 22px; display: flex; flex-direction: column; gap: 6px; }
+.legend { display: flex; justify-content: flex-end; gap: 16px; font-size: 13px; color: var(--color-secondary); }
+.legend span { display: flex; align-items: center; gap: 6px; }
+.legend i { width: 10px; height: 10px; border-radius: 50%; }
+.dumb i.b { background: var(--color-faint); }
+.dumb i.a { background: var(--color-green); }
+.dtype { border-top: 1px solid var(--color-hairline); padding: 10px 0 2px; }
+.drow { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; align-items: center; min-height: 34px; border-top: 1px solid var(--color-hairline); }
+.dtype + .drow { border-top: 0; }
+.drow > b { font-family: var(--font-serif); font-weight: 400; font-size: 17px; line-height: 1.2; }
+.drow .track { position: relative; height: 14px; margin: 0 7px; }
+.drow .track u { position: absolute; top: 6px; height: 2px; background: var(--color-faint); }
+.drow .track i { position: absolute; top: 1px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; box-shadow: 0 0 0 2px var(--color-sticker); }
+.drow.scale { min-height: 16px; border: 0; }
+.drow.scale em { position: absolute; transform: translateX(-50%); font-style: normal; font-size: 11px; color: var(--color-secondary); }
+@container (max-width: 520px) {
+  .drow { grid-template-columns: 124px minmax(0, 1fr); gap: 8px; padding: 4px 0; }
+  .drow > b { font-size: 15px; }
+}

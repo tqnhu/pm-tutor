@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { getHistory, getToday, PRACTICE_KINDS, type HistoryItem, type PracticeKind } from "../api";
+import { getHistory, getSkills, getToday, PRACTICE_KINDS, type HistoryItem, type PracticeKind, type Skill } from "../api";
 import { ago } from "../lib";
 import { clockText, suggestedFor } from "../timer";
 import { draftSecs, hasDraft } from "./Practice";
+import SkillLevel from "../components/SkillLevel";
 import { hasSavedPushback } from "./Mock";
 import { syncAll, useOnReturn } from "../sync";
 
@@ -33,10 +34,12 @@ export default function PracticeHome({ onPick }: { onPick: (k: PracticeKind) => 
     const avg = Math.round((h.scores.reduce((t, s) => t + s.score, 0) / h.scores.length) * 10) / 10;
     return `Last: ${avg} of 5 \u00b7 ${ago(h.at).replace("Last practised ", "")}`;
   };
+  const [skills, setSkills] = useState<Skill[]>([]);
   const [, setSynced] = useState(0); // bumped to redraw once work from other devices is in
   const load = () => {
     getToday().then((t) => setDue(new Set(t.due.map((s) => s.kind)))).catch(() => {});
     getHistory().then(setHist).catch(() => {});
+    getSkills().then(setSkills).catch(() => {});
     syncAll().then(() => setSynced((n) => n + 1), () => {});
   };
   useEffect(load, []);
@@ -46,7 +49,7 @@ export default function PracticeHome({ onPick }: { onPick: (k: PracticeKind) => 
     <ul className="kinds" aria-label="Case types">
       {PRACTICE_KINDS.map(({ id, label }) => <li key={id}>
         <button className="kind" onClick={() => onPick(id)}>
-          <span><b className="serif">{label}{due.has(id) && <span className="kdot due"><i aria-hidden="true" />Due<span className="sr"> for review</span></span>}{waiting(id) && <span className="kdot go"><i aria-hidden="true" />{waiting(id)}<span className="sr"> case in progress</span></span>}</b><span className="blurb">{BLURB[id]}</span><span className="klast">{last(id)}</span></span>
+          <span><b className="serif">{label}{due.has(id) && <span className="kdot due"><i aria-hidden="true" />Due<span className="sr"> for review</span></span>}{waiting(id) && <span className="kdot go"><i aria-hidden="true" />{waiting(id)}<span className="sr"> case in progress</span></span>}</b><span className="blurb">{BLURB[id]}</span><span className="lvls">{skills.filter((s) => s.kind === id).map((s) => <SkillLevel key={s.id} s={s} />)}</span><span className="klast">{last(id)}</span></span>
           <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
       </li>)}
