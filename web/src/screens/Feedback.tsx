@@ -26,12 +26,12 @@ export default function Feedback({ result, items, metrics, time, answer, onNext,
     <ul style={{ margin: 0, paddingLeft: 20, fontSize: 15, color: "var(--color-secondary)" }}>{xs.map((x) => <li key={x}>{x}</li>)}</ul></div>;
   const weakest = [...result.scores].sort((a, b) => a.score - b.score)[0];
   const rev = result.revision, again = rev || result.retake; // neither moves mastery, so no mastery bar
-  const change = (s: Result["scores"][number]) => {
+  /** How far a revised score moved, beside the score itself. Nothing when it did not move. */
+  const delta = (s: Result["scores"][number]) => {
     const was = rev?.before[s.skill], d = was === undefined ? 0 : s.score - was;
-    return <div className="mastery"><span>Before {was ?? "–"}</span><span aria-hidden="true">&rarr;</span><b>{s.score} of 5 now</b><span style={{ flex: 1 }} />
-      <span className={`dl2 ${d > 0 ? "up" : "same"}`}>{d > 0 ? `+${d}` : d < 0 ? `−${-d}` : "no change"}</span></div>;
+    return d !== 0 && <span className={`dl2 ${d > 0 ? "up" : "same"}`}>{d > 0 ? `+${d}` : `−${-d}`}</span>;
   };
-  const mastery = (s: Result["scores"][number]) => rev ? change(s) : result.retake
+  const mastery = (s: Result["scores"][number]) => rev ? null : result.retake
     ? <div className="mastery"><span>First try {result.retake.first[s.skill] ?? "–"}</span><span aria-hidden="true">&rarr;</span><b>{s.score} of 5 now</b><span style={{ flex: 1 }} /><span className="aside" style={{ margin: 0, fontSize: 14 }}>Last try {result.retake.previous[s.skill] ?? "–"}</span></div>
     : <div className="mastery"><span>{s.first ? "First graded answer" : `Mastery ${s.before}%`}</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b></div>;
   const slots = {
@@ -66,16 +66,16 @@ export default function Feedback({ result, items, metrics, time, answer, onNext,
   };
   if (desktop) return <FeedbackDesktop {...slots} cards={result.scores.map((s, i) => <section className="plate score" key={s.skill} aria-label={s.name}>
           <div className="head"><h3><span style={{ color: "var(--color-green)" }}>{i + 1}</span>&nbsp; {s.name}</h3>
-            <span className="big" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></span></div>
+            <span style={{ display: "flex", gap: 10, alignItems: "baseline" }}>{delta(s)}<span className="big" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></span></span></div>
           <p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p>
           <q>{s.quote}</q>
           {!again && <Bar pct={s.after} />}
-          {rev ? change(s) : result.retake
+          {rev ? null : result.retake
             ? <div className="mastery"><span>First try {result.retake.first[s.skill] ?? "–"}</span><span aria-hidden="true">&rarr;</span><b>{s.score} of 5 now</b><span style={{ flex: 1 }} /><span className="aside" style={{ margin: 0, fontSize: 14 }}>Last try {result.retake.previous[s.skill] ?? "–"}</span></div>
             : <div className="mastery"><span>{s.first ? "First graded answer" : `Mastery ${s.before}%`}</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b><span style={{ flex: 1 }} /><span className="aside" style={{ margin: 0, fontSize: 14 }}>Next review in {s.next_review_in_days} day{s.next_review_in_days === 1 ? "" : "s"}</span></div>}
         </section>)} />;
   return <FeedbackPhone {...slots} summary={<section className="scoreover" aria-label="Your scores"><Label>Your scores</Label>
-          {result.scores.map((s, i) => <details key={s.skill} className="srow"><summary><div className="top"><span className="serif"><Num n={i + 1} /> {s.name}</span><b className="serif" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></b></div>{!again && <Bar pct={s.after} />}</summary>
+          {result.scores.map((s, i) => <details key={s.skill} className="srow"><summary><div className="top"><span className="serif"><Num n={i + 1} /> {s.name}</span><span style={{ display: "flex", gap: 10, alignItems: "baseline" }}>{delta(s)}<b className="serif" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></b></span></div>{!again && <Bar pct={s.after} />}</summary>
             <div className="sbody stack" style={{ gap: 8 }}><p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p><q>{s.quote}</q>{mastery(s)}</div></details>)}
         </section>} />;
 }

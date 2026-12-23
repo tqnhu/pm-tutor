@@ -34,7 +34,7 @@ describe("Revise this answer", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Submit revision" }));
     await waitFor(() => expect(screen.getByText("+2")).toBeTruthy());
-    expect(screen.queryByText(/mastery/i)).toBeNull();
+    expect(screen.queryByText(/mastery|Before|of 5 now/i)).toBeNull();
     expect(calls.filter((c) => c.path.endsWith("/revise"))).toHaveLength(1);
   });
 
