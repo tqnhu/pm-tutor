@@ -233,6 +233,22 @@ What it runs on and how it is checked.
 | 🟩 **BUILT** | **Test Firestore chat save and restore** | Passes on the Firestore emulator, with the other store tests |  |
 | ⬜ **LATER** | **Vertex AI evaluation** | Test the grader and verifier prompts | 10 |
 
+## Plans for upcoming items
+
+### Cloud Tasks or Pub/Sub (rank 16)
+
+Proposed, not built. The job to move off the request is writing new cases for the pool. Today a learner takes a pooled case when one is free; otherwise the case is written and verified while they wait.
+
+1. **First, with no app code:** run `python -m pm_tutor.pool` on a schedule (a Cloud Run job started by Cloud Scheduler). Count how often a case still has to be written on request.
+2. **If that is still often:** after a case is taken, or none is free, queue a Cloud Tasks task for that type and difficulty. A Cloud Run endpoint does the writing.
+    - `fill()` stops once a bucket holds the target number, even if this learner has seen all of them. The task has to add one new case in that situation, up to a fixed cap.
+    - The service is public, so the endpoint must check the task's identity token itself.
+    - Limit the dispatch rate to stay within the model quota, and avoid queueing the same top-up twice.
+
+**Why Cloud Tasks, not Pub/Sub:** one job with one consumer, and a built-in rate limit. A background thread is not enough, because Cloud Run can throttle the CPU once the response is sent.
+
+**Not moving:** grading, because the learner is waiting for the result anyway; and the BigQuery event copy, until measuring shows it is slow.
+
 ---
 
 When an item ships, change its status to Built, clear its rank and renumber the ranks that remain. Status words: **Built** is done and deployed. **Next** is the top five. **Later** is everything after.
