@@ -126,14 +126,12 @@ describe("a retake in Practice and Feedback", () => {
     expect(screen.getByRole("note").textContent).toContain("Retake, attempt 3");
   });
 
-  it("shows first, now and last try instead of mastery", () => {
+  it("shows neither mastery nor earlier tries", () => {
     const result = { type: "strategy" as const, feedback: "Better.", answer_key: { strong_points: ["x"] }, retake: { attempt_no: 3, first: { "prio.tradeoffs": 2 }, previous: { "prio.tradeoffs": 3 } },
       scores: [{ ...sc("prio.tradeoffs", "Trade-offs", 4), before: 60, after: 60, next_review_in_days: 0 }] };
     render(<Feedback result={result} items={[]} onNext={() => {}} onDone={() => {}} />);
     expect(screen.getByRole("note").textContent).toContain("Attempt 3 of this case");
-    expect(screen.getAllByText("First try 2").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("4 of 5 now").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Last try 3").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/First try|Last try|of 5 now/)).toBeNull();
     expect(screen.queryByText(/Mastery 60%/)).toBeNull();
     expect(screen.queryByText(/Next review/)).toBeNull();
   });
