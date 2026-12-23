@@ -17,7 +17,7 @@ PM Tutor, as of 23 December 2026. The same 48 items, grouped two ways: by what a
 | 1 | 🟨 | **Try the new work with the real model** | Run each new case type, the coach and a real sign-in; read the output; tune prompts |
 | 2 | 🟨 | **Billing budget alert, and a billed key** | Free-tier inputs may be used by Google, and the key can run out |
 | 3 | 🟨 | **Challenge this score** | Disagree and the tutor re-grades with your argument |
-| 4 | 🟨 | **Before and after answers** | Rewrite an answer and see the score change |
+| 4 | 🟨 | **Revise this answer** | From feedback, reopen your answer, edit it and see each score change; written cases only, never counts toward mastery |
 | 5 | 🟨 | **Weekly review** | What improved, what slipped, what is due |
 | 6 | ⬜ | **Experiment and data reading** | Decide whether to ship from a small data table; needs fixed data sets |
 | 7 | ⬜ | **Stop chat overwrites between instances** | A version check on save; two simultaneous saves can clash today |
@@ -88,7 +88,7 @@ What the learner does, sees and keeps.
 | 🟩 **BUILT** | **Test Firestore chat save and restore** | Passes on the Firestore emulator, with the other store tests |  |
 | 🟨 **NEXT** | **Try the new work with the real model** | Run each new case type, the coach and a real sign-in; read the output; tune prompts | 1 |
 | 🟨 **NEXT** | **Challenge this score** | Disagree and the tutor re-grades with your argument | 3 |
-| 🟨 **NEXT** | **Before and after answers** | Rewrite an answer and see the score change | 4 |
+| 🟨 **NEXT** | **Revise this answer** | From feedback, reopen your answer, edit it and see each score change; written cases only, never counts toward mastery | 4 |
 | ⬜ **LATER** | **Objective grading** | Discounts lucky guesses | 12 |
 | ⬜ **LATER** | **Vertex AI evaluation** | Test the grader and verifier prompts | 13 |
 
@@ -184,7 +184,7 @@ What it runs on and how it is checked.
 | 🟩 **BUILT** | **Progress and History** | Mastery, due reviews, past answers with scores |  |
 | 🟩 **BUILT** | **Sample case on the sign-in page** | Written before sign-in, graded after |  |
 | 🟩 **BUILT** | **Desktop layout** | From 900px wide: a sidebar, two-column screens and its own styles, kept apart from the phone design |  |
-| 🟨 **NEXT** | **Before and after answers** | Rewrite an answer and see the score change | 4 |
+| 🟨 **NEXT** | **Revise this answer** | From feedback, reopen your answer, edit it and see each score change; written cases only, never counts toward mastery | 4 |
 | 🟨 **NEXT** | **Weekly review** | What improved, what slipped, what is due | 5 |
 | ⬜ **LATER** | **Private notes and hints** | A notes box on cases, and hints that cost points | 11 |
 

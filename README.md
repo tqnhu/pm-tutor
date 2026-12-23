@@ -62,7 +62,7 @@ The full ranked list is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 1. Judge real-model output: run a set of cases, read the cases, replies and scores, and tune the prompts and rubrics.
 2. Set a billing budget alert and use a billed key.
 3. "Challenge this score": disagree, and the tutor re-grades with your argument.
-4. Before and after answers: rewrite an answer and see the score change.
+4. Revise this answer: from feedback, reopen your answer, edit it and see each score change (written cases only).
 5. Metrics and success cases: pick a metric, a guardrail and what would prove you wrong.
 
 ## Deploying to Google Cloud (Cloud Run)
