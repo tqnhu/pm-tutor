@@ -85,6 +85,7 @@ def test_a_wrong_decision_cannot_score_above_two_whatever_the_model_says(monkeyp
     assert not {"decision", "pattern", "why", "notes"} & set(case["public"])
     asked = json.dumps(llm.calls[0], default=str)
     assert "guard_broken" not in asked  # the writer never learns the result
+    assert any(x in asked for x in e.SETTINGS)  # code picks the setting, so cases do not repeat one
     url = f"/api/learners/a/practice/{case['scenario_id']}/submit"
     assert c.post(url, json={"answer": "Why:\nSign-ups went up."}).status_code == 422  # no decision, no grading
     llm.script = [scores("Sign-ups went up")]

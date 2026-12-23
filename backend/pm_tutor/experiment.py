@@ -23,17 +23,27 @@ PATTERNS = {
              "unsure": ("uneven_groups", "stopped_early")},
 }
 
+# Drawn by code: left to itself the model wrote four recipe apps in six cases.
+SETTINGS = (
+    "an online language school", "a hotel booking site", "accounting software for freelancers", "a job board",
+    "a second-hand clothes marketplace", "a project tool for small teams", "a news site with paid subscriptions",
+    "a clinic's appointment booking service", "a personal budgeting service", "an event ticket shop",
+    "customer support software", "a grocery delivery service", "a home energy provider's customer portal",
+    "an online pharmacy", "a train ticket seller", "a website builder", "a charity's donation site",
+    "a tool for writing and sending invoices", "a course platform for professionals", "a car rental company",
+)
+
 SYSTEM = (
     "You write the story around one A/B test for a product manager learning to read experiment results. The numbers "
-    "already exist and are added by code; you never see the result. Invent a realistic product and one change that was "
-    "tested, with half the people on the old version and half on the new one. 'context' is two or three sentences: what "
+    "already exist and are added by code; you never see the result. The setting is {setting}, used on "
+    "both phones and computers. Invent a realistic product for it and one change that was tested, with half the people on the old version and half on the new one. 'context' is two or three sentences: what "
     "the product is, what changed and why the team tried it. Do not say or hint how the test went, and do not write any "
     "figures or digits anywhere. 'people' is a plural noun for who was counted, such as visitors or accounts. Every "
     "metric is the share of all people in a group who did something, so name it as an action in two to six words, such "
     "as 'Finished sign-up'. 'main_metric' is what the change should raise; about {main} of people on the old version do "
     "it. 'must_not_fall' is a later, valuable action the change could plausibly hurt; about {fall} do it. "
     "'must_not_rise' is something bad the change could plausibly cause; about {rise} do it. The names must fit those "
-    "shares. Vary the setting; do not default to a sign-up form or a checkout page. Difficulty: {difficulty}. "
+    "shares. Difficulty: {difficulty}. "
     "Skills being practised: {skills}.\n"
     'JSON: {{"title": str, "context": str, "people": str, "main_metric": str, "must_not_fall": str, "must_not_rise": str}}'
 )
@@ -181,9 +191,10 @@ def make_data(difficulty="easy", rng=None, pattern=None) -> dict:
 
 
 # ---- The words around it -------------------------------------------------------------------------------
-def prompt_values(data) -> dict:
+def prompt_values(data, rng=None) -> dict:
     share = lambda m: f"{round(100 * m['counts'][0] / m['groups'][0])}%"
-    return dict(zip(("main", "fall", "rise"), map(share, data["metrics"])))
+    return {**dict(zip(("main", "fall", "rise"), map(share, data["metrics"]))),
+            "setting": (rng or random).choice(SETTINGS)}
 
 
 def signed(v) -> str:
