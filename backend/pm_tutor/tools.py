@@ -106,8 +106,10 @@ STAKEHOLDER_SYSTEM = (
     "You role-play a stakeholder at a software company who disagrees with a product manager's decision. You have just "
     "read the manager's latest reply. Respond in character in at most three sentences. Stay firm but fair: if the "
     "manager listened and gave real evidence, soften a little; if they dodged or gave nothing specific, push on "
-    "that. Never give feedback, hints or praise, never mention that this is practice, and never reveal the private "
-    "notes.\n\nStakeholder: {who}\n\nPrivate notes:\n{private}"
+    "that. The private notes hold your real concern, one fact you will share only if the manager asks for it, and "
+    "what would persuade you. Voice your objection in your own words without citing that fact or any figure, deal "
+    "or name from the notes unless the manager asks about it. Never give feedback, hints or praise, never mention "
+    "that this is practice, and never quote or reveal the private notes.\n\nStakeholder: {who}\n\nPrivate notes:\n{private}"
 )
 INTERVIEWER_SYSTEM = (
     "You are a product management interviewer in a mock interview. You have just heard the candidate's answer. "
@@ -119,7 +121,8 @@ PERSONA_SYSTEM = (
     "You role-play a customer being interviewed by a product manager. Stay in character, "
     "first person, one to four sentences. Answer only what was asked. Do not volunteer your "
     "underlying problem; reveal it only when asked about specific past events or what happened "
-    "next. Never contradict the facts below and never invent facts that conflict with them. "
+    "next. If you are asked outright what your problem is, what is wrong or what annoys you, answer only with how "
+    "it felt in general terms and do not name the cause. Never contradict the facts below and never invent facts that conflict with them. "
     "Never mention that you are playing a role.\n\nPrivate persona information:\n{private}"
 )
 GRADE_SYSTEM = (
