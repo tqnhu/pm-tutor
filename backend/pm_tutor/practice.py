@@ -12,6 +12,7 @@ from .limits import LimitError, spend
 from .llm import ask_json
 from .skills import CHAT_TYPES, COMPANY_STYLES, MAX_MOCK_ANSWERS, MAX_PUSHBACK_REPLIES, MOCK_KINDS, RUBRICS, SKILLS, review_days
 from .store import now
+from .tasks import request_top_up
 from .tools import ToolError, Tools
 
 MAX_ANSWER_CHARS = 4000
@@ -166,7 +167,7 @@ _CASES = {
 }
 
 
-def new_case(tools: Tools, llm, kind: str = "prioritization") -> dict:
+def new_case(tools: Tools, llm, kind: str = "prioritization", queue=None) -> dict:
     """Pick an activity and return a verified case, taken from the pool when one is free for this
     learner and otherwise written by the model. Only the public part is returned."""
     try:
@@ -181,9 +182,13 @@ def new_case(tools: Tools, llm, kind: str = "prioritization") -> dict:
             spend(tools.store, tools.learner_id, "case")     # only a model-written case counts
         except LimitError as e:
             raise PracticeError(e.status, e.message)
+        if kind in POOLED_KINDS:  # counted in the logs: the learner waits for this one
+            log.warning("pool miss kind=%s difficulty=%s", kind, act["difficulty"])
         out = write_case(tools, llm, kind, act)
         if kind in POOLED_KINDS:
             add_to_pool(tools, out["scenario_id"], act, seen_by=tools.learner_id)
+    if queue and kind in POOLED_KINDS:
+        request_top_up(queue, tools.store, tools.learner_id, act["type"], act["difficulty"])
     out["version"] = work.start(tools.store, tools.learner_id, out["scenario_id"], out)
     return out
 

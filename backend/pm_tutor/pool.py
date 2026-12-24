@@ -19,6 +19,13 @@ FILLER = "pool-filler"  # the learner id the fill job writes its scratch scenari
 DIFFICULTIES = ("easy", "medium", "hard")
 
 
+def write_one(tools, llm, kind, difficulty):
+    """Write, verify and pool one case. Returns its pool id, or None if it was a duplicate."""
+    act = {"type": kind, "difficulty": difficulty, "focus_skill": "", "target_skills": list(RUBRICS[kind])}
+    out = write_case(tools, llm, kind, act)
+    return add_to_pool(tools, out["scenario_id"], act)
+
+
 def fill(store, llm, target=10, kind="prioritization", difficulties=DIFFICULTIES, pause=0.0, say=print) -> dict:
     """Top every (type, difficulty) bucket up to `target` verified cases. Returns how many were added."""
     from .tools import Tools
@@ -27,10 +34,8 @@ def fill(store, llm, target=10, kind="prioritization", difficulties=DIFFICULTIES
     for d in difficulties:
         added[d], misses = 0, 0
         while store.pool_count(kind, d) < target and misses < 3:
-            act = {"type": kind, "difficulty": d, "focus_skill": "", "target_skills": list(RUBRICS[kind])}
             try:
-                out = write_case(tools, llm, kind, act)
-                new = add_to_pool(tools, out["scenario_id"], act)
+                new = write_one(tools, llm, kind, d)
             except PracticeError as e:
                 say(f"{kind}/{d}: {e.message}")
                 new = None
