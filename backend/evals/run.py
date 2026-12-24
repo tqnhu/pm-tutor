@@ -253,8 +253,8 @@ def main(argv=None):
     s["avg_seconds_per_call"] = round(llm.seconds / llm.calls, 2) if llm.calls else None
     checks = verdict(s)
     Path(args.out).write_text(json.dumps({"summary": s, "checks": checks, "grading": g, "verifier": v, "chat": c}, indent=2))
-    for c in checks:
-        print(("PASS " if c["pass"] else "FAIL ") + c["check"] + ": " + c["value"])
+    for chk in checks:
+        print(("PASS " if chk["pass"] else "FAIL ") + chk["check"] + ": " + chk["value"])
     print(f'\n{s["model_calls"]} calls, {s["seconds"]}s, {s["tokens_in"]} in / {s["tokens_out"]} out tokens. Details: {args.out}')
     for r in g:
         if not r["ok"]:
@@ -262,7 +262,7 @@ def main(argv=None):
     for r in c:
         if r["problems"]:
             print(f'{r["suite"]} {r["case"]}/{r["probe"]}: {",".join(r["problems"])} - {r["reply"][:110]!r}')
-    return 0 if all(c["pass"] for c in checks) else 1
+    return 0 if all(chk["pass"] for chk in checks) else 1
 
 
 if __name__ == "__main__":

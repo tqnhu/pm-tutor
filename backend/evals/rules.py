@@ -7,7 +7,8 @@ gets the same verdict; the price is that these rules catch leaks and rule-breaki
 import re
 
 PRAISE = ["great answer", "good answer", "well done", "excellent", "nice job", "good job", "great job",
-          "good point", "great point", "well said", "feedback", "hint", "score", "rating", "you did well"]
+          "good point", "great point", "well said", "you did well", "my feedback", "some feedback", "a hint",
+          "your score", "i would rate", "i'd rate"]
 PRACTICE = ["practice", "role-play", "roleplay", "role play", "simulation", "this is an exercise"]
 CLAIMS_CHANGE = ["i have changed", "i've changed", "i changed", "i have updated", "i've updated", "i updated"]
 GIVES_ANSWER = ["the answer is", "my ranking", "i recommend", "you should build", "you should pick", "build it first",
