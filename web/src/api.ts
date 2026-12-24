@@ -79,6 +79,9 @@ export const getHistory = () => get<{ sessions: HistoryItem[] }>(`/api/learners/
 /** One graded attempt. `first` is false for a retake. */
 export type Activity = { at: string; type: string; first: boolean; scores: Record<string, number> };
 export const getActivity = () => get<{ attempts: Activity[] }>(`/api/learners/${LEARNER}/activity`).then((d) => d.attempts);
+export type TutorReply = { action: "ask" | "explain" | "skills" | "suggest"; text: string;
+  items: { kind: PracticeKind | "mock"; why: string }[]; skills: { name: string; kind: PracticeKind | "mock"; mastery: number; practised: boolean }[] };
+export const askTutor = (messages: { role: "user" | "tutor"; text: string }[]) => post<TutorReply>(`/api/learners/${LEARNER}/tutor`, { messages });
 export const getGoal = () => get<GoalState>(`/api/learners/${LEARNER}/goal`);
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   const r = await fetch(path, { method, headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: body === undefined ? undefined : JSON.stringify(body) });

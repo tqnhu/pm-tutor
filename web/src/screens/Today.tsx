@@ -6,6 +6,8 @@ import { suggestedFor } from "../timer";
 import { useOnReturn } from "../sync";
 import GoalCard from "../components/GoalCard";
 import WeekCard from "../components/WeekCard";
+import TutorSheet from "../components/TutorSheet";
+import { exerciseName, progressOf, savedSession, type Exercise } from "../tutor";
 import useIsDesktop from "../layout/useIsDesktop";
 import TodayDesktop from "../layout/desktop/Today";
 import TodayPhone from "../layout/phone/Today";
@@ -21,6 +23,7 @@ export default function Today({ go }: { go: Go }) {
   const [skills, setSkills] = useState<Skill[]>([]);
   const [activity, setActivity] = useState<Activity[] | null>(null);
   const [err, setErr] = useState("");
+  const [asking, setAsking] = useState(false);
   const desktop = useIsDesktop();
   // The cards beside today's pick fill in as they arrive; only /today can fail the screen.
   const loadCards = () => {
@@ -39,7 +42,22 @@ export default function Today({ go }: { go: Go }) {
   const mins = Math.min(pick.kind === "mock" ? 15 : suggestedFor(pick.kind), goal?.goal?.minutes ?? 99);
   const what = pick.kind === "mock" ? "mock interview" : "case";
   const Layout = desktop ? TodayDesktop : TodayPhone;
-  return <Layout
+  const plan = savedSession();
+  const session = plan && activity ? progressOf(plan, activity) : null;
+  const next: Exercise | null = session?.next ?? null;
+  const toExercise = (k: Exercise) => (k === "mock" ? go.interview() : go.practice(k));
+  return <><Layout
+    session={next && <section className="sheet stack sessioncard" aria-labelledby="ses">
+        <span className="label green">Your session · {session!.done} of {session!.total} done</span>
+        <h2 id="ses" style={{ fontSize: 22, margin: 0 }}>Next: {exerciseName(next)}</h2>
+        <button className="btn" onClick={() => toExercise(next)}>Start</button>
+        <button className="link" onClick={() => setAsking(true)}>Change the plan</button>
+      </section>}
+    tutor={<section className="sheet stack" aria-labelledby="ask">
+        <h2 id="ask" style={{ fontSize: 22, margin: 0 }}>Want something else?</h2>
+        <p style={{ margin: 0, fontSize: 15 }}>Tell the tutor what you want to work on.</p>
+        <button className="btn2" onClick={() => setAsking(true)}>Ask the tutor</button>
+      </section>}
     goal={goal && <GoalCard state={goal} skills={skills} onOpen={go.interview} />}
     week={activity && <WeekCard items={activity} due={due.length} planned={g ? g.days ?? DEFAULT_DAYS : undefined} onOpen={go.review} />}
     header={<div className="stack" style={{ gap: 6 }}>
@@ -69,5 +87,7 @@ export default function Today({ go }: { go: Go }) {
               </li>)}
             </ul>}
         <button className="link seeall" onClick={go.progress}>See all skills &rarr;</button>
-      </section>} />;
+      </section>} />
+    {asking && <TutorSheet onClose={() => setAsking(false)} onPractice={go.practice} onInterview={go.interview} />}
+  </>;
 }

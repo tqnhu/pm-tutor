@@ -23,6 +23,7 @@ from .limits import LimitError, spend
 from .practice import KINDS, MAX_ATTEMPTS, PracticeError, ask, mock_answer, mock_finish, new_case, new_mock, new_pushback, retake, revise, submit, submit_sample
 from .skills import CRUNCH_DAYS, IN_SCOPE, INTERVIEW_PREFIX, SKILLS
 from .tools import ToolError, wants_interview
+from .tutor import TutorError, ask_tutor, clean_messages
 from .store import FirestoreStore, MemoryStore
 
 GROUPS = {"prio": "Prioritization", "disc": "Customer discovery", "int": "Interview preparation",
@@ -83,6 +84,10 @@ def skill_rows(learner: dict, now=None) -> list[dict]:
 
 class ChatIn(BaseModel):
     text: str
+
+
+class TutorIn(BaseModel):
+    messages: list[dict]
 
 
 class CoachIn(BaseModel):
@@ -207,6 +212,22 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
         except LimitError as e:
             raise HTTPException(e.status, e.message)
         return {"reply": tutor_for(lid).turn(body.text)}
+
+    @app.post("/api/learners/{lid}/tutor", dependencies=[Depends(guard)])
+    def tutor_ask(lid: str, body: TutorIn):
+        """Ask the tutor: one model call picks the next step. Shares the daily chat limit."""
+        try:
+            messages = clean_messages(body.messages)
+            model = llm()
+            spend(app.state.store, lid, "chat")
+        except (TutorError, LimitError) as e:
+            raise HTTPException(e.status, e.message)
+        learner = app.state.store.get_learner(lid)
+        rows = skill_rows(learner)
+        if not wants_interview(learner.get("goal")):
+            rows = [r for r in rows if not r["interview_only"]]
+        unfinished = [w["slot"] for w in work.listing(app.state.store, lid)]
+        return ask_tutor(model, messages, rows, learner.get("goal"), unfinished)
 
     @app.get("/api/learners/{lid}/coach", dependencies=[Depends(guard)])
     def coach_get(lid: str, sid: str | None = None):
