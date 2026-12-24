@@ -64,7 +64,7 @@ What the learner does, sees and keeps.
 | --- | --- | --- | ---: |
 | 🟩 **BUILT** | **Voice answers and read-aloud** | Dictate answers in mock interviews and pushback, edit the text before sending, and have questions read aloud. Uses the browser's speech, so no new server or key |  |
 | 🟩 **BUILT** | **Retakes and improvement view** | Retake a graded case without changing mastery or review dates. History groups attempts per case with chips, bars and a per-skill trend; Progress lists your biggest gains. Full detail is kept for the first attempt and the latest three, older ones keep their scores; capped at 25 attempts. Written cases and customer interviews only, not mock interviews or pushback yet |  |
-| 🟩 **BUILT** | **Goal and adaptive countdown plan** | Due skills first, strong skills drop out, each day says why |  |
+| 🟩 **BUILT** | **Goal and adaptive countdown plan** | Due skills first, strong skills drop out, each day says why; tap a day to start a mock for it |  |
 | 🟩 **BUILT** | **Mock interviews** | Four kinds, five questions with follow-ups |  |
 | 🟩 **BUILT** | **Company-style mocks** | Big tech, startup, B2B enterprise or consumer; mocks use it with role and level |  |
 | 🟨 **NEXT** | **Answer bank and timed mock** | Save your best answers; an optional time limit per answer | 5 |
@@ -177,7 +177,7 @@ What it runs on and how it is checked.
 | 🟩 **BUILT** | **Voice answers and read-aloud** | Dictate answers in mock interviews and pushback, edit the text before sending, and have questions read aloud. Uses the browser's speech, so no new server or key |  |
 | 🟩 **BUILT** | **Retakes and improvement view** | Retake a graded case without changing mastery or review dates. History groups attempts per case with chips, bars and a per-skill trend; Progress lists your biggest gains. Full detail is kept for the first attempt and the latest three, older ones keep their scores; capped at 25 attempts. Written cases and customer interviews only, not mock interviews or pushback yet |  |
 | 🟩 **BUILT** | **Case-type switch and pausable timer** | Eight types, each with its own draft. The timer shows a suggested time, pauses itself when you are away, stops at 30 minutes and can be turned off |  |
-| 🟩 **BUILT** | **Goal and adaptive countdown plan** | Due skills first, strong skills drop out, each day says why |  |
+| 🟩 **BUILT** | **Goal and adaptive countdown plan** | Due skills first, strong skills drop out, each day says why; tap a day to start a mock for it |  |
 | 🟩 **BUILT** | **Progress and History** | Mastery, due reviews, past answers with scores |  |
 | 🟩 **BUILT** | **Sample case on the sign-in page** | Written before sign-in, graded after |  |
 | 🟩 **BUILT** | **Desktop layout** | From 900px wide: a sidebar, two-column screens and its own styles, kept apart from the phone design |  |
