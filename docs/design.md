@@ -127,15 +127,43 @@ For a graded criterion with score *s* from 1 to 5, the normalized score is *x = 
 
 ## Case pool
 
-Writing and verifying a case costs three or more model calls. `new_case` first asks the store for a verified case this learner has not had (`pool_take`: least served first) and copies it into a scenario the learner owns, with no model call. If the pool has nothing it writes a case as before and shares it (`pool_add`), so the pool also fills from live use.
+Everything about the pool is in this section: how it works, what it holds, how to fill it, where it stands and what has been checked.
 
-Pooled kinds (`POOLED_KINDS` in `practice.py`): prioritization, customer interview, strategy, PRD, spot-the-flaw and metrics, each at easy, medium and hard. Mock interviews and stakeholder pushback are written per learner and never pooled.
+### How it works
 
-Fill it ahead of time with `python -m pm_tutor.pool --target 10` (every kind and difficulty), or `--kind prd --kind critique` for some. `fill_all` returns what it added per kind and difficulty. A fill carries on when the model service errors (a 429 or 503): it prints a waiting line and sleeps at least 30 seconds before trying again. On the Gemini free tier use `--pause 14`: the limit is 15 requests a minute and each case takes about three calls.
+Writing and verifying a case costs three or more model calls. `new_case` first asks the store for a verified case this learner has not had (`pool_take`: least served first) and copies it into a scenario the learner owns, with no model call. If the pool has nothing it writes a case as before and shares it (`pool_add`), so the pool also fills from live use. A case served from the pool does not count against the learner's daily limit for new cases (`limits.py`); a case the model writes does.
 
-Storage: Firestore `case_pool/{fingerprint}` plus `learners/{lid}/seen/{fingerprint}`, which needs the composite index on `case_pool` (type, difficulty, retired, rand). A pool failure never blocks practice: the code logs it and writes a case instead. Bump `POOL_VERSION` when the case prompt changes.
+Pooled kinds (`POOLED_KINDS` in `practice.py`): prioritization, customer interview, strategy, PRD, spot-the-flaw, metrics and experiment, each at easy, medium and hard. Mock interviews and stakeholder pushback are written per learner and never pooled.
 
-Status on Dec 21, 2026: the Firestore index is live and was checked with a count query. Firestore holds 30 prioritization cases and a fill of the other four kinds was still running. Until a kind is filled, the first learners to ask for it wait for a written case.
+### Storage
+
+Firestore `case_pool/{fingerprint}` plus `learners/{lid}/seen/{fingerprint}`, which needs the composite index on `case_pool` (type, difficulty, retired, rand). A pool failure never blocks practice: the code logs it and writes a case instead. Bump `POOL_VERSION` when the case prompt changes.
+
+### Filling it ahead of time
+
+`python -m pm_tutor.pool --target 10` fills every kind and difficulty, or `--kind prd --kind critique` fills some. `fill_all` returns what it added per kind and difficulty. A fill carries on when the model service errors (a 429 or 503): it prints a waiting line and sleeps at least 30 seconds before trying again. On the Gemini free tier use `--pause 14`: the limit is 15 requests a minute and each case takes about three calls. A fill uses the same Gemini key and quota as the live app, so run it when nobody is practising. Until a kind is filled, the first learners to ask for it wait for a written case.
+
+### Status on Dec 24, 2026
+
+The `case_pool` index is live (READY) and Firestore holds 95 verified cases, counted by a query:
+
+| Kind | Easy | Medium | Hard |
+| --- | --- | --- | --- |
+| Prioritization | 10 | 10 | 10 |
+| Customer interview | 10 | 10 | 10 |
+| PRD | 9 | 5 | 1 |
+| Strategy | 10 | 6 | 2 |
+| Spot-the-flaw | 1 | 0 | 0 |
+| Metrics | 1 | 0 | 0 |
+| Experiment | 0 | 0 | 0 |
+
+Prioritization and customer interview are full. The other five kinds are partly filled or nearly empty, and about 115 cases (roughly 350 model calls) are still needed to reach 10 per difficulty.
+
+### Checked and not checked
+
+Checked: the index is READY and the fill has written 95 cases to real Firestore (a count query); the pool, its fill and the seen-tracking with the backend tests against the in-memory store and a scripted fake model.
+
+Not yet checked: serving a pooled non-prioritization case to a signed-in learner on the live site.
 
 ## Retakes
 
@@ -199,11 +227,11 @@ The web app has its own tests (`cd web && npm test`, 175 tests) and a type check
 
 ### What has and has not been tested
 
-The 138 backend tests exercise the HTTP API and the in-memory store, and with `FIRESTORE_EMULATOR_HOST` set more run the store, retake and sync tests on the Firestore emulator. They cover the pool and its fill, retakes and pruning, the BigQuery event copy and the real loop, tools, mastery rule, quote validation, verification guard, step cap and every practice flow against a scripted fake model. The 175 web tests cover the screens.
+The 138 backend tests exercise the HTTP API and the in-memory store, and with `FIRESTORE_EMULATOR_HOST` set more run the store, retake and sync tests on the Firestore emulator. They cover the pool and its fill (see Case pool), retakes and pruning, the BigQuery event copy and the real loop, tools, mastery rule, quote validation, verification guard, step cap and every practice flow against a scripted fake model. The 178 web tests cover the screens.
 
-Checked against real services: the Gemini backend, the Cloud Run deploy and Firestore pool index (a count query returned 0 before the fill, and 30 prioritization cases were written), and Cloud Run logs after each deploy. On Dec 22, 2026 the owner confirmed that sync works between their two devices.
+Checked against real services: the Gemini backend, the Cloud Run deploy and Cloud Run logs after each deploy. The Firestore pool has its own status under Case pool. On Dec 22, 2026 the owner confirmed that sync works between their two devices.
 
-Not yet tested: the evaluation harness on the real model (`backend/evals`, prompts are untuned), grading fairness against human scores, the Firestore newest-first grade read in production (it passes on the emulator, which does not enforce indexes), a retake end to end on the live site, serving a pooled non-prioritization case to a signed-in learner, and voice with a real microphone. Expect to edit the prompts after your first five sessions.
+Not yet tested: the evaluation harness on the real model (`backend/evals`, prompts are untuned), grading fairness against human scores, the Firestore newest-first grade read in production (it passes on the emulator, which does not enforce indexes), a retake end to end on the live site, and voice with a real microphone. Expect to edit the prompts after your first five sessions.
 
 ## Weekly and monthly review
 
@@ -262,7 +290,7 @@ The tutor’s quality on a real model is still the open question: the tests use 
 | Built | Seven practice kinds, mock interviews, quote-backed grading | Tested with a fake model |
 | Built | Goal and countdown plan, coach dock, timer, voice in mocks and pushback | On screen |
 | Built | Retakes with first-and-latest-three retention, gains on Progress | Live on Cloud Run |
-| Built | Case pool for six kinds | Prioritization filled; metrics not filled yet |
+| Built | Case pool for seven kinds | Index live; two kinds full, five partly filled (see Case pool) |
 | Built | HTTP API, web app, Google sign-in, Cloud Run, Vercel, BigQuery event copy | Deployed |
 | Built | Sync between devices, one Firestore backend | Live |
 | Built | Desktop layout with a sidebar, kept apart from the phone design | Merged; live on Vercel |

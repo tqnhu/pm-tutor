@@ -8,6 +8,7 @@ import json
 import logging
 
 from . import experiment, work
+from .limits import LimitError, spend
 from .llm import ask_json
 from .skills import CHAT_TYPES, COMPANY_STYLES, MAX_MOCK_ANSWERS, MAX_PUSHBACK_REPLIES, MOCK_KINDS, RUBRICS, SKILLS, review_days
 from .store import now
@@ -177,6 +178,10 @@ def new_case(tools: Tools, llm, kind: str = "prioritization", queue=None) -> dic
         raise PracticeError(409, str(e))
     out = _from_pool(tools, act, kind) if kind in POOLED_KINDS else None
     if not out:
+        try:
+            spend(tools.store, tools.learner_id, "case")     # only a model-written case counts
+        except LimitError as e:
+            raise PracticeError(e.status, e.message)
         if kind in POOLED_KINDS:  # counted in the logs: the learner waits for this one
             log.warning("pool miss kind=%s difficulty=%s", kind, act["difficulty"])
         out = write_case(tools, llm, kind, act)

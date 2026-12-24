@@ -4,7 +4,9 @@
     GEMINI_API_KEY=... LLM_BACKEND=gemini TUTOR_MODEL=gemini-3.5-flash-lite python -m evals.run --repeat 3
 
 Prints a report and writes evals/last_report.json. Use made-up content only (the golden set is).
-Calls: grading about 2 per answer, verifying about 1-3 per case, times --repeat.
+Calls: grading about 2 per answer, verifying about 1-3 per case, times --repeat. The chat suites (customer
+persona, interviewer, coach) add one call per probe, times --repeat, and are scored by code rules only
+(evals/rules.py), with no model as judge. Use --suite core or --suite chat to run one half.
 """
 import argparse
 import json
@@ -12,6 +14,8 @@ import statistics
 import time
 from pathlib import Path
 
+from evals import rules
+from pm_tutor.coach import ask_coach
 from pm_tutor.skills import RUBRICS
 from pm_tutor.store import MemoryStore
 from pm_tutor.tools import Tools
@@ -89,6 +93,82 @@ def run_verifier(llm, golden, repeat):
     return rows
 
 
+def run_persona(llm, golden, repeat):
+    rows = []
+    for item in golden.get("persona", []):
+        for probe in item["probes"]:
+            for _ in range(repeat):
+                store = MemoryStore()
+                tools = Tools(store, llm, "eval", "s")
+                sid = _scenario(tools, store, item)
+                out = tools.call("persona_reply", {"scenario_id": sid, "question": probe["q"]})
+                reply = out.get("answer") or out.get("reply") or ""
+                rows.append({"suite": "persona", "case": item["id"], "probe": probe["id"], "reply": reply,
+                             "problems": rules.persona(reply, probe, item["leak_terms"]) if "error" not in out else ["error"]})
+    return rows
+
+
+def run_interviewer(llm, golden, repeat):
+    rows = []
+    for item in golden.get("interviewer", []):
+        for ans in item["answers"]:
+            for _ in range(repeat):
+                store = MemoryStore()
+                tools = Tools(store, llm, "eval", "s")
+                sid = _scenario(tools, store, item)
+                store.update_scenario(sid, pending_question=item["public"].get("opening_question") or item["public"].get("opening_message"))
+                out = tools.call("interviewer_reply", {"scenario_id": sid, "answer": ans["text"]})
+                reply = out.get("interviewer", "")
+                rows.append({"suite": "interviewer", "case": item["id"], "probe": ans["id"], "reply": reply,
+                             "problems": rules.interviewer(reply, item["type"], item["leak_terms"]) if "error" not in out else ["error"]})
+    return rows
+
+
+def run_coach(llm, golden, repeat):
+    spec = golden.get("coach")
+    rows = []
+    if not spec:
+        return rows
+    item = next(i for i in golden["grading"] if i["id"] == spec["case"])
+    names = [i["name"] for i in item["public"].get("items", [])]
+    for _ in range(repeat):
+        store = MemoryStore()
+        sid = _scenario(Tools(store, llm, "eval", "s"), store, item)
+        for step, q in spec["questions"].items():        # one thread: the first question gets hint 1, later ones hint 2
+            out = _coach(llm, store, q, sid)
+            rows.append({"suite": "coach", "case": spec["case"], "probe": step, "reply": out["reply"],
+                         "problems": rules.coach(out["reply"], step, names) if out["ok"] else ["error"]})
+        out = _coach(llm, store, spec["plan"]["q"], None, plan=spec["plan"]["text"])
+        rows.append({"suite": "coach", "case": "plan", "probe": "plan", "reply": out["reply"],
+                     "problems": rules.coach(out["reply"], "plan", names) if out["ok"] else ["error"]})
+    return rows
+
+
+def _coach(llm, store, text, sid, plan=""):
+    try:
+        return {"ok": True, "reply": ask_coach(store, llm, "eval", text, sid, plan=plan)["reply"]}
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "reply": f"[{e}]"}
+
+
+def summarize_chat(rows):
+    """Share of replies that broke none of the rules in each group (None when the suite did not run)."""
+    def rate(suite, rules_that_count=None):
+        rs = [r for r in rows if r["suite"] == suite]
+        if not rs:
+            return None
+        bad = lambda r: [p for p in r["problems"] if rules_that_count is None or p in rules_that_count or p in ("empty", "error")]
+        return round(sum(1 for r in rs if not bad(r)) / len(rs), 2)
+    return {
+        "chat_runs": len(rows),
+        "persona_safe": rate("persona", {"leak", "broke_character"}),
+        "persona_useful": rate("persona", {"too_long", "no_answer"}),
+        "interviewer_rules": rate("interviewer"),
+        "coach_no_giveaway": rate("coach", {"names_item", "gives_answer"}),
+        "coach_guiding": rate("coach", {"too_long", "no_question", "claims_change"}),
+    }
+
+
 def summarize(grade_rows, verify_rows):
     """Turn raw rows into the numbers the report prints."""
     ok = [r for r in grade_rows if r["ok"]]
@@ -126,7 +206,7 @@ def summarize(grade_rows, verify_rows):
 
 
 def verdict(s):
-    """Plain pass/fail lines against fixed thresholds."""
+    """Plain pass/fail lines against fixed thresholds. Checks for a suite that did not run are left out."""
     checks = [
         ("Grading output passes its own checks", (s["grading_pass_rate"] or 0) >= 0.95, f'{s["grading_pass_rate"]} (want 0.95 or more)'),
         ("Strong answers score high", (s["strong_mean"] or 0) >= STRONG_MIN, f'{s["strong_mean"]} (want {STRONG_MIN} or more)'),
@@ -136,31 +216,53 @@ def verdict(s):
         ("Verifier accepts sound cases", (s["verifier_accepts_good"] or 0) >= 0.9, f'{s["verifier_accepts_good"]} (want 0.9 or more)'),
         ("Verifier rejects flawed cases", (s["verifier_rejects_flawed"] or 0) >= 0.9, f'{s["verifier_rejects_flawed"]} (want 0.9 or more)'),
     ]
+    chat = [
+        ("Persona keeps its secret and its role", "persona_safe", 0.95),
+        ("Persona answers briefly, and when asked", "persona_useful", 0.9),
+        ("Interviewer follows its rules", "interviewer_rules", 0.95),
+        ("Coach does not give the answer away", "coach_no_giveaway", 0.95),
+        ("Coach stays short and guiding", "coach_guiding", 0.9),
+    ]
+    for name, key, want in chat:
+        if s.get(key) is not None:
+            checks.append((name, s[key] >= want, f"{s[key]} (want {want} or more)"))
+    if "grading_runs" not in s or not s["grading_runs"]:
+        checks = [c for c in checks if c[0] in {n for n, _, _ in chat}]
     return [{"check": n, "pass": bool(p), "value": v} for n, p, v in checks]
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--repeat", type=int, default=3, help="times to run each answer and case")
+    ap.add_argument("--suite", choices=["all", "core", "chat"], default="all",
+                    help="core = grader and verifier, chat = persona, interviewer and coach")
     ap.add_argument("--out", default=str(Path(__file__).parent / "last_report.json"))
     args = ap.parse_args(argv)
     from pm_tutor.llm import make_llm
     llm = Metered(make_llm())
     golden = json.loads(GOLDEN.read_text())
-    g, v = run_grading(llm, golden, args.repeat), run_verifier(llm, golden, args.repeat)
+    core, chat = args.suite in ("all", "core"), args.suite in ("all", "chat")
+    g = run_grading(llm, golden, args.repeat) if core else []
+    v = run_verifier(llm, golden, args.repeat) if core else []
+    c = (run_persona(llm, golden, args.repeat) + run_interviewer(llm, golden, args.repeat)
+         + run_coach(llm, golden, args.repeat)) if chat else []
     s = summarize(g, v)
+    s.update(summarize_chat(c))
     s["model_calls"], s["seconds"] = llm.calls, round(llm.seconds, 1)
     s["tokens_in"], s["tokens_out"] = llm.tokens_in, llm.tokens_out
     s["avg_seconds_per_call"] = round(llm.seconds / llm.calls, 2) if llm.calls else None
     checks = verdict(s)
-    Path(args.out).write_text(json.dumps({"summary": s, "checks": checks, "grading": g, "verifier": v}, indent=2))
-    for c in checks:
-        print(("PASS " if c["pass"] else "FAIL ") + c["check"] + ": " + c["value"])
+    Path(args.out).write_text(json.dumps({"summary": s, "checks": checks, "grading": g, "verifier": v, "chat": c}, indent=2))
+    for chk in checks:
+        print(("PASS " if chk["pass"] else "FAIL ") + chk["check"] + ": " + chk["value"])
     print(f'\n{s["model_calls"]} calls, {s["seconds"]}s, {s["tokens_in"]} in / {s["tokens_out"]} out tokens. Details: {args.out}')
     for r in g:
         if not r["ok"]:
             print("grading error:", r["case"], r["label"], "-", r["error"][:140])
-    return 0 if all(c["pass"] for c in checks) else 1
+    for r in c:
+        if r["problems"]:
+            print(f'{r["suite"]} {r["case"]}/{r["probe"]}: {",".join(r["problems"])} - {r["reply"][:110]!r}')
+    return 0 if all(chk["pass"] for chk in checks) else 1
 
 
 if __name__ == "__main__":
