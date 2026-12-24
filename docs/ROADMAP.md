@@ -6,9 +6,9 @@ PM Tutor, as of 23 December 2026. The same 48 items, grouped two ways: by what a
 
 ## At a glance
 
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜
 
-🟩 **Built** 32  ·  🟨 **Next** 5  ·  ⬜ **Later** 11  ·  each square is one item
+🟩 **Built** 33  ·  🟨 **Next** 5  ·  ⬜ **Later** 10  ·  each square is one item
 
 ## Upcoming, in priority order
 
@@ -19,16 +19,15 @@ PM Tutor, as of 23 December 2026. The same 48 items, grouped two ways: by what a
 | 3 | 🟨 | **Challenge this score** | Disagree and the tutor re-grades with your argument |
 | 4 | 🟨 | **Stop chat overwrites between instances** | A version check on save; two simultaneous saves can clash today |
 | 5 | 🟨 | **Answer bank and timed mock** | Save your best answers; an optional time limit per answer |
-| 6 | ⬜ | **Chat tutor runs the newer case types** | It only picks prioritization, discovery and interview skills |
-| 7 | ⬜ | **Reminders, streaks, then export** | A nudge when a review is due; streak, level and points; download history |
-| 8 | ⬜ | **Private notes and hints** | A notes box on cases, and hints that cost points |
-| 9 | ⬜ | **Objective grading** | Discounts lucky guesses |
-| 10 | ⬜ | **Vertex AI evaluation** | Test the grader and verifier prompts |
-| 11 | ⬜ | **Question bank and exam mode** | Timed sessions, a syllabus-based skill map |
-| 12 | ⬜ | **Course uploads** | Cloud Storage and Vertex AI Search, so the tutor can teach from your own material |
-| 13 | ⬜ | **Cloud Tasks or Pub/Sub** | Slow work off the request |
-| 14 | ⬜ | **API Gateway and Cloud Armor** | Rate limits and abuse protection |
-| 15 | ⬜ | **Looker Studio dashboard** | On the BigQuery events |
+| 6 | ⬜ | **Reminders, streaks, then export** | A nudge when a review is due; streak, level and points; download history |
+| 7 | ⬜ | **Private notes and hints** | A notes box on cases, and hints that cost points |
+| 8 | ⬜ | **Objective grading** | Discounts lucky guesses |
+| 9 | ⬜ | **Vertex AI evaluation** | Test the grader and verifier prompts |
+| 10 | ⬜ | **Question bank and exam mode** | Timed sessions, a syllabus-based skill map |
+| 11 | ⬜ | **Course uploads** | Cloud Storage and Vertex AI Search, so the tutor can teach from your own material |
+| 12 | ⬜ | **Cloud Tasks or Pub/Sub** | Slow work off the request |
+| 13 | ⬜ | **API Gateway and Cloud Armor** | Rate limits and abuse protection |
+| 14 | ⬜ | **Looker Studio dashboard** | On the BigQuery events |
 
 ## By functionality
 
@@ -38,7 +37,7 @@ What the learner does, sees and keeps.
 
 *What the learner does*
 
-🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜  **9 of 11 built**
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜  **10 of 11 built**
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
@@ -51,8 +50,8 @@ What the learner does, sees and keeps.
 | 🟩 **BUILT** | **Case-type switch and pausable timer** | Eight types, each with its own draft. The timer shows a suggested time, pauses itself when you are away, stops at 30 minutes and can be turned off |  |
 | 🟩 **BUILT** | **Metrics and success cases** | Pick a metric, a guardrail and what would prove you wrong |  |
 | 🟩 **BUILT** | **Read an experiment** | Decide whether to ship from a table of results. Code sets the numbers and the right decision |  |
-| ⬜ **LATER** | **Chat tutor runs the newer case types** | It only picks prioritization, discovery and interview skills | 6 |
-| ⬜ **LATER** | **Private notes and hints** | A notes box on cases, and hints that cost points | 8 |
+| 🟩 **BUILT** | **Ask the tutor** | Say what you want on Today; the model picks one step (ask, explain, show weak skills or suggest up to three exercises) and code carries it out |  |
+| ⬜ **LATER** | **Private notes and hints** | A notes box on cases, and hints that cost points | 7 |
 
 ### Interview prep
 
@@ -79,15 +78,15 @@ What the learner does, sees and keeps.
 | --- | --- | --- | ---: |
 | 🟩 **BUILT** | **Coach dock** | A collapsible coach beside cases, feedback and the interview plan: a nudge, then an explanation; locked until graded conversations are scored; 20 messages a day |  |
 | 🟩 **BUILT** | **Quote-backed grading** | Every score quotes the learner's own words |  |
-| 🟩 **BUILT** | **Automated tests** | 140 backend and 177 web, run against a scripted model; plus an evaluation set for the grader and verifier (not yet run on the real model) |  |
+| 🟩 **BUILT** | **Automated tests** | 163 backend and 190 web, run against a scripted model; plus an evaluation set for the grader and verifier (not yet run on the real model) |  |
 | 🟩 **BUILT** | **Newest-first grade reads** | Grades are listed newest first with a limit, so History and Progress stay fast as practice history grows |  |
 | 🟩 **BUILT** | **Web tests in CI** | CI now runs the backend tests, the web tests and the web build on every push |  |
 | 🟩 **BUILT** | **Test Firestore chat save and restore** | Passes on the Firestore emulator, with the other store tests |  |
 | 🟩 **BUILT** | **Revise this answer** | From feedback, reopen your answer, edit it and see each score change; written cases only, never counts toward mastery, the skill summary or biggest gains |  |
 | 🟨 **NEXT** | **Try the new work with the real model** | Run each new case type, the coach and a real sign-in; read the output; tune prompts | 1 |
 | 🟨 **NEXT** | **Challenge this score** | Disagree and the tutor re-grades with your argument | 3 |
-| ⬜ **LATER** | **Objective grading** | Discounts lucky guesses | 9 |
-| ⬜ **LATER** | **Vertex AI evaluation** | Test the grader and verifier prompts | 10 |
+| ⬜ **LATER** | **Objective grading** | Discounts lucky guesses | 8 |
+| ⬜ **LATER** | **Vertex AI evaluation** | Test the grader and verifier prompts | 9 |
 
 ### Progress and motivation
 
@@ -101,8 +100,8 @@ What the learner does, sees and keeps.
 | 🟩 **BUILT** | **Progress and History** | Mastery, due reviews, past answers with scores |  |
 | 🟩 **BUILT** | **Event copy to BigQuery** | Learner ids hashed |  |
 | 🟩 **BUILT** | **Weekly and monthly review** | What improved, what slipped, what is due, and a month view with streaks and case types |  |
-| ⬜ **LATER** | **Reminders, streaks, then export** | A nudge when a review is due; streak, level and points; download history | 7 |
-| ⬜ **LATER** | **Looker Studio dashboard** | On the BigQuery events | 15 |
+| ⬜ **LATER** | **Reminders, streaks, then export** | A nudge when a review is due; streak, level and points; download history | 6 |
+| ⬜ **LATER** | **Looker Studio dashboard** | On the BigQuery events | 14 |
 
 ### Learning content
 
@@ -112,8 +111,8 @@ What the learner does, sees and keeps.
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
-| ⬜ **LATER** | **Question bank and exam mode** | Timed sessions, a syllabus-based skill map | 11 |
-| ⬜ **LATER** | **Course uploads** | Cloud Storage and Vertex AI Search, so the tutor can teach from your own material | 12 |
+| ⬜ **LATER** | **Question bank and exam mode** | Timed sessions, a syllabus-based skill map | 10 |
+| ⬜ **LATER** | **Course uploads** | Cloud Storage and Vertex AI Search, so the tutor can teach from your own material | 11 |
 
 ### Platform and experience
 
@@ -133,8 +132,8 @@ What the learner does, sees and keeps.
 | 🟩 **BUILT** | **Desktop layout** | From 900px wide: a sidebar, two-column screens and its own styles, kept apart from the phone design |  |
 | 🟨 **NEXT** | **Billing budget alert, and a billed key** | Free-tier inputs may be used by Google, and the key can run out | 2 |
 | 🟨 **NEXT** | **Stop chat overwrites between instances** | A version check on save; two simultaneous saves can clash today | 4 |
-| ⬜ **LATER** | **Cloud Tasks or Pub/Sub** | Slow work off the request | 13 |
-| ⬜ **LATER** | **API Gateway and Cloud Armor** | Rate limits and abuse protection | 14 |
+| ⬜ **LATER** | **Cloud Tasks or Pub/Sub** | Slow work off the request | 12 |
+| ⬜ **LATER** | **API Gateway and Cloud Armor** | Rate limits and abuse protection | 13 |
 
 ## By technical area
 
@@ -144,7 +143,7 @@ What it runs on and how it is checked.
 
 *Loop, tools, models, prompts*
 
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨⬜⬜  **12 of 16 built**
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨⬜  **13 of 16 built**
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
@@ -162,8 +161,8 @@ What it runs on and how it is checked.
 | 🟩 **BUILT** | **Read an experiment** | Decide whether to ship from a table of results. Code sets the numbers and the right decision |  |
 | 🟨 **NEXT** | **Try the new work with the real model** | Run each new case type, the coach and a real sign-in; read the output; tune prompts | 1 |
 | 🟨 **NEXT** | **Challenge this score** | Disagree and the tutor re-grades with your argument | 3 |
-| ⬜ **LATER** | **Chat tutor runs the newer case types** | It only picks prioritization, discovery and interview skills | 6 |
-| ⬜ **LATER** | **Objective grading** | Discounts lucky guesses | 9 |
+| 🟩 **BUILT** | **Ask the tutor** | Say what you want on Today; the model picks one step (ask, explain, show weak skills or suggest up to three exercises) and code carries it out |  |
+| ⬜ **LATER** | **Objective grading** | Discounts lucky guesses | 8 |
 
 ### Web app
 
@@ -183,7 +182,7 @@ What it runs on and how it is checked.
 | 🟩 **BUILT** | **Desktop layout** | From 900px wide: a sidebar, two-column screens and its own styles, kept apart from the phone design |  |
 | 🟩 **BUILT** | **Revise this answer** | From feedback, reopen your answer, edit it and see each score change; written cases only, never counts toward mastery, the skill summary or biggest gains |  |
 | 🟩 **BUILT** | **Weekly and monthly review** | What improved, what slipped, what is due, and a month view with streaks and case types |  |
-| ⬜ **LATER** | **Private notes and hints** | A notes box on cases, and hints that cost points | 8 |
+| ⬜ **LATER** | **Private notes and hints** | A notes box on cases, and hints that cost points | 7 |
 
 ### Data and storage
 
@@ -200,9 +199,9 @@ What it runs on and how it is checked.
 | 🟩 **BUILT** | **Sync between devices** | Unfinished cases, drafts and timer follow the learner, with Firestore as the one database behind both addresses |  |
 | 🟨 **NEXT** | **Stop chat overwrites between instances** | A version check on save; two simultaneous saves can clash today | 4 |
 | 🟨 **NEXT** | **Answer bank and timed mock** | Save your best answers; an optional time limit per answer | 5 |
-| ⬜ **LATER** | **Question bank and exam mode** | Timed sessions, a syllabus-based skill map | 11 |
-| ⬜ **LATER** | **Course uploads** | Cloud Storage and Vertex AI Search, so the tutor can teach from your own material | 12 |
-| ⬜ **LATER** | **Looker Studio dashboard** | On the BigQuery events | 15 |
+| ⬜ **LATER** | **Question bank and exam mode** | Timed sessions, a syllabus-based skill map | 10 |
+| ⬜ **LATER** | **Course uploads** | Cloud Storage and Vertex AI Search, so the tutor can teach from your own material | 11 |
+| ⬜ **LATER** | **Looker Studio dashboard** | On the BigQuery events | 14 |
 
 ### Cloud and delivery
 
@@ -216,9 +215,9 @@ What it runs on and how it is checked.
 | 🟩 **BUILT** | **Cloud Run and Vercel** | Cloud Run is the main home (up to 3 instances); Vercel is a second address |  |
 | 🟩 **BUILT** | **Secret Manager for the Gemini key** | The key is never in the code or the image |  |
 | 🟨 **NEXT** | **Billing budget alert, and a billed key** | Free-tier inputs may be used by Google, and the key can run out | 2 |
-| ⬜ **LATER** | **Reminders, streaks, then export** | A nudge when a review is due; streak, level and points; download history | 7 |
-| ⬜ **LATER** | **Cloud Tasks or Pub/Sub** | Slow work off the request | 13 |
-| ⬜ **LATER** | **API Gateway and Cloud Armor** | Rate limits and abuse protection | 14 |
+| ⬜ **LATER** | **Reminders, streaks, then export** | A nudge when a review is due; streak, level and points; download history | 6 |
+| ⬜ **LATER** | **Cloud Tasks or Pub/Sub** | Slow work off the request | 12 |
+| ⬜ **LATER** | **API Gateway and Cloud Armor** | Rate limits and abuse protection | 13 |
 
 ### Quality and testing
 
@@ -231,7 +230,7 @@ What it runs on and how it is checked.
 | 🟩 **BUILT** | **Automated tests** | 140 backend and 177 web, run against a scripted model; plus an evaluation set for the grader and verifier (not yet run on the real model) |  |
 | 🟩 **BUILT** | **Web tests in CI** | CI now runs the backend tests, the web tests and the web build on every push |  |
 | 🟩 **BUILT** | **Test Firestore chat save and restore** | Passes on the Firestore emulator, with the other store tests |  |
-| ⬜ **LATER** | **Vertex AI evaluation** | Test the grader and verifier prompts | 10 |
+| ⬜ **LATER** | **Vertex AI evaluation** | Test the grader and verifier prompts | 9 |
 
 ---
 

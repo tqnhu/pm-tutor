@@ -42,7 +42,7 @@ The skill map and today's pick work without a model. "Start practice" calls the 
 | Area | State |
 | --- | --- |
 | Agent loop, tools, learner model, interview prep | Built; tested with a fake model |
-| HTTP API: skills, today, chat, practice case/ask/submit, history, activity, progress, goal, mock interview (start, answer, finish), end | Built and tested |
+| HTTP API: skills, today, chat, practice case/ask/submit, history, activity, progress, goal, ask the tutor, mock interview (start, answer, finish), end | Built and tested |
 | Web (phone and desktop, Butter Hatch): Today, Practice with pause/resume timer, Feedback, customer discovery, Interview prep, Mock interview, Progress, History, weekly and monthly review, goal setup, revising a written answer from its feedback | Built |
 | Sync between devices: unfinished cases, drafts, timer, mock interviews | Live; storage tests run on the Firestore emulator |
 | Automated tests | 140 backend (more with the Firestore emulator), 177 web; CI runs without the emulator |
