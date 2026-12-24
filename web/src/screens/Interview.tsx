@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteGoal, getGoal, getProgress, GoalState, MOCK_KINDS, MockKind, Skill } from "../api";
 import { Bar, Label } from "../components/ui";
 import GoalForm, { GoalFormHandle } from "../components/GoalForm";
-import { buildPlan, fmtDate, parseDay } from "../lib";
+import { buildPlan, fmtDate, parseDay, PlanDay } from "../lib";
+import PlanDaySheet from "../components/PlanDaySheet";
 import Mock, { hasSavedMock } from "./Mock";
 import { useCoach } from "../coach/Coach";
 import { syncAll, useOnReturn } from "../sync";
@@ -24,6 +25,7 @@ export default function Interview({ onChange }: { onChange: () => void }) {
   const [picked, setPicked] = useState(false); // the learner chose a kind themselves, so the pinned button stops following the plan
   const [creating, setCreating] = useState(false); // "Set a goal" opens the form as its own screen
   const [rmErr, setRmErr] = useState("");
+  const [openDay, setOpenDay] = useState<(PlanDay & { mock: MockKind }) | null>(null);
   const desktop = useIsDesktop();
   const removeGoal = () => deleteGoal().then(() => { formRef.current?.discard(); setRemoving(false); setEditing(false); load(); onChange(); }, (e) => setRmErr(String(e.message)));
   const load = () => { getGoal().then(setGs).catch((e) => setErr(String(e.message))); };
@@ -91,11 +93,18 @@ export default function Interview({ onChange }: { onChange: () => void }) {
         </section>}
       plan={plan && <section className="sheet plan" aria-labelledby="pl">
       <h2 id="pl" style={{ fontSize: 26 }}>Your plan</h2>
+      <p className="aside" style={{ margin: "4px 0 0", fontSize: 15 }}>Choose a day to practise it now.</p>
       <div className="calwrap"><div className={`cal${allDays ? " all" : ""}`} role="list">
         {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="label calhead" aria-hidden="true">{d}</div>)}
         {Array.from({ length: pad }, (_, i) => <div key={`p${i}`} className="pad" aria-hidden="true" />)}
-        {shown.map((d, i) => <div key={d.date.toISOString()} role="listitem" className={`day ${d.kind === "day" ? "final" : d.kind}${d.today ? " today" : ""}${i >= 4 ? " late" : ""}`}>
-          <span className="dn">{fmtDate(d.date)}{d.today ? " · today" : ""}</span><span className="dl">{d.label}</span>{d.note && <span className="dnote">{d.note}</span>}</div>)}
+        {shown.map((d, i) => {
+          const cls = `day ${d.kind === "day" ? "final" : d.kind}${d.today ? " today" : ""}`, mock = d.mock;
+          const body = <><span className="dn">{fmtDate(d.date)}{d.today ? " · today" : ""}</span><span className="dl">{d.label}</span>{d.note && <span className="dnote">{d.note}</span>}</>;
+          return <div key={d.date.toISOString()} role="listitem" className={`daycell${i >= 4 ? " late" : ""}`}>
+            {mock ? <button type="button" className={cls} aria-haspopup="dialog" onClick={() => setOpenDay({ ...d, mock })}>{body}<span className="dstart"><span className="dstxt">Practise <span aria-hidden="true">&rarr;</span></span><svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></span></button>
+              : <div className={cls}>{body}</div>}
+          </div>;
+        })}
       </div></div>
       {shown.length > 4 && <button className="link showall" aria-expanded={allDays} onClick={() => setAllDays((v) => !v)}>{allDays ? "Show fewer days" : `Show all ${shown.length} days`}</button>}
       {plan.length > shown.length && <p className="aside" style={{ fontSize: 15 }}>{plan.length - shown.length} more days until the interview.</p>}
@@ -124,5 +133,6 @@ export default function Interview({ onChange }: { onChange: () => void }) {
       </section>
     </div>} />
     {removeDialog}
+    {openDay && <PlanDaySheet day={openDay} mocks={mocks} onClose={() => setOpenDay(null)} onStart={(k) => { setOpenDay(null); setKind(k); setMock(true); }} />}
   </>;
 }

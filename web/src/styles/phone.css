@@ -12,7 +12,9 @@
   .day .dn { grid-column: 1; grid-row: 1 / span 2; }
   .day .dl { grid-column: 2; text-align: left; }
   .day .dnote { grid-column: 2; }
-  .day .dstart { grid-column: 3; grid-row: 1 / span 2; align-self: center; margin: 0; border: 1px solid var(--color-ink); border-radius: 999px; padding: 6px 14px; text-decoration: none; }
+  .day .dstart { grid-column: 3; grid-row: 1 / span 2; align-self: center; margin: 0; padding: 0; color: var(--color-ink); }
+  .day .dstart svg { display: block; }
+  .day .dstxt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .coach-fab { bottom: 96px; right: 16px; }
   .tbar { width: 100px; }
   .ibtn { width: 44px; height: 44px; margin-top: 4px; }

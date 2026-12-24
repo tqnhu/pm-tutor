@@ -51,6 +51,8 @@
   .rvtop .seg { width: 220px; margin-right: auto; }
   .rvtop .rvnav { width: 360px; }
   /* Interview plan: seven days across, tighter when the card is narrow */
+  .app > .daywrap { max-width: none; align-items: center; padding: 24px; box-sizing: border-box; }
+  .daysheet { border-radius: 20px; }
   .calwrap { container-type: inline-size; }
   .cal { grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 476px; }
   @container (max-width: 600px) {

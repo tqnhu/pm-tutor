@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { CoachProvider } from "../coach/Coach";
@@ -63,5 +63,42 @@ describe("Interview pinned start button", () => {
     stubApi({ "GET /progress": { ...progress, skills }, "GET /goal": goal });
     render(<Interview onChange={() => {}} />);
     expect(await screen.findByRole("heading", { name: "Behavioral, five questions" })).toBeTruthy();
+  });
+});
+
+describe("Interview plan days", () => {
+  const date = new Date(Date.now() + 12 * 86400000).toISOString().slice(0, 10);
+  // every weekday is a practice day, so today is always the first skill day whatever the date
+  const withGoal = { goal: { ...goal.goal, days: [0, 1, 2, 3, 4, 5, 6], interview_date: date }, days_left: 12, crunch_days: 7 };
+  const open = async (calls: Record<string, unknown> = {}) => {
+    const made = stubApi({ "GET /progress": { ...progress, skills, mocks: { behavioral: 2 } }, "GET /goal": withGoal, ...calls });
+    render(<Interview onChange={() => {}} />);
+    const list = (await screen.findByText("Your plan")).closest("section")!.querySelector<HTMLElement>("[role=list]")!;
+    return { made, days: within(list).getAllByRole("listitem") };
+  };
+
+  it("opens today's skill with the four mocks and the plan's one preselected", async () => {
+    const { days } = await open();
+    await userEvent.click(within(days[0]).getByRole("button"));
+    const sheet = screen.getByRole("dialog", { name: /^Practise / });
+    expect(within(sheet).getAllByRole("button", { name: /mock.*(Not tried|Tried)/ })).toHaveLength(4);
+    const suggested = within(sheet).getByRole("button", { name: /Behavioral mock.*Tried 2 times.*Suggested/ });
+    expect(suggested.getAttribute("aria-pressed")).toBe("true");
+    await userEvent.click(within(sheet).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("starts the kind picked in the panel", async () => {
+    const { made, days } = await open();
+    await userEvent.click(within(days[0]).getByRole("button"));
+    await userEvent.click(screen.getByRole("button", { name: /Strategy mock/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Start strategy mock" }));
+    await waitFor(() => expect(JSON.stringify(made)).toContain("kind=strategy"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("leaves light review and interview day unclickable", async () => {
+    const { days } = await open();
+    for (const d of days.slice(-2)) expect(within(d).queryByRole("button")).toBeNull();
   });
 });
