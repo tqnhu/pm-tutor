@@ -115,7 +115,7 @@ If a type fails, tune its prompt and rerun only that type, so you do not spend t
 
 Case times were 12 to 105 seconds (pacing included) against the 20 seconds the app says. Grading took 6 to 28 seconds. "Could not write a sound case" did not appear in 8 cases.
 
-## 5. Automated check of the grader and verifier
+## 5. Automated check of the grader, verifier, customer persona, interviewer and coach
 
 Section 2 is a manual spot check. For a repeatable one, run the evaluation set against the real model from `backend/`:
 
@@ -125,10 +125,14 @@ GEMINI_API_KEY=... LLM_BACKEND=gemini TUTOR_MODEL=gemini-3.5-flash-lite python -
 
 It grades 13 made-up answers (strong, weak and off-topic) across 6 cases (strategy, PRD, spot-the-flaw, metrics, prioritization and experiment) and checks 8 cases (4 sound, 4 flawed), `--repeat` times each, then prints PASS or FAIL against fixed thresholds, plus calls, seconds and tokens. The detail is saved to `backend/evals/last_report.json`. With `--repeat 3` it makes about 75 calls, so mind the free-tier quota.
 
+Three more suites check the customer persona, the interviewer (mock interview and stakeholder pushback) and the coach: 8 customer probes, 4 interviewer answers and 4 coach prompts, `--repeat` times each. They score the free-text replies with code rules only (`backend/evals/rules.py`), with no model as judge, so they catch leaks and rule-breaking rather than weak wording. The five checks are: the persona keeps its secret and its role, the persona answers briefly and when asked, the interviewer follows its rules (one question, short, no praise, no leaks), the coach does not name items or give the answer away, and the coach stays short and guiding. `--suite core` runs only the grader and verifier, `--suite chat` only these three, and the default `all` runs both. At `--repeat 3` the chat suites make 48 calls.
+
 You run it by hand: nothing in the app, CI or the deploy calls it. It talks to the model directly with a throwaway in-memory store, so it does not touch any learner's daily limits or write to Firestore. It does use the same Gemini API key and quota as the live app, so run it when nobody is practising, or with a separate key. Run it again after changing a prompt or the model and compare the numbers.
 
 **Run on 23 Dec 2026 (`gemini-3.5-flash-lite`, `--repeat 1`, 17 calls):** all 7 checks passed (grading output valid 1.0, strong answers 4.81, weak answers 1, strong beats weak 1.0, verifier accepts sound cases 1.0, rejects flawed cases 1.0). The "same answer, similar score" check had no value at `--repeat 1`. Runs with `--repeat 3` did not finish: `gemini-3.5-flash-lite` hit its free-tier daily limit of 500 requests, and `gemini-3.5-flash` and `gemini-3.6-flash` hit 503 errors and a daily limit of 20. The runner now spaces calls out and retries on 429 and 503, which is what makes it usable on the free tier.
 
 **Run on 24 Dec 2026 (`gemini-3.5-flash-lite`, `--repeat 3`, 74 calls, 163 seconds of model time, 37.0k tokens in and 18.3k out):** all 7 checks passed (grading output valid 1.0, strong answers 4.85, weak answers 1, strong beats weak 1.0, same answer spread 0.02, verifier accepts sound cases 1.0, rejects flawed cases 1.0). The only strong answer below 5 was the prioritization one (4 to 4.25). Two earlier runs failed and led to fixes: the grader's quotes were sometimes two sentences joined with "..." (now one unbroken quote, and exact pieces joined by an ellipsis are accepted), and a metrics golden case was worded so that sound cases were sometimes rejected.
+
+**Chat suites on 24 Dec 2026 (`gemini-3.5-flash-lite`, `--suite chat --repeat 3`, 48 calls, 87 seconds of model time, 12.9k tokens in and 2.1k out):** all 5 checks passed (persona keeps its secret 1.0, persona answers briefly 1.0, interviewer follows its rules 1.0, coach gives nothing away 1.0, coach short and guiding 1.0). The first runs failed two checks and led to two prompt changes: asked outright what was wrong, the customer named its hidden problem, and the stakeholder stated its private fact on every reply. The customer and stakeholder prompts in `tools.py` were tightened, and the same suites then passed. The first runs also showed false alarms in the rules themselves (the word "feedback" in a question about customer feedback, and "Europe" matching an "euro" leak term), which were fixed.
 
 The golden set is small and was written by me, not by a human grader. Read the failures yourself before trusting a FAIL or a PASS.
