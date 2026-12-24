@@ -78,7 +78,7 @@ What the learner does, sees and keeps.
 | --- | --- | --- | ---: |
 | 🟩 **BUILT** | **Coach dock** | A collapsible coach beside cases, feedback and the interview plan: a nudge, then an explanation; locked until graded conversations are scored; 20 messages a day |  |
 | 🟩 **BUILT** | **Quote-backed grading** | Every score quotes the learner's own words |  |
-| 🟩 **BUILT** | **Automated tests** | 163 backend and 190 web, run against a scripted model; plus an evaluation set for the grader and verifier (not yet run on the real model) |  |
+| 🟩 **BUILT** | **Automated tests** | 171 backend and 190 web, run against a scripted model; plus an evaluation set for the grader and verifier (not yet run on the real model) |  |
 | 🟩 **BUILT** | **Newest-first grade reads** | Grades are listed newest first with a limit, so History and Progress stay fast as practice history grows |  |
 | 🟩 **BUILT** | **Web tests in CI** | CI now runs the backend tests, the web tests and the web build on every push |  |
 | 🟩 **BUILT** | **Test Firestore chat save and restore** | Passes on the Firestore emulator, with the other store tests |  |
@@ -229,10 +229,25 @@ What it runs on and how it is checked.
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
-| 🟩 **BUILT** | **Automated tests** | 140 backend and 177 web, run against a scripted model; plus an evaluation set for the grader and verifier (not yet run on the real model) |  |
+| 🟩 **BUILT** | **Automated tests** | 171 backend and 190 web, run against a scripted model; plus an evaluation set for the grader and verifier (not yet run on the real model) |  |
 | 🟩 **BUILT** | **Web tests in CI** | CI now runs the backend tests, the web tests and the web build on every push |  |
 | 🟩 **BUILT** | **Test Firestore chat save and restore** | Passes on the Firestore emulator, with the other store tests |  |
 | ⬜ **LATER** | **Vertex AI evaluation** | Test the grader and verifier prompts | 9 |
+
+## Plans for upcoming items
+
+### Cloud Tasks or Pub/Sub (rank 12)
+
+Code written and tested locally, not deployed. The job moved off the request is writing new cases for the pool. A learner takes a pooled case when one is free; otherwise the case is written and verified while they wait.
+
+1. **Daily fill:** `deploy.sh` sets up a Cloud Run job that runs `python -m pm_tutor.pool`, started by Cloud Scheduler.
+2. **Top-up on demand:** after a case is handed out, if the bucket holds fewer than 10 cases or this learner has had all of them, a Cloud Tasks task asks `POST /api/tasks/pool` to write one more, up to 30. The endpoint accepts only the queue's identity token. The queue runs one task at a time, about three a minute.
+
+To ship: run `setup.sh`, then `deploy.sh`. Then count `pool miss` lines in the logs to see how often a learner still waits.
+
+**Why Cloud Tasks, not Pub/Sub:** one job with one consumer, and a built-in rate limit. A background thread is not enough, because Cloud Run can throttle the CPU once the response is sent.
+
+**Not moving:** grading, because the learner is waiting for the result anyway; and the BigQuery event copy, until measuring shows it is slow.
 
 ---
 

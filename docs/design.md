@@ -133,7 +133,7 @@ Everything about the pool is in this section: how it works, what it holds, how t
 
 Writing and verifying a case costs three or more model calls. `new_case` first asks the store for a verified case this learner has not had (`pool_take`: least served first) and copies it into a scenario the learner owns, with no model call. If the pool has nothing it writes a case as before and shares it (`pool_add`), so the pool also fills from live use. A case served from the pool does not count against the learner's daily limit for new cases (`limits.py`); a case the model writes does.
 
-A second limit is shared by all learners (`TOTAL_DAILY_CAP`): every model call made by the web app adds one to `usage/{YYYY-MM-DD}`, and the API checks that count before an action. From 80% only finishing work is allowed (grading, the next turn of a mock or interview, ready-made cases); at 100% every model-backed action is refused with a 429.
+A second limit is shared by all learners (`TOTAL_DAILY_CAP`): every model call made by the web app adds one to `usage/{YYYY-MM-DD}`, and the API checks that count before an action. From 80% only finishing work is allowed (grading, the next turn of a mock or interview, ready-made cases); at 100% every model-backed action is refused with a 429. The queued pool top-up is skipped from 80%; the daily pool fill job is not counted.
 
 Pooled kinds (`POOLED_KINDS` in `practice.py`): prioritization, customer interview, strategy, PRD, spot-the-flaw, metrics and experiment, each at easy, medium and hard. Mock interviews and stakeholder pushback are written per learner and never pooled.
 
@@ -263,6 +263,7 @@ The web app and an HTTP API are built. The web screens call the tools in a fixed
 | `POST /api/learners/{id}/mock`, `/mock/{id}/answer`, `/mock/{id}/finish` | Mock interview: start, answer each question, finish with scores |
 | `GET /api/learners/{id}/work`, `PUT, DELETE /work/{slot}` | Unfinished cases and drafts, shared between devices |
 | `POST /api/learners/{id}/end` | Close the session |
+| `POST /api/tasks/pool` | Write one pooled case; only the Cloud Tasks queue may call it |
 
 **Sync between devices.** The server keeps one unfinished item per slot (each practice case type, stakeholder pushback, the mock interview), registered when the case is created. It holds a pointer to the scenario and the draft: picks, text, timer, unsent reply. The case and conversation are always read from the scenario. Every draft save names the version it was made on top of, and an older one is refused (409), so a device that fell behind cannot overwrite newer work. If both devices changed the text, the server's copy wins; if the other changed only the timer, the local text is kept. The web app keeps a localStorage copy for offline use, saves about a second after a change, and reloads when it comes back into view. A mock reply also says how many turns the device had seen. Storage: Firestore `learners/{lid}/work/{slot}`, written in a transaction.
 
@@ -279,7 +280,7 @@ There is one backend and one database. Cloud Run serves `https://pm-tutor-710308
 | Vercel | The web app as static files only. `vercel.json` forwards `/api/*` to Cloud Run, so Vercel holds no data and no model key. A push to `main` redeploys. |
 | Google Cloud | `Dockerfile` (web app and API in one image), `deploy/setup.sh` and `deploy/deploy.sh`. Cloud Run hosts it, Firestore holds learner state, BigQuery receives tutor events with learner ids hashed, Firebase Authentication handles sign-in, and Gemini is the model. A service account with only the roles it needs replaces keys, except that the Gemini API-key option keeps its key in Secret Manager. Deployed in project `project-2d119a4f-ef43-463b-969`, region `europe-west1`; the case-pool composite index is created. |
 
-Not built: course uploads (Cloud Storage with Vertex AI Search), background jobs (Cloud Tasks or Pub/Sub), and a code sandbox, which PM cases do not need. Free-tier Gemini inputs may be used by Google to improve its products, so use a billed key before real learners rely on it. Set a billing budget alert.
+Not built: course uploads (Cloud Storage with Vertex AI Search), and a code sandbox, which PM cases do not need. Free-tier Gemini inputs may be used by Google to improve its products, so use a billed key before real learners rely on it. Set a billing budget alert.
 
 ## Roadmap
 

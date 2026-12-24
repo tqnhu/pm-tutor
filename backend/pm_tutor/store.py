@@ -175,6 +175,11 @@ class MemoryStore:
         self.pool_seen[lid].add(fp)
         return {**copy.deepcopy(self.pool[fp]), "id": fp}
 
+    def pool_has_unseen(self, lid, type, difficulty):
+        """Is there a case of this type and difficulty that this learner has not had? Changes nothing."""
+        return any(c["type"] == type and c["difficulty"] == difficulty and not c["retired"]
+                   and fp not in self.pool_seen[lid] for fp, c in self.pool.items())
+
     def pool_count(self, type, difficulty):
         return sum(1 for c in self.pool.values()
                    if c["type"] == type and c["difficulty"] == difficulty and not c["retired"])
@@ -335,6 +340,11 @@ class FirestoreStore:
         pick.reference.update({"served_count": firestore.Increment(1)})
         self._learner(lid).collection("seen").document(pick.id).set({"at": now()})
         return {**pick.to_dict(), "id": pick.id}
+
+    def pool_has_unseen(self, lid, type, difficulty):
+        docs = list(self._pool_query(type, difficulty).select([]).stream())
+        seen_refs = [self._learner(lid).collection("seen").document(d.id) for d in docs]
+        return any(not snap.exists for snap in self.db.get_all(seen_refs)) if seen_refs else False
 
     def pool_count(self, type, difficulty):
         return list(self._pool_query(type, difficulty).count().get())[0][0].value

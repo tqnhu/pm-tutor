@@ -20,11 +20,13 @@ from . import work
 from .analytics import maybe_wrap
 from .coach import CoachError, ask_coach, thread as coach_thread
 from .limits import LimitError, count_call, require_any, require_new, spend, total_state
-from .practice import KINDS, MAX_ATTEMPTS, PracticeError, ask, mock_answer, mock_finish, new_case, new_mock, new_pushback, retake, revise, submit, submit_sample
+from .practice import KINDS, MAX_ATTEMPTS, POOLED_KINDS, PracticeError, ask, mock_answer, mock_finish, new_case, new_mock, new_pushback, retake, revise, submit, submit_sample
+from .pool import DIFFICULTIES, FILLER, write_one
 from .skills import CRUNCH_DAYS, IN_SCOPE, INTERVIEW_PREFIX, SKILLS
 from .tools import ToolError, wants_interview
 from .tutor import TutorError, ask_tutor, clean_messages
 from .store import FirestoreStore, MemoryStore
+from .tasks import CAP, PATH as TASK_PATH, make_queue
 
 GROUPS = {"prio": "Prioritization", "disc": "Customer discovery", "int": "Interview preparation",
           "str": "Strategy", "prd": "Writing a PRD", "crit": "Spot the flaw", "stk": "Stakeholders",
@@ -117,6 +119,12 @@ class DraftIn(BaseModel):
     meta: dict | None = None
 
 
+class TopUpIn(BaseModel):
+    kind: str
+    difficulty: str
+    have: int
+
+
 class GoalIn(BaseModel):
     role: str
     level: str = ""
@@ -137,7 +145,7 @@ def firebase_verifier(project_id: str):
     return verify
 
 
-def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
+def create_app(store=None, llm_factory=None, verifier=None, queue=None) -> FastAPI:
     app = FastAPI(title="PM tutor")
 
     @app.exception_handler(Exception)
@@ -170,6 +178,7 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
             raise HTTPException(403, "not your learner")
 
     app.state.store = store or make_store()
+    queue = queue or make_queue()
 
     def llm():
         if not hasattr(app.state, "llm"):
@@ -200,6 +209,30 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
     @app.get("/api/health")
     def health():
         return {"ok": True}
+
+    @app.post(TASK_PATH)
+    def pool_top_up(body: TopUpIn, authorization: str | None = Header(None)):
+        """Write one pooled case. Only the task queue may call this; a failure answers 5xx so it retries."""
+        if queue is None:
+            raise HTTPException(404, "not found")
+        if not authorization or not authorization.lower().startswith("bearer "):
+            raise HTTPException(401, "not allowed")
+        try:
+            queue.verify(authorization[7:].strip())
+        except Exception:
+            raise HTTPException(401, "not allowed")
+        if body.kind not in POOLED_KINDS or body.difficulty not in DIFFICULTIES:
+            raise HTTPException(422, "unknown case type or difficulty")
+        count = app.state.store.pool_count(body.kind, body.difficulty)
+        if count > body.have or count >= CAP:  # already topped up, for instance by an earlier try
+            return {"added": False}
+        if total_state(app.state.store) != "ok":  # near the shared limit nothing new is written; a 200 stops retries
+            return {"added": False}
+        try:
+            added = write_one(tools_for(FILLER), llm(), body.kind, body.difficulty)
+        except PracticeError as e:
+            raise HTTPException(e.status, e.message)
+        return {"added": bool(added)}
 
     @app.get("/api/learners/{lid}/skills", dependencies=[Depends(guard)])
     def skills(lid: str):
@@ -259,7 +292,7 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
     @app.post("/api/learners/{lid}/practice/case", dependencies=[Depends(guard)])
     def practice_case(lid: str, kind: str = "prioritization"):
         try:
-            return new_case(tools_for(lid), llm(), kind)
+            return new_case(tools_for(lid), llm(), kind, queue)
         except PracticeError as e:
             raise HTTPException(e.status, e.message)
 

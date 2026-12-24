@@ -6,10 +6,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from pm_tutor.api import create_app
+from pm_tutor.tasks import PATH as TASK_PATH
 from pm_tutor.limits import count_call, total_state
 from pm_tutor.store import MemoryStore
 from tests.fake_llm import NUMBERS_OK, FakeLLM, text
+from tests.stores import KINDS, make
 from tests.test_new_cases import CASES, OK
+from tests.test_tasks import FakeQueue
 
 
 def client(script=()):
@@ -101,3 +104,21 @@ def test_mock_and_pushback_starts_count_toward_the_learners_new_cases(monkeypatc
         r = c.post(f"/api/learners/a/{path}")
         assert r.status_code == 429 and "count too" in r.json()["detail"]
     assert llm.calls == []
+
+
+def test_a_queued_pool_top_up_is_skipped_near_the_limit(monkeypatch):
+    monkeypatch.setenv("TOTAL_DAILY_CAP", "10")
+    llm, store = FakeLLM([]), MemoryStore()
+    c = TestClient(create_app(store, lambda: llm, queue=FakeQueue()))
+    use(store, 8)
+    r = c.post(TASK_PATH, json={"kind": "strategy", "difficulty": "easy", "have": 0},
+               headers={"Authorization": "Bearer good"})
+    assert r.status_code == 200 and r.json() == {"added": False} and llm.calls == []
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_the_counter_in_each_store(kind):
+    store = make(kind)
+    assert store.model_calls_on("2026-12-24") == 0
+    assert store.count_model_call("2026-12-24") == 1 and store.count_model_call("2026-12-24") == 2
+    assert store.model_calls_on("2026-12-24") == 2 and store.model_calls_on("2026-12-25") == 0

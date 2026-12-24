@@ -6,8 +6,8 @@ are not counted. Caps come from CASE_DAILY_CAP and CHAT_DAILY_CAP.
 
 Shared: every model call the web app makes is counted, and TOTAL_DAILY_CAP bounds the day. From 80% of it
 nothing new starts; the rest is kept for finishing what was started. The check is made before an action, so
-one already running finishes and can go slightly over. It counts calls, not money. The pool fill job and the
-evals are run by hand and are not counted.
+one already running finishes and can go slightly over. It counts calls, not money. The queued pool top-up
+is counted and skipped from 80%. The daily pool fill job and the evals run outside the web app and are not counted.
 
 Counts reset each UTC day.
 """
