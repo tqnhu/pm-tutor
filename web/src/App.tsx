@@ -132,7 +132,7 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
         {!desktop && <button className="link back" onClick={leavePractice}>&larr; Practice</button>}
         {kind === "pushback"
           ? <Mock key={`push${pushRun}`} kind="pushback" onExit={exitPractice} onAgain={() => { setPushRun((n) => n + 1); refresh(); }} />
-          : <Practice key={kind} kind={kind} goList={leavePractice} onResult={(shown) => { setFinished(shown); if (shown) refresh(); }} />}
+          : <Practice key={kind} kind={kind} goList={leavePractice} goHistory={() => go("History")} onResult={(shown) => { setFinished(shown); if (shown) refresh(); }} />}
       </>}
       {tab === "Interview prep" && <Interview onChange={refresh} />}
       {tab === "Progress" && <Progress goInterview={() => go("Interview prep")} />}

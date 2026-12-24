@@ -45,7 +45,7 @@ const draftOf = (s: Saved): string => {
 
 const answerOf = (s: Saved): string => (s.case.type === "interview" ? s.why : draftOf(s));
 
-export default function Practice({ goList, kind, onResult }: { goList: () => void; kind: Kind; onResult?: (shown: boolean) => void }) {
+export default function Practice({ goList, goHistory, kind, onResult }: { goList: () => void; goHistory?: () => void; kind: Kind; onResult?: (shown: boolean) => void }) {
   const slot = kind === "prioritization" ? "" : `.${kind}`; // each case type keeps its own draft and clock
   const load = () => readLocal<Saved>(kind);
   const save = (s: Saved | null) => writeLocal(kind, s);
@@ -53,6 +53,7 @@ export default function Practice({ goList, kind, onResult }: { goList: () => voi
   const [note, setNote] = useState<Note>("");
   const [busy, setBusy] = useState<"" | "check" | "case" | "submit">("");
   const [err, setErr] = useState("");
+  const [limited, setLimited] = useState(false); // a daily limit refused the case: trying again today will not help
   const [listOpen, setListOpen] = useState(false);
   const [peek, setPeek] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -76,11 +77,11 @@ export default function Practice({ goList, kind, onResult }: { goList: () => voi
   const adopt = (n: Note) => { setState(load()); if (n) setNote(n); };
   useSync(kind, state, !result && busy === "", adopt);
   const begin = async () => {
-    setBusy("case"); setErr(""); setResult(null); setNote(""); setFrom(null); stash.current = null; setReviseErr("");
+    setBusy("case"); setErr(""); setLimited(false); setResult(null); setNote(""); setFrom(null); stash.current = null; setReviseErr("");
     try {
       const s = fresh(await newCase(kind));
       save(s); setState(s);
-    } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
+    } catch (e) { setErr((e as Error).message); setLimited((e as { status?: number }).status === 429); } finally { setBusy(""); }
   };
   /** Nothing here: pick up the case from another device, and only write a new one if there is none. */
   const start = async () => {
@@ -121,7 +122,10 @@ export default function Practice({ goList, kind, onResult }: { goList: () => voi
   if (!state && note === "gone" && !busy && !err) return <><Title title="Practice" /><p className="note3" role="status">This case was finished or closed on your other device.</p><button className="btn" onClick={begin}>Write a new case</button></>;
   if (busy === "check") return <p className="aside">Loading…</p>;
   if (busy === "case" || (!state && !err)) return <><Title title="Writing your case" sub="Checking it reads fairly before you see it. About 20 seconds." /><div className="sheet" aria-busy="true"><Bar pct={35} /></div></>;
-  if (!state) return <><Title title="Practice" /><p className="err" role="alert">{err}</p><button className="btn" onClick={start}>Try again</button></>;
+  if (!state) return <><Title title="Practice" /><p className="err" role="alert">{err}</p>
+    {limited
+      ? <div className="actions"><button className="btn inline" onClick={goList}>Back</button>{goHistory && <button className="btn2" onClick={goHistory}>Open History</button>}</div>
+      : <button className="btn" onClick={start}>Try again</button>}</>;
 
   const { picks, why } = state;
   const items = state.case.public.items ?? [];

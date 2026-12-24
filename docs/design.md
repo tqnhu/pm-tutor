@@ -133,6 +133,8 @@ Everything about the pool is in this section: how it works, what it holds, how t
 
 Writing and verifying a case costs three or more model calls. `new_case` first asks the store for a verified case this learner has not had (`pool_take`: least served first) and copies it into a scenario the learner owns, with no model call. If the pool has nothing it writes a case as before and shares it (`pool_add`), so the pool also fills from live use. A case served from the pool does not count against the learner's daily limit for new cases (`limits.py`); a case the model writes does.
 
+A second limit is shared by all learners (`TOTAL_DAILY_CAP`): every model call made by the web app adds one to `usage/{YYYY-MM-DD}`, and the API checks that count before an action. From 80% only finishing work is allowed (grading, the next turn of a mock or interview, ready-made cases); at 100% every model-backed action is refused with a 429. The queued pool top-up is skipped from 80%; the daily pool fill job is not counted.
+
 Pooled kinds (`POOLED_KINDS` in `practice.py`): prioritization, customer interview, strategy, PRD, spot-the-flaw, metrics and experiment, each at easy, medium and hard. Mock interviews and stakeholder pushback are written per learner and never pooled.
 
 ### Storage

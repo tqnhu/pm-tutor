@@ -22,11 +22,14 @@ class UsageLog:
 
     def __init__(self, llm):
         self.llm, self.totals = llm, {}
+        self.on_call = None  # called before every model call, e.g. to count it
 
     def __getattr__(self, name):
         return getattr(self.llm, name)
 
     def create(self, **kw):
+        if self.on_call:
+            self.on_call()
         resp = self.llm.create(**kw)
         f = sys._getframe(1)
         if f.f_code.co_name == "ask_json":  # the real caller is one frame up

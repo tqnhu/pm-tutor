@@ -26,7 +26,7 @@ Phone or laptop browser
 # API
 cd backend && python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
-pytest                                   # 171 tests, no model calls
+pytest                                   # 179 tests, no model calls
 # With the store tests on Firestore too, with the emulator running: firebase emulators:start --only firestore --project demo-test
 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 pytest
 uvicorn pm_tutor.api:app --reload        # http://localhost:8000
@@ -45,7 +45,7 @@ The skill map and today's pick work without a model. "Start practice" calls the 
 | HTTP API: skills, today, chat, practice case/ask/submit, history, activity, progress, goal, ask the tutor, mock interview (start, answer, finish), end | Built and tested |
 | Web (phone and desktop, Butter Hatch): Today, Practice with pause/resume timer, Feedback, customer discovery, Interview prep, Mock interview, Progress, History, weekly and monthly review, goal setup, revising a written answer from its feedback | Built |
 | Sync between devices: unfinished cases, drafts, timer, mock interviews | Live; storage tests run on the Firestore emulator |
-| Automated tests | 171 backend (more with the Firestore emulator), 190 web; CI runs without the emulator |
+| Automated tests | 179 backend (213 with the Firestore emulator), 194 web; CI runs without the emulator |
 | Sign-in: Google through Firebase Authentication; the API checks the token and serves only that learner | Built; on only when `FIREBASE_PROJECT_ID` is set |
 | Model backends: Gemini API key, Gemini on Vertex AI | Built; default `gemini-3.5-flash` |
 | Google Cloud: Cloud Run, Firestore, BigQuery event copy | Deployed; the one backend and database |
@@ -86,6 +86,13 @@ the API then requires a valid token and only serves the learner whose uid is in 
 Not done yet: course uploads (Cloud Storage + Vertex AI Search), the isolated code-run service
 (not needed for PM cases), Secret Manager (only needed if you use an API key instead of Vertex).
 `--allow-unauthenticated` stays: the app itself rejects calls without a token.
+
+### Daily limits
+
+Each learner has daily caps: `CASE_DAILY_CAP` (10 newly written cases, mock and pushback starts included), `CHAT_DAILY_CAP` (60) and `COACH_DAILY_CAP` (20).
+`TOTAL_DAILY_CAP` (500) bounds model calls by all learners together. From 80% of it nothing new starts; grading and conversations in progress continue until 100%.
+It resets at midnight UTC and counts calls, not money, so keep the billing budget alert. The daily pool fill job is not counted. `deploy.sh` passes `TOTAL_DAILY_CAP` through.
+For an email when a threshold is reached, add a log-based alert in Cloud Logging on the text `model_limit level=`.
 
 ## Vercel (second address)
 

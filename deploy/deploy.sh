@@ -14,7 +14,7 @@ SA="pm-tutor-run@${PROJECT}.iam.gserviceaccount.com"
 NUMBER="$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')"
 SERVICE_URL="https://pm-tutor-${NUMBER}.${REGION}.run.app"
 TASK_ENV="PM_TUTOR_TASKS_QUEUE=projects/${PROJECT}/locations/${REGION}/queues/pm-tutor-pool,PM_TUTOR_TASKS_URL=${SERVICE_URL},PM_TUTOR_TASKS_SA=${SA}"
-ENV_VARS="GOOGLE_CLOUD_PROJECT=${PROJECT},LLM_BACKEND=${LLM_BACKEND:-gemini},VERTEX_LOCATION=${VERTEX_LOCATION:-global},TUTOR_MODEL=${TUTOR_MODEL:-gemini-3.5-flash},PM_TUTOR_STORE=firestore,FIREBASE_PROJECT_ID=${FIREBASE_PROJECT},PM_TUTOR_BQ_TABLE=${PROJECT}.pm_tutor.events"
+ENV_VARS="GOOGLE_CLOUD_PROJECT=${PROJECT},LLM_BACKEND=${LLM_BACKEND:-gemini},VERTEX_LOCATION=${VERTEX_LOCATION:-global},TUTOR_MODEL=${TUTOR_MODEL:-gemini-3.5-flash},PM_TUTOR_STORE=firestore,FIREBASE_PROJECT_ID=${FIREBASE_PROJECT},PM_TUTOR_BQ_TABLE=${PROJECT}.pm_tutor.events,TOTAL_DAILY_CAP=${TOTAL_DAILY_CAP:-500}"
 gcloud run deploy pm-tutor --project "$PROJECT" --region "$REGION" --image "$IMAGE" \
   --service-account "$SA" \
   --set-env-vars "${ENV_VARS},${TASK_ENV}" \

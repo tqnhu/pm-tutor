@@ -45,6 +45,10 @@ export default function Today({ go }: { go: Go }) {
   const plan = savedSession();
   const session = plan && activity ? progressOf(plan, activity) : null;
   const next: Exercise | null = session?.next ?? null;
+  const paused = data.budget === "new_paused" || data.budget === "paused";
+  const notice = data.budget === "paused"
+    ? { title: "Grading and the tutor are paused until midnight UTC", body: "Today\u2019s shared allowance is used up. What you type is saved, so you can submit it tomorrow. Progress and History still work." }
+    : { title: "New exercises are paused until midnight UTC", body: "The app has nearly used today\u2019s shared allowance. You can still finish what you started, open ready-made cases and review past work." };
   const toExercise = (k: Exercise) => (k === "mock" ? go.interview() : go.practice(k));
   return <><Layout
     session={next && <section className="sheet stack sessioncard" aria-labelledby="ses">
@@ -56,7 +60,8 @@ export default function Today({ go }: { go: Go }) {
     tutor={<section className="sheet stack" aria-labelledby="ask">
         <h2 id="ask" style={{ fontSize: 22, margin: 0 }}>Want something else?</h2>
         <p style={{ margin: 0, fontSize: 15 }}>Tell the tutor what you want to work on.</p>
-        <button className="btn2" onClick={() => setAsking(true)}>Ask the tutor</button>
+        <button className="btn2" disabled={paused} onClick={() => setAsking(true)}>Ask the tutor</button>
+        {paused && <p className="aside" style={{ margin: 0, fontSize: 14 }}>Back after midnight UTC.</p>}
       </section>}
     goal={goal && <GoalCard state={goal} skills={skills} onOpen={go.interview} />}
     week={activity && <WeekCard items={activity} due={due.length} planned={g ? g.days ?? DEFAULT_DAYS : undefined} onOpen={go.review} />}
@@ -64,6 +69,8 @@ export default function Today({ go }: { go: Go }) {
       <Label>{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(/^(\w+) /, "$1 \u00b7 ")}</Label>
       <h1>Today</h1>
       {goalLine && <p className="aside" style={{ margin: 0 }}>{goalLine}</p>}
+      {paused && <section role="status" className="note3 stack" style={{ gap: 6, marginTop: 8 }}>
+        <h2 style={{ fontSize: 19 }}>{notice.title}</h2><p style={{ margin: 0 }}>{notice.body}</p></section>}
     </div>}
     pick={<section className="sticker hero stack today-pick" style={{ position: "relative" }} aria-labelledby="tp"><Doodle />
         <span className="label green">Today&#8217;s pick</span>

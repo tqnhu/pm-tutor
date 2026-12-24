@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from . import work
 from .analytics import maybe_wrap
 from .coach import CoachError, ask_coach, thread as coach_thread
-from .limits import LimitError, spend
+from .limits import LimitError, count_call, require_any, require_new, spend, total_state
 from .practice import KINDS, MAX_ATTEMPTS, POOLED_KINDS, PracticeError, ask, mock_answer, mock_finish, new_case, new_mock, new_pushback, retake, revise, submit, submit_sample
 from .pool import DIFFICULTIES, FILLER, write_one
 from .skills import CRUNCH_DAYS, IN_SCOPE, INTERVIEW_PREFIX, SKILLS
@@ -157,6 +157,10 @@ def create_app(store=None, llm_factory=None, verifier=None, queue=None) -> FastA
         if any(k in text for k in ("RESOURCE_EXHAUSTED", "429", "402", "credits", "quota")):
             return JSONResponse({"detail": "The AI service is out of quota or credits. Try again later or check the model key."}, status_code=503)
         return JSONResponse({"detail": "Something went wrong on the server. Please try again."}, status_code=500)
+    @app.exception_handler(LimitError)
+    async def over_limit(request, exc):
+        return JSONResponse({"detail": exc.message}, status_code=exc.status)
+
     project = os.environ.get("FIREBASE_PROJECT_ID")
     verifier = verifier or (firebase_verifier(project) if project else None)
 
@@ -179,7 +183,12 @@ def create_app(store=None, llm_factory=None, verifier=None, queue=None) -> FastA
     def llm():
         if not hasattr(app.state, "llm"):
             try:
-                app.state.llm = llm_factory() if llm_factory else __import__("pm_tutor.llm", fromlist=["make_llm"]).make_llm()
+                from .llm import UsageLog, make_llm
+                model = (llm_factory or make_llm)()
+                if not isinstance(model, UsageLog):
+                    model = UsageLog(model)
+                model.on_call = lambda: count_call(app.state.store)
+                app.state.llm = model
             except Exception as e:  # missing credentials or SDK config
                 raise HTTPException(503, f"model not configured: {e}")
         return app.state.llm
@@ -217,6 +226,8 @@ def create_app(store=None, llm_factory=None, verifier=None, queue=None) -> FastA
         count = app.state.store.pool_count(body.kind, body.difficulty)
         if count > body.have or count >= CAP:  # already topped up, for instance by an earlier try
             return {"added": False}
+        if total_state(app.state.store) != "ok":  # near the shared limit nothing new is written; a 200 stops retries
+            return {"added": False}
         try:
             added = write_one(tools_for(FILLER), llm(), body.kind, body.difficulty)
         except PracticeError as e:
@@ -234,10 +245,12 @@ def create_app(store=None, llm_factory=None, verifier=None, queue=None) -> FastA
         has_goal = wants_interview(learner.get("goal"))
         pool = [r for r in rows if has_goal or not r["interview_only"]]
         pick = min(pool, key=lambda r: r["mastery"])
-        return {"pick": pick, "due": [r for r in rows if r["due"]], "has_goal": has_goal}
+        return {"pick": pick, "due": [r for r in rows if r["due"]], "has_goal": has_goal,
+                "budget": total_state(app.state.store)}
 
     @app.post("/api/learners/{lid}/chat", dependencies=[Depends(guard)])
     def chat(lid: str, body: ChatIn):
+        require_new(app.state.store, "The tutor is paused until midnight UTC.")
         try:
             spend(app.state.store, lid, "chat")
         except LimitError as e:
@@ -250,6 +263,7 @@ def create_app(store=None, llm_factory=None, verifier=None, queue=None) -> FastA
         try:
             messages = clean_messages(body.messages)
             model = llm()
+            require_new(app.state.store, "The tutor is paused until midnight UTC.")
             spend(app.state.store, lid, "chat")
         except (TutorError, LimitError) as e:
             raise HTTPException(e.status, e.message)
@@ -269,6 +283,7 @@ def create_app(store=None, llm_factory=None, verifier=None, queue=None) -> FastA
 
     @app.post("/api/learners/{lid}/coach", dependencies=[Depends(guard)])
     def coach_post(lid: str, body: CoachIn):
+        require_new(app.state.store, "The coach is paused until midnight UTC.")
         try:
             return ask_coach(app.state.store, llm(), lid, body.text, body.sid, body.draft, body.plan)
         except CoachError as e:
@@ -283,6 +298,7 @@ def create_app(store=None, llm_factory=None, verifier=None, queue=None) -> FastA
 
     @app.post("/api/learners/{lid}/practice/sample", dependencies=[Depends(guard)])
     def practice_sample(lid: str, body: AnswerIn):
+        require_any(app.state.store, "Grading is paused until midnight UTC. Your answer is saved.")
         try:
             return submit_sample(tools_for(lid), app.state.store, lid, body.answer)
         except PracticeError as e:
@@ -290,6 +306,7 @@ def create_app(store=None, llm_factory=None, verifier=None, queue=None) -> FastA
 
     @app.post("/api/learners/{lid}/practice/{sid}/ask", dependencies=[Depends(guard)])
     def practice_ask(lid: str, sid: str, body: QuestionIn):
+        require_any(app.state.store, "The customer interview is paused until midnight UTC. Your questions so far are saved.")
         try:
             return ask(tools_for(lid), app.state.store, lid, sid, body.question)
         except PracticeError as e:
@@ -297,6 +314,7 @@ def create_app(store=None, llm_factory=None, verifier=None, queue=None) -> FastA
 
     @app.post("/api/learners/{lid}/practice/{sid}/submit", dependencies=[Depends(guard)])
     def practice_submit(lid: str, sid: str, body: AnswerIn):
+        require_any(app.state.store, "Grading is paused until midnight UTC. Your answer is saved.")
         try:
             return submit(tools_for(lid), app.state.store, lid, sid, body.answer)
         except PracticeError as e:
@@ -431,6 +449,7 @@ def create_app(store=None, llm_factory=None, verifier=None, queue=None) -> FastA
 
     @app.post("/api/learners/{lid}/mock/{sid}/answer", dependencies=[Depends(guard)])
     def mock_reply(lid: str, sid: str, body: ReplyIn):
+        require_any(app.state.store, "The interviewer is paused until midnight UTC. Your answers so far are saved.")
         try:
             return mock_answer(tools_for(lid), app.state.store, lid, sid, body.answer, body.turn)
         except PracticeError as e:
@@ -438,6 +457,7 @@ def create_app(store=None, llm_factory=None, verifier=None, queue=None) -> FastA
 
     @app.post("/api/learners/{lid}/mock/{sid}/finish", dependencies=[Depends(guard)])
     def mock_end(lid: str, sid: str):
+        require_any(app.state.store, "Grading is paused until midnight UTC. Your answers are saved.")
         try:
             return mock_finish(tools_for(lid), app.state.store, lid, sid)
         except PracticeError as e:
@@ -476,7 +496,7 @@ def create_app(store=None, llm_factory=None, verifier=None, queue=None) -> FastA
     @app.post("/api/learners/{lid}/end", dependencies=[Depends(guard)])
     def end(lid: str):
         if app.state.store.load_chat(lid):
-            tutor_for(lid).end()
+            tutor_for(lid).end(summarise=total_state(app.state.store) != "paused")
         return {"ok": True}
 
     # Cloud Run serves the built web app from the same container. Mounted last so /api wins.

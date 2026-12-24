@@ -8,7 +8,7 @@ import json
 import logging
 
 from . import experiment, work
-from .limits import LimitError, spend
+from .limits import LimitError, require_new, spend
 from .llm import ask_json
 from .skills import CHAT_TYPES, COMPANY_STYLES, MAX_MOCK_ANSWERS, MAX_PUSHBACK_REPLIES, MOCK_KINDS, RUBRICS, SKILLS, review_days
 from .store import now
@@ -179,6 +179,8 @@ def new_case(tools: Tools, llm, kind: str = "prioritization", queue=None) -> dic
     out = _from_pool(tools, act, kind) if kind in POOLED_KINDS else None
     if not out:
         try:
+            require_new(tools.store, f"New cases are paused until midnight UTC, and there is no ready-made {KINDS[kind]} case "
+                                     "left for you. Try another type, or review a past case.")
             spend(tools.store, tools.learner_id, "case")     # only a model-written case counts
         except LimitError as e:
             raise PracticeError(e.status, e.message)
@@ -471,6 +473,8 @@ def new_mock(tools: Tools, llm, kind: str) -> dict:
     """Start a mock interview for the learner's goal role. Returns the opening question only."""
     if kind not in MOCK_KINDS:
         raise PracticeError(422, f"kind must be one of {list(MOCK_KINDS)}")
+    require_new(tools.store, "New mock interviews are paused until midnight UTC.")
+    spend(tools.store, tools.learner_id, "case")
     learner = tools.store.get_learner(tools.learner_id)
     goal = learner.get("goal") or {}
     role = (goal.get("role") or "Product manager").strip()
@@ -553,6 +557,8 @@ def mock_finish(tools: Tools, store, lid: str, scenario_id: str) -> dict:
 
 def new_pushback(tools: Tools, llm) -> dict:
     """Start a stakeholder-pushback exercise. Returns the stakeholder's opening message only."""
+    require_new(tools.store, "New pushback exercises are paused until midnight UTC.")
+    spend(tools.store, tools.learner_id, "case")
     mastery = min(tools.store.get_learner(tools.learner_id)["skills"][k]["mastery"] for k in RUBRICS["pushback"])
     difficulty = "easy" if mastery < 0.4 else "medium" if mastery < 0.7 else "hard"
     need = ("title", "stakeholder_name", "stakeholder_role", "situation", "opening_message", "private")
