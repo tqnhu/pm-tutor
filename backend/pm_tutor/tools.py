@@ -295,8 +295,8 @@ class Tools:
     # ---- helpers -------------------------------------------------------
     def _scenario(self, scenario_id, need_verified=False):
         sc = self.store.get_scenario(scenario_id)
-        if sc is None:
-            raise ToolError(f"unknown scenario_id {scenario_id}")
+        if sc is None or sc.get("learner_id") != self.learner_id:
+            raise ToolError(f"unknown scenario_id {scenario_id}")   # same message for someone else's case
         if need_verified and not sc["verified"]:
             raise ToolError("scenario is not verified; call verify_scenario first "
                             "(and fix it if verification failed)")
