@@ -1,14 +1,14 @@
 # Roadmap
 
-PM Tutor, as of 23 December 2026. The same 48 items, grouped two ways: by what a learner can do, and by technical area. Upcoming items have a rank; rank 1 is next. There are no dates, because none were agreed.
+PM Tutor, as of 23 December 2026. The same 49 items, grouped two ways: by what a learner can do, and by technical area. Upcoming items have a rank; rank 1 is next. There are no dates, because none were agreed.
 
 > **Why this order.** The real-model trial comes first, because every new case type is tested only against a scripted model and nothing after it is worth building on prompts nobody has read.
 
 ## At a glance
 
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜
 
-🟩 **Built** 33  ·  🟨 **Next** 5  ·  ⬜ **Later** 10  ·  each square is one item
+🟩 **Built** 34  ·  🟨 **Next** 5  ·  ⬜ **Later** 10  ·  each square is one item
 
 ## Upcoming, in priority order
 
@@ -118,7 +118,7 @@ What the learner does, sees and keeps.
 
 *Accounts, deploy and screens*
 
-🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨⬜⬜  **8 of 12 built**
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨⬜⬜  **9 of 13 built**
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
@@ -127,6 +127,7 @@ What the learner does, sees and keeps.
 | 🟩 **BUILT** | **Chat state kept in the store** | Any Cloud Run instance can continue a chat |  |
 | 🟩 **BUILT** | **Cloud Run and Vercel** | Cloud Run is the main home (up to 3 instances); Vercel is a second address |  |
 | 🟩 **BUILT** | **Readable model errors** | Quota and credit failures say so in plain words |  |
+| 🟩 **BUILT** | **Shared daily limit** | A cap on model calls across all learners; nothing new starts from 80%, grading stops at 100% |  |
 | 🟩 **BUILT** | **Secret Manager for the Gemini key** | The key is never in the code or the image |  |
 | 🟩 **BUILT** | **Sync between devices** | Unfinished cases, drafts and timer follow the learner, with Firestore as the one database behind both addresses |  |
 | 🟩 **BUILT** | **Desktop layout** | From 900px wide: a sidebar, two-column screens and its own styles, kept apart from the phone design |  |
@@ -143,7 +144,7 @@ What it runs on and how it is checked.
 
 *Loop, tools, models, prompts*
 
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨⬜  **13 of 16 built**
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨⬜  **14 of 17 built**
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
@@ -156,6 +157,7 @@ What it runs on and how it is checked.
 | 🟩 **BUILT** | **Mock interviews** | Four kinds, five questions with follow-ups |  |
 | 🟩 **BUILT** | **Quote-backed grading** | Every score quotes the learner's own words |  |
 | 🟩 **BUILT** | **Readable model errors** | Quota and credit failures say so in plain words |  |
+| 🟩 **BUILT** | **Shared daily limit** | A cap on model calls across all learners; nothing new starts from 80%, grading stops at 100% |  |
 | 🟩 **BUILT** | **Company-style mocks** | Big tech, startup, B2B enterprise or consumer; mocks use it with role and level |  |
 | 🟩 **BUILT** | **Metrics and success cases** | Pick a metric, a guardrail and what would prove you wrong |  |
 | 🟩 **BUILT** | **Read an experiment** | Decide whether to ship from a table of results. Code sets the numbers and the right decision |  |

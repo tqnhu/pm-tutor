@@ -151,9 +151,9 @@ class Tutor:
         self.save()
         return FALLBACK
 
-    def end(self):
+    def end(self, summarise=True):
         """Close the session and fold a short summary into the learner model."""
-        if self.turns:
+        if self.turns and summarise:
             resp = self.llm.create(
                 system="Summarize this tutoring session in under 80 words for the tutor's future reference: "
                        "what was practiced, how it went, and any recurring weakness. Plain text.",

@@ -12,7 +12,7 @@ gcloud builds submit --project "$PROJECT" --config deploy/cloudbuild.yaml \
 [ "${LLM_BACKEND:-gemini}" = gemini ] && SECRETS_ARG="--set-secrets GEMINI_API_KEY=gemini-api-key:latest" || SECRETS_ARG=""
 gcloud run deploy pm-tutor --project "$PROJECT" --region "$REGION" --image "$IMAGE" \
   --service-account "pm-tutor-run@${PROJECT}.iam.gserviceaccount.com" \
-  --set-env-vars "GOOGLE_CLOUD_PROJECT=${PROJECT},LLM_BACKEND=${LLM_BACKEND:-gemini},VERTEX_LOCATION=${VERTEX_LOCATION:-global},TUTOR_MODEL=${TUTOR_MODEL:-gemini-3.5-flash},PM_TUTOR_STORE=firestore,FIREBASE_PROJECT_ID=${FIREBASE_PROJECT},PM_TUTOR_BQ_TABLE=${PROJECT}.pm_tutor.events" \
+  --set-env-vars "GOOGLE_CLOUD_PROJECT=${PROJECT},LLM_BACKEND=${LLM_BACKEND:-gemini},VERTEX_LOCATION=${VERTEX_LOCATION:-global},TUTOR_MODEL=${TUTOR_MODEL:-gemini-3.5-flash},PM_TUTOR_STORE=firestore,FIREBASE_PROJECT_ID=${FIREBASE_PROJECT},PM_TUTOR_BQ_TABLE=${PROJECT}.pm_tutor.events,TOTAL_DAILY_CAP=${TOTAL_DAILY_CAP:-500}" \
   ${SECRETS_ARG} \
   --max-instances "${MAX_INSTANCES:-3}" --memory 512Mi --allow-unauthenticated
 # The Gemini key lives in Secret Manager (secret gemini-api-key); Firestore and BigQuery use the service account's identity.

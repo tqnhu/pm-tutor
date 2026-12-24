@@ -61,6 +61,7 @@ class MemoryStore:
         self.events = defaultdict(list)
         self.chats = {}
         self.pool, self.pool_seen = {}, defaultdict(set)
+        self.model_calls = defaultdict(int)
         self.work, self.work_lock = defaultdict(dict), threading.Lock()
 
     def get_learner(self, lid):
@@ -142,6 +143,15 @@ class MemoryStore:
             else:
                 self.work[lid][slot] = copy.deepcopy(new)
             return new
+
+    # Model calls per UTC day across all learners, for the shared daily limit.
+    def count_model_call(self, day):
+        with self.work_lock:
+            self.model_calls[day] += 1
+            return self.model_calls[day]
+
+    def model_calls_on(self, day):
+        return self.model_calls[day]
 
     # Pool of verified cases. A case is made-up content, so any learner can be served a copy.
     def pool_add(self, case, seen_by=None):
@@ -278,6 +288,17 @@ class FirestoreStore:
             return new
 
         return run(self.db.transaction())
+
+    # Model calls per day: usage/{YYYY-MM-DD}. The increment is atomic across instances.
+    def count_model_call(self, day):
+        from google.cloud import firestore
+        ref = self.db.collection("usage").document(day)
+        ref.set({"calls": firestore.Increment(1)}, merge=True)
+        return ref.get().to_dict()["calls"]
+
+    def model_calls_on(self, day):
+        snap = self.db.collection("usage").document(day).get()
+        return snap.to_dict()["calls"] if snap.exists else 0
 
     # Pool of verified cases: case_pool/{fingerprint}, and learners/{lid}/seen/{fingerprint}.
     # take() needs a composite index on case_pool (type, difficulty, retired, rand); see deploy/setup.sh.

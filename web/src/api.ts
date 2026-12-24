@@ -9,7 +9,9 @@ export const PRACTICE_KINDS: { id: PracticeKind; label: string }[] = [
   { id: "pushback", label: "Stakeholder pushback" }];
 export type Skill = { id: string; name: string; group: string; mastery: number; due: boolean; interview_only: boolean; kind: PracticeKind | "mock";
   evidence: number; last_practiced: string | null; next_review: string | null };
-export type Today = { pick: Skill; due: Skill[]; has_goal: boolean };
+export type Today = { pick: Skill; due: Skill[]; has_goal: boolean;
+  /** The daily allowance shared by all learners: "new_paused" lets you finish what you started, "paused" stops the tutor and grading. */
+  budget?: "ok" | "new_paused" | "paused" };
 import { idToken } from "./auth";
 // The signed-in learner's id (the Firebase uid), set by App once login completes.
 export let LEARNER = "me";
@@ -54,7 +56,7 @@ async function post<T>(path: string, body?: unknown): Promise<T> {
   if (!r.ok) {
     let detail = "";
     try { detail = (await r.json()).detail; } catch { /* not json */ }
-    throw new Error(detail || (r.status === 503 ? "The tutor model is not configured on the server yet." : `${r.status} ${r.statusText}`));
+    throw Object.assign(new Error(detail || (r.status === 503 ? "The tutor model is not configured on the server yet." : `${r.status} ${r.statusText}`)), { status: r.status });
   }
   return r.json();
 }

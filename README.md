@@ -85,6 +85,13 @@ Not done yet: course uploads (Cloud Storage + Vertex AI Search), the isolated co
 (not needed for PM cases), Secret Manager (only needed if you use an API key instead of Vertex).
 `--allow-unauthenticated` stays: the app itself rejects calls without a token.
 
+### Daily limits
+
+Each learner has daily caps: `CASE_DAILY_CAP` (10 newly written cases, mock and pushback starts included), `CHAT_DAILY_CAP` (60) and `COACH_DAILY_CAP` (20).
+`TOTAL_DAILY_CAP` (500) bounds model calls by all learners together. From 80% of it nothing new starts; grading and conversations in progress continue until 100%.
+It resets at midnight UTC and counts calls, not money, so keep the billing budget alert. `deploy.sh` passes `TOTAL_DAILY_CAP` through.
+For an email when a threshold is reached, add a log-based alert in Cloud Logging on the text `model_limit level=`.
+
 ## Vercel (second address)
 
 `vercel.json` builds the web app as static files and forwards `/api/*` to the Cloud Run service. Vercel runs no backend and holds no data.
