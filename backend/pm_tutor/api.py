@@ -19,6 +19,7 @@ from pydantic import BaseModel
 from . import work
 from .analytics import maybe_wrap
 from .coach import CoachError, ask_coach, thread as coach_thread
+from .limits import LimitError, spend
 from .practice import KINDS, MAX_ATTEMPTS, PracticeError, ask, mock_answer, mock_finish, new_case, new_mock, new_pushback, retake, revise, submit, submit_sample
 from .skills import CRUNCH_DAYS, IN_SCOPE, INTERVIEW_PREFIX, SKILLS
 from .tools import ToolError, wants_interview
@@ -201,6 +202,10 @@ def create_app(store=None, llm_factory=None, verifier=None) -> FastAPI:
 
     @app.post("/api/learners/{lid}/chat", dependencies=[Depends(guard)])
     def chat(lid: str, body: ChatIn):
+        try:
+            spend(app.state.store, lid, "chat")
+        except LimitError as e:
+            raise HTTPException(e.status, e.message)
         return {"reply": tutor_for(lid).turn(body.text)}
 
     @app.get("/api/learners/{lid}/coach", dependencies=[Depends(guard)])
