@@ -20,5 +20,6 @@ If the request is missing the problem or the expected behaviour, ask for it firs
 
 ### 3. Before merge
 - Redeploy the PR's latest commit and give the URL to test. Vercel previews call the live Cloud Run backend (`vercel.json`), so deploy backend changes to Cloud Run as a tagged revision with no traffic. That revision still uses the real Firestore data.
+- To test on Vercel, push the PR's latest commit to the `staging` branch and deploy its backend to the Cloud Run tag `test`. https://pm-tutor-git-staging-ziu4.vercel.app sends `/api` to that tag (`vercel.json`). There is one test address, so test one feature at a time.
 - If access or a key is missing, say what is missing and do not call it deployed.
 - Do not merge until the user replies "merge". If the branch changes after their test, redeploy first.
