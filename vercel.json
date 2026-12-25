@@ -4,5 +4,8 @@
   "installCommand": "cd web && npm install",
   "buildCommand": "cd web && npm run build",
   "outputDirectory": "web/dist",
-  "rewrites": [{ "source": "/api/(.*)", "destination": "https://pm-tutor-71030894987.europe-west1.run.app/api/$1" }]
+  "rewrites": [
+    { "source": "/api/(.*)", "has": [{ "type": "host", "value": "pm-tutor-git-staging-ziu4.vercel.app" }], "destination": "https://test---pm-tutor-71030894987.europe-west1.run.app/api/$1" },
+    { "source": "/api/(.*)", "destination": "https://pm-tutor-71030894987.europe-west1.run.app/api/$1" }
+  ]
 }
