@@ -354,7 +354,7 @@ def revise(tools: Tools, store, lid: str, scenario_id: str) -> dict:
 
 def _copy_case(store, lid: str, sc: dict, root_id: str, links: dict, mode: str, info: dict) -> dict:
     """Copy a graded case into a fresh, ungraded one that becomes the case in progress of its type."""
-    drop = {"graded", "answer", "coach_asks", "attempts", "pending_question", "retake_of", "revision_of"}
+    drop = {"graded", "answer", "coach_asks", "attempts", "pending_question", "retake_of", "revision_of", "model_answer"}
     clone = {k: v for k, v in sc.items() if k not in drop}
     clone.update(links, transcript=[], root_scenario_id=root_id, learner_id=lid, created_at=now(), verified=True)
     sid = store.create_scenario(clone)
@@ -438,6 +438,7 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
     else:  # strategy, prd, critique, metrics, experiment: the private lists, shown once the answer is graded
         answer_key = dict(key)
     out = {
+        "grade_id": graded["grade_id"],
         "type": sc["type"],
         "feedback": graded["feedback"],
         "scores": [{"skill": s["skill"], "name": _name(s["skill"]),

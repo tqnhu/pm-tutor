@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Attempt, Case, getHistory, HistoryItem, Kind, retakeCase } from "../api";
 import { Label } from "../components/ui";
+import Compare, { COMPARABLE } from "./Compare";
 import SkillSummary from "../components/SkillSummary";
 import { plateaued } from "../lib";
 import { hasDraft, seedRetake } from "./Practice";
@@ -42,8 +43,8 @@ function Trend({ attempts, names }: { attempts: Attempt[]; names: Record<string,
   </div>;
 }
 
-function CaseRow({ h, open, onToggle, onRetake, onNew, busy, confirm, err }: {
-  h: HistoryItem; open: boolean; onToggle: () => void; onRetake: () => void; onNew: () => void; busy: boolean; confirm: boolean; err: string;
+function CaseRow({ h, open, onToggle, onRetake, onNew, onCompare, busy, confirm, err }: {
+  h: HistoryItem; onCompare: (gradeId: string) => void; open: boolean; onToggle: () => void; onRetake: () => void; onNew: () => void; busy: boolean; confirm: boolean; err: string;
 }) {
   const attempts = h.attempts ?? [], many = attempts.length > 1, bars = attempts.length >= BARS_FROM;
   const full = h.full ?? [];
@@ -92,6 +93,7 @@ function CaseRow({ h, open, onToggle, onRetake, onNew, busy, confirm, err }: {
       {!!shown.coach_asks && <p className="aside" style={{ margin: 0, fontSize: 14 }}>You asked the coach {shown.coach_asks} time{shown.coach_asks === 1 ? "" : "s"} on this one.</p>}
       {shown.scores.map((s) => <div key={s.skill} className="row"><div style={{ display: "flex", justifyContent: "space-between" }}><span className="serif" style={{ fontSize: 17 }}>{s.name}</span><b className="serif">{s.score} of 5</b></div>
         <span style={{ fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</span><q className="quote">{s.quote}</q></div>)}
+      {COMPARABLE.includes(h.type) && <button type="button" className="btn2" onClick={() => onCompare(shown.id)}>{shown.compared ? "See the model answer" : "Compare with a model answer"}</button>}
       {compacted && <p className="aside" style={{ margin: 0, fontSize: 14 }}>Feedback and quotes are kept for your first attempt and your latest {full.length - 1}. Attempts in between keep their scores only.</p>}
     </div>}
   </li>;
@@ -105,10 +107,12 @@ export default function History({ onRetake, onNew }: { onRetake?: (c: Case) => v
   const [filter, setFilter] = useState<Filter>("all");
   const [confirm, setConfirm] = useState("");
   const [rerr, setRerr] = useState<{ id: string; msg: string } | null>(null);
+  const [comparing, setComparing] = useState("");
   useEffect(() => { getHistory().then(setItems).catch((e) => setErr(String(e.message))); }, []);
   useOnReturn(() => { getHistory().then(setItems, () => {}); });
   if (err) return <p className="err">Could not load history: {err}</p>;
   if (!items) return <p className="aside">Loading…</p>;
+  if (comparing) return <Compare gradeId={comparing} backLabel="History" onBack={() => { setComparing(""); getHistory().then(setItems, () => {}); }} />;
   const retake = async (h: HistoryItem) => {
     await syncAll().catch(() => {}); // a case in progress on another device counts too
     if (hasDraft(h.type) && confirm !== h.id) { setConfirm(h.id); return; }
@@ -120,7 +124,7 @@ export default function History({ onRetake, onNew }: { onRetake?: (c: Case) => v
   const recent = shown.filter((h) => h.at && now - new Date(h.at).getTime() < WEEK), earlier = shown.filter((h) => !recent.includes(h));
   const list = (xs: HistoryItem[]) => <ul className="stack" style={{ listStyle: "none", margin: 0, padding: 0, gap: 14 }}>
     {xs.map((h) => <CaseRow key={h.id} h={h} open={open === h.id} onToggle={() => setOpen(open === h.id ? "" : h.id)}
-      onRetake={() => void retake(h)} onNew={() => onNew?.(h.type as Kind)} busy={busy === h.id} confirm={confirm === h.id} err={rerr?.id === h.id ? rerr.msg : ""} />)}
+      onRetake={() => void retake(h)} onNew={() => onNew?.(h.type as Kind)} busy={busy === h.id} onCompare={(id) => { setComparing(id); window.scrollTo?.(0, 0); }} confirm={confirm === h.id} err={rerr?.id === h.id ? rerr.msg : ""} />)}
   </ul>;
   return <>
     <h1>History</h1>
