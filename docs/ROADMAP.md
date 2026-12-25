@@ -1,14 +1,14 @@
 # Roadmap
 
-PM Tutor, as of 23 December 2026. The same 50 items, grouped two ways: by what a learner can do, and by technical area. Upcoming items have a rank; rank 1 is next. There are no dates, because none were agreed.
+PM Tutor, as of 25 December 2026. The same 51 items, grouped two ways: by what a learner can do, and by technical area. Upcoming items have a rank; rank 1 is next. There are no dates, because none were agreed.
 
 > **Why this order.** The real-model trial comes first, because every new case type is tested only against a scripted model and nothing after it is worth building on prompts nobody has read.
 
 ## At a glance
 
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜⬜⬜
 
-🟩 **Built** 35  ·  🟨 **Next** 5  ·  ⬜ **Later** 10  ·  each square is one item
+🟩 **Built** 37  ·  🟨 **Next** 5  ·  ⬜ **Later** 9  ·  each square is one item
 
 ## Upcoming, in priority order
 
@@ -57,7 +57,7 @@ What the learner does, sees and keeps.
 
 *Interview goal and mock interviews*
 
-🟩🟩🟩🟩🟩🟨  **5 of 6 built**
+🟩🟩🟩🟩🟩🟩🟨  **6 of 7 built**
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
@@ -66,6 +66,7 @@ What the learner does, sees and keeps.
 | 🟩 **BUILT** | **Goal and adaptive countdown plan** | Due skills first, strong skills drop out, each day says why; tap a day to start a mock for it |  |
 | 🟩 **BUILT** | **Mock interviews** | Four kinds, five questions with follow-ups |  |
 | 🟩 **BUILT** | **Company-style mocks** | Big tech, startup, B2B enterprise or consumer; mocks use it with role and level |  |
+| 🟩 **BUILT** | **Practice from a job ad** | Paste an ad and check the skills and topics found in it. The plan adds cases for those skills, mocks are written around the topics, and a case can be written for the job or taken ready-made |  |
 | 🟨 **NEXT** | **Answer bank and timed mock** | Save your best answers; an optional time limit per answer | 5 |
 
 ### Feedback and grading
@@ -172,7 +173,7 @@ What it runs on and how it is checked.
 
 *The React app and its screens*
 
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜  **10 of 11 built**
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜  **11 of 12 built**
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
@@ -186,6 +187,7 @@ What it runs on and how it is checked.
 | 🟩 **BUILT** | **Desktop layout** | From 900px wide: a sidebar, two-column screens and its own styles, kept apart from the phone design |  |
 | 🟩 **BUILT** | **Revise this answer** | From feedback, reopen your answer, edit it and see each score change; written cases only, never counts toward mastery, the skill summary or biggest gains |  |
 | 🟩 **BUILT** | **Weekly and monthly review** | What improved, what slipped, what is due, and a month view with streaks and case types |  |
+| 🟩 **BUILT** | **Practice from a job ad** | Paste an ad and check the skills and topics found in it. The plan adds cases for those skills, mocks are written around the topics, and a case can be written for the job or taken ready-made |  |
 | ⬜ **LATER** | **Private notes and hints** | A notes box on cases, and hints that cost points | 7 |
 
 ### Data and storage

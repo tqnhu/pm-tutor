@@ -39,7 +39,7 @@ export type ExpRow = { name: string; old: number; new: number; diff: number; low
 export type ExpMetric = ExpRow & { role: "main" | "must_not_fall" | "must_not_rise"; limit: number };
 export type ExpKey = { decision?: string; why?: string; notes?: { metric: string; text: string; decides: boolean }[] };
 export type Case = { scenario_id: string; type: Kind; focus_skill: string; difficulty: string;
-  public: { title: string; context?: string; items?: Item[]; situation?: string; persona_intro?: string;
+  public: { for_job?: boolean; title: string; context?: string; items?: Item[]; situation?: string; persona_intro?: string;
     question?: string; request?: string; intro?: string; artifact?: string; change?: string;
     people?: string; groups?: number[]; planned?: number; days?: number; ran?: number; metrics?: ExpMetric[]; split?: (ExpRow & { groups: number[] })[] };
   retake?: { of: string; attempt_no: number; title: string }; version?: number;
@@ -60,7 +60,9 @@ async function post<T>(path: string, body?: unknown): Promise<T> {
   }
   return r.json();
 }
-export const newCase = (kind: Kind) => post<Case>(`/api/learners/${LEARNER}/practice/case?kind=${kind}`);
+export const newCase = (kind: Kind, how: { personal?: boolean; ready?: boolean } = {}) =>
+  post<Case>(`/api/learners/${LEARNER}/practice/case?kind=${kind}${how.personal ? "&personal=true" : ""}${how.ready ? "&ready=true" : ""}`);
+export const readJobAd = (text: string) => post<{ job: JobBrief; level: string }>(`/api/learners/${LEARNER}/goal/job-ad`, { text });
 export const askCustomer = (sid: string, question: string) => post<{ answer: string; questions_left: number }>(`/api/learners/${LEARNER}/practice/${sid}/ask`, { question });
 export const retakeCase = (gradeId: string) => post<Case>(`/api/learners/${LEARNER}/practice/retake/${gradeId}`);
 export const reviseCase = (sid: string) => post<Case>(`/api/learners/${LEARNER}/practice/${sid}/revise`);
@@ -76,7 +78,20 @@ export type Attempt = { no: number; id: string; at: string | null; avg: number; 
 export type HistoryItem = { id: string; at: string | null; type: string; title: string; feedback: string; scores: HistoryScore[]; coach_asks?: number; compared?: boolean;
   attempt_no?: number; attempts?: Attempt[]; full?: (HistoryItem & { no: number })[]; first_avg?: number; can_retake?: boolean; max_attempts?: number };
 export type Goal = { role: string; level: string; company_style: string; interview_date: string;
-  focus?: "interview" | "general"; days?: number[]; minutes?: number };
+  focus?: "interview" | "general"; days?: number[]; minutes?: number; job?: JobBrief | null };
+/** What was taken from a job ad: skill areas with the words they came from, and topics. The ad itself is not kept. */
+export type JobBrief = { title: string; areas: { id: string; quote: string }[]; topics: string[] };
+/** The areas an ad can ask for, by skill prefix, and the case type that trains each. */
+export const JOB_AREAS: Record<string, { name: string; kind: PracticeKind; day: string }> = {
+  prio: { name: "Prioritization", kind: "prioritization", day: "Prioritization case" },
+  disc: { name: "Customer discovery", kind: "interview", day: "Customer interview" },
+  str: { name: "Strategy", kind: "strategy", day: "Strategy case" },
+  prd: { name: "PRD writing", kind: "prd", day: "PRD case" },
+  crit: { name: "Spotting flaws", kind: "critique", day: "Spot the flaw" },
+  stk: { name: "Stakeholders", kind: "pushback", day: "Stakeholder pushback" },
+  met: { name: "Metrics", kind: "metrics", day: "Metrics case" },
+  exp: { name: "Experiments", kind: "experiment", day: "Experiment case" },
+};
 export const DEFAULT_DAYS = [0, 1, 2, 3, 4]; // Monday = 0
 export type GoalState = { goal: Goal | null; days_left: number | null; crunch_days: number };
 export const getProgress = () => get<Progress>(`/api/learners/${LEARNER}/progress`);
@@ -98,7 +113,7 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
   return r.json();
 }
 export const deleteGoal = () => send<GoalState>("DELETE", `/api/learners/${LEARNER}/goal`);
-export const putGoal = (g: { role: string; level: string; company_style: string; interview_date: string; focus: "interview" | "general"; days: number[]; minutes: number }) => send<GoalState>("PUT", `/api/learners/${LEARNER}/goal`, g);
+export const putGoal = (g: { role: string; level: string; company_style: string; interview_date: string; focus: "interview" | "general"; days: number[]; minutes: number; job?: JobBrief | null }) => send<GoalState>("PUT", `/api/learners/${LEARNER}/goal`, g);
 
 export type MockKind = "behavioral" | "product_sense" | "metrics" | "strategy";
 export const MOCK_KINDS: { id: MockKind; label: string }[] = [
@@ -112,8 +127,8 @@ export const mockAnswer = (sid: string, answer: string, turn: number) => post<Mo
 export const finishMock = (sid: string) => post<MockResult>(`/api/learners/${LEARNER}/mock/${sid}/finish`);
 
 export type PushStart = { version?: number; scenario_id: string; answers_left: number;
-  public: { title: string; stakeholder_name: string; stakeholder_role: string; situation: string; opening_message: string } };
-export const startPushback = () => post<PushStart>(`/api/learners/${LEARNER}/pushback`);
+  public: { title: string; stakeholder_name: string; stakeholder_role: string; situation: string; opening_message: string; for_job?: boolean } };
+export const startPushback = (personal = false) => post<PushStart>(`/api/learners/${LEARNER}/pushback${personal ? "?personal=true" : ""}`);
 
 export const submitSample = (answer: string) => post<Result>(`/api/learners/${LEARNER}/practice/sample`, { answer });
 

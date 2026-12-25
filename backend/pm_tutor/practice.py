@@ -8,12 +8,13 @@ import json
 import logging
 
 from . import experiment, work
+from .jobad import note_for
 from .limits import LimitError, require_new, spend
 from .llm import ask_json
 from .skills import CHAT_TYPES, COMPANY_STYLES, MAX_MOCK_ANSWERS, MAX_PUSHBACK_REPLIES, MOCK_KINDS, RUBRICS, SKILLS, review_days
 from .store import now
 from .tasks import request_top_up
-from .tools import ToolError, Tools
+from .tools import ToolError, Tools, job_of
 
 MAX_ANSWER_CHARS = 4000
 POOLED_KINDS = ("prioritization", "interview", "strategy", "prd", "critique", "metrics", "experiment")  # kinds served from the pool of verified cases
@@ -167,17 +168,32 @@ _CASES = {
 }
 
 
-def new_case(tools: Tools, llm, kind: str = "prioritization", queue=None) -> dict:
+def new_case(tools: Tools, llm, kind: str = "prioritization", queue=None, personal=False, ready=False) -> dict:
     """Pick an activity and return a verified case, taken from the pool when one is free for this
-    learner and otherwise written by the model. Only the public part is returned."""
+    learner and otherwise written by the model. Only the public part is returned.
+
+    `personal` writes one around the learner's job ad; it is never shared through the pool.
+    `ready` takes only from the pool, so choosing it never starts a model call."""
     try:
         if kind not in KINDS:
             raise PracticeError(422, f"kind must be one of {list(KINDS)}")
         act = tools._t_pick_next_activity(focus_type=kind)
     except ToolError as e:
         raise PracticeError(409, str(e))
-    out = _from_pool(tools, act, kind) if kind in POOLED_KINDS else None
-    if not out:
+    job = job_of(tools.store.get_learner(tools.learner_id)) if personal else None
+    if personal and not job:
+        raise PracticeError(409, "Add a job ad in Interview prep first.")
+    out = _from_pool(tools, act, kind) if kind in POOLED_KINDS and not personal else None
+    if ready and not personal and not out:
+        raise PracticeError(404, f"No ready-made {KINDS[kind]} case is left for you.")
+    if personal:
+        try:
+            require_new(tools.store, "Writing new cases is paused until midnight UTC. A ready-made case still opens.")
+            spend(tools.store, tools.learner_id, "case")
+        except LimitError as e:
+            raise PracticeError(e.status, e.message)
+        out = write_case(tools, llm, kind, act, job)
+    elif not out:
         try:
             require_new(tools.store, f"New cases are paused until midnight UTC, and there is no ready-made {KINDS[kind]} case "
                                      "left for you. Try another type, or review a past case.")
@@ -189,7 +205,7 @@ def new_case(tools: Tools, llm, kind: str = "prioritization", queue=None) -> dic
         out = write_case(tools, llm, kind, act)
         if kind in POOLED_KINDS:
             add_to_pool(tools, out["scenario_id"], act, seen_by=tools.learner_id)
-    if queue and kind in POOLED_KINDS:
+    if queue and kind in POOLED_KINDS and not personal:
         request_top_up(queue, tools.store, tools.learner_id, act["type"], act["difficulty"])
     out["version"] = work.start(tools.store, tools.learner_id, out["scenario_id"], out)
     return out
@@ -227,7 +243,7 @@ def add_to_pool(tools: Tools, scenario_id: str, act: dict, seen_by=None):
         return None
 
 
-def write_case(tools: Tools, llm, kind: str, act: dict) -> dict:
+def write_case(tools: Tools, llm, kind: str, act: dict, job: dict | None = None) -> dict:
     """Have the model write the case for this activity and verify it. Two attempts, then a 502."""
     skills = [SKILLS[s].split(": ", 1)[1] for s in act["target_skills"]]
     fmt = dict(difficulty=act["difficulty"], skills="; ".join(skills))
@@ -239,11 +255,14 @@ def write_case(tools: Tools, llm, kind: str, act: dict) -> dict:
         template, clean = _CASES[kind]
     system = (CASE_SYSTEM.format(n=ITEMS, **fmt) if kind == "prioritization"
               else INTERVIEW_SYSTEM.format(**fmt) if kind == "interview" else template.format(**fmt))
+    system += note_for(job)
     notes = ""
     for _ in range(2):
         prompt = "Write the case." + (f" Your previous case failed review: {notes}. Fix that." if notes else "")
         try:
             public, private = clean(ask_json(llm, system, prompt, max_tokens=2500))
+            if job:
+                public = {**public, "for_job": True}
             made = tools.call("create_scenario", {"type": act["type"], "skills": act["target_skills"],
                                                   "public": public, "private": private})
             if "error" in made:
@@ -481,6 +500,7 @@ def new_mock(tools: Tools, llm, kind: str) -> dict:
     role = (goal.get("role") or "Product manager").strip()
     level = (goal.get("level") or "").strip()
     style = (goal.get("company_style") or "").strip()[:80]
+    job = job_of(learner)
     mastery = min(learner["skills"][k]["mastery"] for k in RUBRICS["mock_interview"])
     difficulty = "easy" if mastery < 0.4 else "medium" if mastery < 0.7 else "hard"
     notes = ""
@@ -489,7 +509,7 @@ def new_mock(tools: Tools, llm, kind: str) -> dict:
         try:
             raw = ask_json(llm, MOCK_SYSTEM.format(kind=kind, role=role, level=level or "not stated",
                                                   style=COMPANY_STYLES.get(style, style) or "not stated",
-                                                  difficulty=difficulty, n=MAX_MOCK_ANSWERS),
+                                                  difficulty=difficulty, n=MAX_MOCK_ANSWERS) + note_for(job),
                            prompt, max_tokens=1500)
             if not all(str(raw.get(f, "")).strip() for f in ("setting", "opening_question", "private")):
                 raise ValueError("setting, opening_question and private are all required")
@@ -497,6 +517,8 @@ def new_mock(tools: Tools, llm, kind: str) -> dict:
                       "opening_question": str(raw["opening_question"]).strip()}
             if style:
                 public["company_style"] = style
+            if job:
+                public["for_job"] = True
             made = tools.call("create_scenario", {"type": "mock_interview", "skills": list(RUBRICS["mock_interview"]),
                                                   "public": public, "private": {"notes": str(raw["private"]).strip()}})
             if "error" in made:
@@ -556,8 +578,11 @@ def mock_finish(tools: Tools, store, lid: str, scenario_id: str) -> dict:
     }
 
 
-def new_pushback(tools: Tools, llm) -> dict:
+def new_pushback(tools: Tools, llm, personal=False) -> dict:
     """Start a stakeholder-pushback exercise. Returns the stakeholder's opening message only."""
+    job = job_of(tools.store.get_learner(tools.learner_id)) if personal else None
+    if personal and not job:
+        raise PracticeError(409, "Add a job ad in Interview prep first.")
     require_new(tools.store, "New pushback exercises are paused until midnight UTC.")
     spend(tools.store, tools.learner_id, "case")
     mastery = min(tools.store.get_learner(tools.learner_id)["skills"][k]["mastery"] for k in RUBRICS["pushback"])
@@ -567,11 +592,13 @@ def new_pushback(tools: Tools, llm) -> dict:
     for _ in range(2):
         prompt = "Write the exercise." + (f" Your previous attempt failed review: {notes}. Fix that." if notes else "")
         try:
-            raw = ask_json(llm, PUSHBACK_SYSTEM.format(difficulty=difficulty), prompt, max_tokens=1500)
+            raw = ask_json(llm, PUSHBACK_SYSTEM.format(difficulty=difficulty) + note_for(job), prompt, max_tokens=1500)
             if not all(str(raw.get(f, "")).strip() for f in need):
                 raise ValueError("every field is required: " + ", ".join(need))
             public = {f: str(raw[f]).strip() for f in need if f != "private"}
             public["kind"] = "pushback"
+            if job:
+                public["for_job"] = True
             made = tools.call("create_scenario", {"type": "pushback", "skills": list(RUBRICS["pushback"]),
                                                   "public": public, "private": {"notes": str(raw["private"]).strip()}})
             if "error" in made:

@@ -1,9 +1,9 @@
 """Daily limits on model-backed work: per learner, and one shared by all learners.
 
-Per learner: writing new cases (mock interviews and pushback included) and tutor chat, kept on the learner
+Per learner: writing new cases (mock interviews and pushback included), job ad reads and tutor chat, kept on the learner
 record; the coach has its own counter (coach.py). Cases taken from the shared pool cost no model call and
 are not counted. Model answers have their own cap. Caps come from CASE_DAILY_CAP,
-CHAT_DAILY_CAP and COMPARE_DAILY_CAP.
+CHAT_DAILY_CAP, COMPARE_DAILY_CAP and JOBAD_DAILY_CAP.
 
 Shared: every model call the web app makes is counted, and TOTAL_DAILY_CAP bounds the day. From 80% of it
 nothing new starts; the rest is kept for finishing what was started. The check is made before an action, so
@@ -17,8 +17,8 @@ import os
 
 from .store import now
 
-DEFAULTS = {"case": 10, "chat": 60, "compare": 10, "total": 500}
-NAMES = {"case": "new case", "chat": "chat message", "compare": "model answer"}
+DEFAULTS = {"case": 10, "chat": 60, "compare": 10, "jobad": 5, "total": 500}
+NAMES = {"case": "new case", "chat": "chat message", "compare": "model answer", "jobad": "job ad read"}
 NEW_WORK_SHARE = 0.8
 
 log = logging.getLogger("pm_tutor.limits")

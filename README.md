@@ -89,7 +89,7 @@ Not done yet: course uploads (Cloud Storage + Vertex AI Search), the isolated co
 
 ### Daily limits
 
-Each learner has daily caps: `CASE_DAILY_CAP` (10 newly written cases, mock and pushback starts included), `CHAT_DAILY_CAP` (60), `COACH_DAILY_CAP` (20) and `COMPARE_DAILY_CAP` (10 model answers).
+Each learner has daily caps: `CASE_DAILY_CAP` (10 newly written cases, mock and pushback starts included), `CHAT_DAILY_CAP` (60), `COACH_DAILY_CAP` (20), `COMPARE_DAILY_CAP` (10 model answers) and `JOBAD_DAILY_CAP` (5 job ad reads). A case written for a learner's job ad counts as a new case.
 `TOTAL_DAILY_CAP` (500) bounds model calls by all learners together. From 80% of it nothing new starts; grading and conversations in progress continue until 100%.
 It resets at midnight UTC and counts calls, not money, so keep the billing budget alert. The daily pool fill job is not counted. `deploy.sh` passes `TOTAL_DAILY_CAP` through.
 For an email when a threshold is reached, add a log-based alert in Cloud Logging on the text `model_limit level=`.

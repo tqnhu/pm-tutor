@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { DEFAULT_DAYS, Goal, putGoal } from "../api";
+import { DEFAULT_DAYS, Goal, JobBrief, putGoal } from "../api";
 import { sessionsBetween } from "../lib";
 
 const LEVELS = ["Associate", "Product manager", "Senior", "Group"];
@@ -13,7 +13,7 @@ const Section = ({ title, hint, children }: { title: string; hint?: string; chil
 /** Interview or general skills, role and level, company style, date, practice days and minutes a day. Used after sign-up and from Interview prep. */
 export type GoalFormHandle = { flush: () => Promise<void>; discard: () => void };
 /** With `auto`, there are no buttons: changes are stored when the person leaves (flush, or the form closing). */
-const GoalForm = forwardRef<GoalFormHandle, { initial?: Goal | null; onSaved: () => void; onSkip?: () => void; skipLabel?: string; auto?: boolean }>(function GoalForm({ initial, onSaved, onSkip, skipLabel = "Skip for now", auto = false }, ref) {
+const GoalForm = forwardRef<GoalFormHandle, { initial?: Goal | null; onSaved: () => void; onSkip?: () => void; skipLabel?: string; auto?: boolean; job?: JobBrief }>(function GoalForm({ initial, onSaved, onSkip, skipLabel = "Skip for now", auto = false, job }, ref) {
   const [focus, setFocus] = useState<"interview" | "general">(initial?.focus ?? "interview");
   const [level, setLevel] = useState(initial?.level || "Product manager");
   const [role, setRole] = useState(initial?.role === "General skills" ? "" : initial?.role || "");
@@ -29,7 +29,7 @@ const GoalForm = forwardRef<GoalFormHandle, { initial?: Goal | null; onSaved: ()
     setBusy(true); setErr("");
     try { await putGoal(payload()); onSaved(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
-  const payload = () => ({ role: interview ? role : "", level: interview ? level : "", company_style: interview ? style : "", interview_date: interview ? date : "", focus, days, minutes });
+  const payload = () => ({ role: interview ? role : "", level: interview ? level : "", company_style: interview ? style : "", interview_date: interview ? date : "", focus, days, minutes, ...(job ? { job } : {}) });
   const stored = useRef(JSON.stringify(payload()));
   const latest = useRef(payload); latest.current = payload;
   const flush = async () => {

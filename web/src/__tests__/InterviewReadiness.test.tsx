@@ -15,7 +15,7 @@ const skills = [
 describe("Interview readiness", () => {
   it("shows an unmeasured skill as Not measured yet with no invented percentage", async () => {
     stubApi({ "GET /progress": { ...progress, skills }, "GET /goal": goal });
-    render(<Interview onChange={() => {}} />);
+    render(<Interview onChange={() => {}} onPractise={() => {}} />);
     const row = (await screen.findAllByText("Answer structure")).map((e) => e.closest("li")).find(Boolean)!;
     expect(within(row).getByText("Not measured yet")).toBeTruthy();
     expect(within(row).queryByText("30%")).toBeNull();
@@ -27,7 +27,7 @@ describe("Interview goal", () => {
   it("removes the goal after one confirmation", async () => {
     const withDate = { goal: { ...goal.goal, interview_date: "2027-01-03" }, days_left: 12, crunch_days: 7 };
     const calls = stubApi({ "GET /progress": { ...progress, skills }, "GET /goal": withDate, "DELETE /goal": { goal: null, days_left: null, crunch_days: 7 } });
-    render(<Interview onChange={() => {}} />);
+    render(<Interview onChange={() => {}} onPractise={() => {}} />);
     await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
     await userEvent.click(await screen.findByRole("button", { name: "Remove this goal" }));
     expect(await screen.findByRole("dialog", { name: /Remove your interview goal/ })).toBeTruthy();
@@ -42,7 +42,7 @@ describe("Interview goal", () => {
 describe("Interview Ask coach", () => {
   it("has an Ask coach button next to Start mock that opens the coach, even with no goal", async () => {
     stubApi({ "GET /progress": { ...progress, skills }, "GET /goal": { goal: null, days_left: null, crunch_days: 7 }, "GET /coach": { messages: [], asks: 0, phase: "plan" } });
-    render(<CoachProvider><Interview onChange={() => {}} /></CoachProvider>);
+    render(<CoachProvider><Interview onChange={() => {}} onPractise={() => {}} /></CoachProvider>);
     await userEvent.click(await screen.findByRole("button", { name: "Ask the coach" }));
     expect(await screen.findByRole("complementary", { name: "Coach" })).toBeTruthy();
   });
@@ -53,7 +53,7 @@ describe("Interview pinned start button", () => {
   const withGoal = { goal: { ...goal.goal, interview_date: date }, days_left: 12, crunch_days: 7 };
   it("presents the mock of the chosen kind, with one start button", async () => {
     stubApi({ "GET /progress": { ...progress, skills }, "GET /goal": withGoal });
-    render(<Interview onChange={() => {}} />);
+    render(<Interview onChange={() => {}} onPractise={() => {}} />);
     expect(await screen.findByRole("button", { name: "Start mock interview" })).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Metrics" }));
     expect(screen.getByRole("heading", { name: "Metrics, five questions" })).toBeTruthy();
@@ -61,7 +61,7 @@ describe("Interview pinned start button", () => {
   });
   it("starts on behavioral when there is no goal", async () => {
     stubApi({ "GET /progress": { ...progress, skills }, "GET /goal": goal });
-    render(<Interview onChange={() => {}} />);
+    render(<Interview onChange={() => {}} onPractise={() => {}} />);
     expect(await screen.findByRole("heading", { name: "Behavioral, five questions" })).toBeTruthy();
   });
 });
@@ -72,7 +72,7 @@ describe("Interview plan days", () => {
   const withGoal = { goal: { ...goal.goal, days: [0, 1, 2, 3, 4, 5, 6], interview_date: date }, days_left: 12, crunch_days: 7 };
   const open = async (calls: Record<string, unknown> = {}) => {
     const made = stubApi({ "GET /progress": { ...progress, skills, mocks: { behavioral: 2 } }, "GET /goal": withGoal, ...calls });
-    render(<Interview onChange={() => {}} />);
+    render(<Interview onChange={() => {}} onPractise={() => {}} />);
     const list = (await screen.findByText("Your plan")).closest("section")!.querySelector<HTMLElement>("[role=list]")!;
     return { made, days: within(list).getAllByRole("listitem") };
   };

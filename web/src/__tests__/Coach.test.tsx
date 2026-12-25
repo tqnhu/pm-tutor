@@ -109,7 +109,7 @@ describe("Coach dock in Interview prep", () => {
       "GET /goal": { goal: { role: "Senior PM", level: "", company_style: "", interview_date: date }, days_left: 10, crunch_days: 14 },
       "GET /progress": progress, "GET /coach": thread({ phase: "plan" }),
       "POST /coach": { reply: "Do a short review.", hint: null, asks: 1, left_today: 19, phase: "plan" } });
-    render(<CoachProvider><Interview onChange={() => {}} /></CoachProvider>);
+    render(<CoachProvider><Interview onChange={() => {}} onPractise={() => {}} /></CoachProvider>);
     await screen.findByRole("heading", { name: "10 days to go" });
     await userEvent.click(screen.getByRole("button", { name: "Coach" }));
     await userEvent.click(await within(dock()).findByRole("button", { name: "I only have 15 minutes today" }));
@@ -123,7 +123,7 @@ describe("Coach dock in Interview prep", () => {
   it("offers the coach before a goal exists, with a note that there is no plan", async () => {
     const calls = stubApi({ "GET /goal": { goal: null, days_left: null, crunch_days: 14 }, "GET /progress": progress, "GET /coach": thread({ phase: "plan" }),
       "POST /coach": { reply: "Start with a behavioral mock.", hint: null, asks: 1, left_today: 19, phase: "plan" } });
-    render(<CoachProvider><Interview onChange={() => {}} /></CoachProvider>);
+    render(<CoachProvider><Interview onChange={() => {}} onPractise={() => {}} /></CoachProvider>);
     await screen.findByRole("heading", { name: /interview coming up/i });
     await userEvent.click(await screen.findByRole("button", { name: "Coach" }));
     await userEvent.click(await within(dock()).findByRole("button", { name: "Can I skip a mock?" }));

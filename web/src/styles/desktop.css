@@ -53,6 +53,7 @@
   /* Interview plan: seven days across, tighter when the card is narrow */
   .app > .daywrap { max-width: none; align-items: center; padding: 24px; box-sizing: border-box; }
   .daysheet { border-radius: 20px; }
+  .goaljob { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
   .calwrap { container-type: inline-size; }
   .cal { grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 476px; }
   @container (max-width: 600px) {
@@ -61,7 +62,7 @@
     .day { padding: 6px 4px; overflow-wrap: break-word; }
     .day.today, .day.final { padding: 5px 3px; }
     .day .dl { font-size: 12px; }
-    .day .dn, .day .dnote, .day .dstart { font-size: 11px; }
+    .day .dn, .day .dnote, .day .dad, .day .dstart { font-size: 11px; }
   }
   .cmpcols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
 }

@@ -254,7 +254,8 @@ The web app and an HTTP API are built. The web screens call the tools in a fixed
 | --- | --- |
 | `GET /api/health` | Liveness check |
 | `GET /api/learners/{id}/skills`, `/today`, `/progress`, `/history`, `/activity` | Skill map with due flags, today’s pick, progress (with `gains` from retakes) and past cases grouped by case, with attempts; every graded attempt (date, type, scores) for the weekly and monthly review |
-| `GET, PUT, DELETE /api/learners/{id}/goal` | Role, level, interview date and company style |
+| `GET, PUT, DELETE /api/learners/{id}/goal` | Role, level, interview date, company style and the job ad summary |
+| `POST /api/learners/{id}/goal/job-ad` | Read a pasted job ad into skill areas and topics; nothing is saved |
 | `POST /api/learners/{id}/chat` | Open conversation through the agent loop |
 | `POST /api/learners/{id}/practice/case?kind=` | A new verified case (from the pool when possible), for `prioritization`, `interview`, `strategy`, `prd`, `critique` or `pushback` |
 | `POST /api/learners/{id}/practice/retake/{gid}` | Clone a graded case for another try; never counts toward mastery |

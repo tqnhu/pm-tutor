@@ -18,6 +18,7 @@ from pydantic import BaseModel
 
 from . import work
 from .analytics import maybe_wrap
+from .jobad import JobAdError, read_ad
 from .coach import CoachError, ask_coach, thread as coach_thread
 from .compare import compare
 from .limits import LimitError, count_call, require_any, require_new, spend, total_state
@@ -134,6 +135,11 @@ class GoalIn(BaseModel):
     focus: str = "interview"          # "interview" or "general"
     days: list[int] = [0, 1, 2, 3, 4]  # practice weekdays, Monday = 0
     minutes: int = 20                  # minutes a day: 10, 20 or 30
+    job: dict | None = None            # job ad summary: left as it is when not sent, removed when sent as null
+
+
+class JobAdIn(BaseModel):
+    text: str
 
 
 def firebase_verifier(project_id: str):
@@ -291,9 +297,9 @@ def create_app(store=None, llm_factory=None, verifier=None, queue=None) -> FastA
             raise HTTPException(e.status, e.message)
 
     @app.post("/api/learners/{lid}/practice/case", dependencies=[Depends(guard)])
-    def practice_case(lid: str, kind: str = "prioritization"):
+    def practice_case(lid: str, kind: str = "prioritization", personal: bool = False, ready: bool = False):
         try:
-            return new_case(tools_for(lid), llm(), kind, queue)
+            return new_case(tools_for(lid), llm(), kind, queue, personal, ready)
         except PracticeError as e:
             raise HTTPException(e.status, e.message)
 
@@ -436,12 +442,21 @@ def create_app(store=None, llm_factory=None, verifier=None, queue=None) -> FastA
 
     @app.put("/api/learners/{lid}/goal", dependencies=[Depends(guard)])
     def put_goal(lid: str, body: GoalIn):
+        job = {"job": body.job} if "job" in body.model_fields_set else {}
         try:
             goal_tools(lid)._t_set_goal(body.role, body.interview_date, body.level, body.company_style,
-                                        focus=body.focus, days=body.days, minutes=body.minutes)
+                                        focus=body.focus, days=body.days, minutes=body.minutes, **job)
         except ToolError as e:
             raise HTTPException(422, str(e))
         return get_goal(lid)
+
+    @app.post("/api/learners/{lid}/goal/job-ad", dependencies=[Depends(guard)])
+    def job_ad(lid: str, body: JobAdIn):
+        """Read a pasted ad and return a summary to check. Saving it is a separate goal update."""
+        try:
+            return read_ad(llm(), app.state.store, lid, body.text)
+        except JobAdError as e:
+            raise HTTPException(e.status, e.message)
 
     @app.delete("/api/learners/{lid}/goal", dependencies=[Depends(guard)])
     def delete_goal(lid: str):
@@ -472,9 +487,9 @@ def create_app(store=None, llm_factory=None, verifier=None, queue=None) -> FastA
             raise HTTPException(e.status, e.message)
 
     @app.post("/api/learners/{lid}/pushback", dependencies=[Depends(guard)])
-    def pushback_start(lid: str):
+    def pushback_start(lid: str, personal: bool = False):
         try:
-            return new_pushback(tools_for(lid), llm())
+            return new_pushback(tools_for(lid), llm(), personal)
         except PracticeError as e:
             raise HTTPException(e.status, e.message)
 

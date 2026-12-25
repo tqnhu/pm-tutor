@@ -1,4 +1,4 @@
-import { MOCK_KINDS, type MockKind, type Skill } from "./api";
+import { JOB_AREAS, PracticeKind, MOCK_KINDS, type MockKind, type Skill } from "./api";
 
 const DAY = 86400000;
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -28,7 +28,12 @@ export function plateaued(avgs: number[]): boolean {
   return Math.max(...last) - Math.min(...last) <= 0.5;
 }
 
-export type PlanDay = { date: Date; label: string; note: string; kind: "mock" | "skill" | "rest" | "review" | "day"; today: boolean; mock?: MockKind };
+export type PlanDay = { date: Date; label: string; note: string; kind: "mock" | "skill" | "case" | "rest" | "review" | "day"; today: boolean; mock?: MockKind;
+  /** Set on days taken from the job ad: the case type to open and the skill area it came from. */
+  practice?: PracticeKind; area?: string; ad?: boolean };
+
+/** The mock that fits a skill area asked for by a job ad. */
+const MOCK_FOR_AREA: Record<string, MockKind> = { met: "metrics", str: "strategy" };
 
 /** Skills with a better home than a behavioral mock. */
 const MOCK_FOR: Record<string, MockKind> = {
@@ -39,15 +44,23 @@ const SKILL_DROPS_AT = 80; // above this a skill is strong enough to leave out o
  * 80% drop out. Every third working day is a mock, rotating through the kinds tried least. A rest day follows
  * every three days, then a light review the day before and the interview itself. Each day says why it is there.
  * Deterministic from its inputs, and nothing is stored: it moves as the scores move. */
-export function buildPlan(interviewDate: string, skills: Skill[], mocks: Record<string, number>, now = new Date(), days?: number[]): PlanDay[] {
+export function buildPlan(interviewDate: string, skills: Skill[], mocks: Record<string, number>, now = new Date(), days?: number[], ad: { all: Skill[]; areas: string[] } = { all: [], areas: [] }): PlanDay[] {
   const today = startOfDay(now), end = parseDay(interviewDate);
   const total = Math.round((end.getTime() - today.getTime()) / DAY);
   const need = skills.filter((s) => s.mastery < SKILL_DROPS_AT);
   const order = [...(need.length ? need : skills)].sort((a, b) => Number(b.due) - Number(a.due) || a.mastery - b.mastery);
-  const kinds = [...MOCK_KINDS].sort((a, b) => (mocks[a.id] ?? 0) - (mocks[b.id] ?? 0));
+  // the ad's areas, each at its weakest skill: due first, then weakest; strong areas drop out like strong skills
+  const asked = ad.areas.flatMap((id) => {
+    const mine = ad.all.filter((s) => s.id.startsWith(`${id}.`)).sort((a, b) => Number(b.due) - Number(a.due) || a.mastery - b.mastery);
+    return mine.length && JOB_AREAS[id] ? [{ id, skill: mine[0], strong: mine.every((s) => s.mastery >= SKILL_DROPS_AT) }] : [];
+  });
+  const cases = (asked.some((a) => !a.strong) ? asked.filter((a) => !a.strong) : asked)
+    .sort((a, b) => Number(b.skill.due) - Number(a.skill.due) || a.skill.mastery - b.skill.mastery);
+  const fits = new Set(ad.areas.map((id) => MOCK_FOR_AREA[id]).filter(Boolean));
+  const kinds = [...MOCK_KINDS].sort((a, b) => Number(fits.has(b.id)) - Number(fits.has(a.id)) || (mocks[a.id] ?? 0) - (mocks[b.id] ?? 0));
   const weakest = order[0];
   const out: PlanDay[] = [];
-  let work = 0, nextSkill = 0, nextMock = 0;
+  let work = 0, nextSkill = 0, nextMock = 0, nextCase = 0, others = 0;
   for (let i = 0; i <= total; i++) {
     const date = new Date(today.getTime() + i * DAY), t = i === 0;
     if (i === total) { out.push({ date, label: "Interview day", note: "", kind: "day", today: t }); continue; }
@@ -56,7 +69,11 @@ export function buildPlan(interviewDate: string, skills: Skill[], mocks: Record<
     if (!days && i % 4 === 3) { out.push({ date, label: "Rest", note: "", kind: "rest", today: t }); continue; }
     if (work++ % 3 === 1 || !order.length) {
       const k = kinds[nextMock++ % kinds.length], tried = mocks[k.id] ?? 0;
-      out.push({ date, label: `Mock: ${k.label}`, note: tried === 0 ? "not tried yet" : weakest && weakest.evidence > 0 ? `weakest area: ${weakest.name.toLowerCase()}` : `tried ${tried} time${tried === 1 ? "" : "s"}`, kind: "mock", today: t, mock: k.id });
+      out.push({ date, label: `Mock: ${k.label}`, note: tried === 0 ? "not tried yet" : weakest && weakest.evidence > 0 ? `weakest area: ${weakest.name.toLowerCase()}` : `tried ${tried} time${tried === 1 ? "" : "s"}`, kind: "mock", today: t, mock: k.id, ...(fits.has(k.id) ? { ad: true } : {}) });
+    } else if (cases.length && others++ % 2 === 0) {
+      // the days that are not mocks alternate between the ad's cases and the interview skills
+      const a = cases[nextCase++ % cases.length], s = a.skill;
+      out.push({ date, label: JOB_AREAS[a.id].day, note: s.evidence === 0 ? "not practised yet" : `${shortSkill(s.name)} · ${s.mastery}%`, kind: "case", today: t, practice: JOB_AREAS[a.id].kind, area: a.id, ad: true });
     } else {
       const s = order[nextSkill % order.length], pass = Math.floor(nextSkill++ / order.length);
       const why = s.due ? "due now" : s.evidence === 0 ? "not practised yet" : "weakest first";

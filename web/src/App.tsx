@@ -14,6 +14,7 @@ import AccountMenu from "./components/AccountMenu";
 import Progress from "./screens/Progress";
 import { getGoal, getProgress, LEARNER, PRACTICE_KINDS, setLearner, submitSample, type PracticeKind, type Result } from "./api";
 import Feedback from "./screens/Feedback";
+import type { CaseRequest } from "./components/CaseDaySheet";
 import { keepSample, pendingSample, SAMPLE } from "./sample";
 import { authEnabled, signInWithGoogle, signOutNow, watchSession, type Session } from "./auth";
 import { Bar, Label, Logo } from "./components/ui";
@@ -76,6 +77,7 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
   const [leaving, setLeaving] = useState(false);
   const [finished, setFinished] = useState(false); // a graded case is on screen, so leaving needs no confirmation
   const [kind, setKind] = useState<PracticeKind | null>(null); // null shows the list of case types
+  const [request, setRequest] = useState<CaseRequest>(); // how to start a case opened from the plan
   const [pushRun, setPushRun] = useState(0); // bumping it starts a fresh pushback exercise
   const [week, setWeek] = useState<number | null>(null);
   const [askGoal, setAskGoal] = useState(false);
@@ -86,10 +88,10 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
     refresh();
     getGoal().then((g) => { if (!g.goal && !localStorage.getItem(skipKey)) setAskGoal(true); }).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const go = (t: Tab) => { setTab(t); setReview(false); refresh(); };
+  const go = (t: Tab) => { setTab(t); setReview(false); setRequest(undefined); refresh(); };
   // "← Practice" and "Back to practice" share this. A finished case is already graded and recorded in History, so it just leaves and refreshes the counts.
   // An unfinished one asks first, and keeps the draft (or the pushback replies) so it can be picked up again.
-  const exitPractice = () => { setKind(null); refresh(); };
+  const exitPractice = () => { setKind(null); setRequest(undefined); refresh(); };
   const leavePractice = () => { if (!finished && kind && (hasDraft(kind) || (kind === "pushback" && hasSavedPushback()))) setLeaving(true); else exitPractice(); };
   const [sample, setSample] = useState(pendingSample);
   const [sampleResult, setSampleResult] = useState<Result | null>(null);
@@ -121,20 +123,20 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
     </section></main></>;
 
   return <div className="shell">
-    {desktop && <Sidebar tabs={TABS} tab={tab} kind={kind} go={go} openKind={setKind} account={<AccountMenu name={name} week={week} out={out} className="side" />} />}
+    {desktop && <Sidebar tabs={TABS} tab={tab} kind={kind} go={go} openKind={(k) => { setRequest(undefined); setKind(k); }} account={<AccountMenu name={name} week={week} out={out} className="side" />} />}
     <main className="app">
       {!desktop && <AccountMenu name={name} week={week} out={out} className="top" />}
       {tab === "Today" && !review && <Today go={{ practice: (k) => { setKind(k); go("Practice"); }, interview: () => go("Interview prep"), progress: () => go("Progress"), review: () => setReview(true) }} />}
       {tab === "Today" && review && <Review onBack={() => setReview(false)}
         onPractise={(s) => { if (s.kind === "mock") go("Interview prep"); else { setKind(s.kind); go("Practice"); } }} />}
-      {tab === "Practice" && !kind && <PracticeHome onPick={setKind} />}
+      {tab === "Practice" && !kind && <PracticeHome onPick={(k) => { setRequest(undefined); setKind(k); }} />}
       {tab === "Practice" && kind && <>
         {!desktop && <button className="link back" onClick={leavePractice}>&larr; Practice</button>}
         {kind === "pushback"
-          ? <Mock key={`push${pushRun}`} kind="pushback" onExit={exitPractice} onAgain={() => { setPushRun((n) => n + 1); refresh(); }} />
-          : <Practice key={kind} kind={kind} goList={leavePractice} goHistory={() => go("History")} onResult={(shown) => { setFinished(shown); if (shown) refresh(); }} />}
+          ? <Mock key={`push${pushRun}`} kind="pushback" request={request} onExit={exitPractice} onAgain={() => { setRequest(undefined); setPushRun((n) => n + 1); refresh(); }} />
+          : <Practice key={kind} kind={kind} request={request} goList={leavePractice} goHistory={() => go("History")} onResult={(shown) => { setFinished(shown); if (shown) refresh(); }} />}
       </>}
-      {tab === "Interview prep" && <Interview onChange={refresh} />}
+      {tab === "Interview prep" && <Interview onChange={refresh} onPractise={(k, how) => { go("Practice"); setRequest(how); setFinished(false); setPushRun((n) => n + 1); setKind(k); }} />}
       {tab === "Progress" && <Progress goInterview={() => go("Interview prep")} />}
       {tab === "History" && <History onRetake={(c) => { setKind(c.type); go("Practice"); }} onNew={(k) => { setKind(k as PracticeKind); go("Practice"); }} />}
     </main>
