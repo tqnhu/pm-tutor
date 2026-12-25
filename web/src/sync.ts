@@ -54,7 +54,7 @@ const chat = (slot: "mock" | "pushback"): Codec<SavedMock & Synced> => ({
   meta: () => undefined,
   fromServer: (w) => {
     const p = w.public as Record<string, string>;
-    return { sid: w.sid, kind: p.kind as Mode, role: p.role ?? p.stakeholder_role, setting: p.setting ?? p.situation, who: p.stakeholder_name, title: p.title,
+    return { sid: w.sid, kind: p.kind as Mode, role: p.role ?? p.stakeholder_role, setting: p.setting ?? p.situation, who: p.stakeholder_name, title: p.title, forJob: !!(w.public as { for_job?: boolean }).for_job,
       turns: w.turns, pending: w.pending ?? "", done: !!w.done, reply: w.draft.reply ?? "", rev: w.version };
   },
   catchUp: (s, w) => (w.turns.length > s.turns.length ? { ...s, turns: w.turns, pending: w.pending ?? "", done: !!w.done } : s),

@@ -7,12 +7,13 @@ import { useCoach } from "../coach/Coach";
 import { discard, pull, readLocal, Synced, useSync, writeLocal, type Note } from "../sync";
 import { finishMock, LEARNER, mockAnswer, MockKind, MockResult, MOCK_KINDS, startMock, startPushback } from "../api";
 import { Bar, Label, Num, Pill, TaskCard } from "../components/ui";
+import type { CaseRequest } from "../components/CaseDaySheet";
 import { scoreHeadline } from "../lib";
 import { MicButton, ReadAloudToggle, ReadControl } from "../components/Voice";
 import { join, useDictation, useReadAloud } from "../voice";
 
 export type Mode = MockKind | "pushback";
-export type SavedMock = { sid: string; kind: Mode; role: string; setting: string; turns: { q: string; a: string }[]; pending: string; done: boolean; who?: string; title?: string; reply?: string } & Synced;
+export type SavedMock = { sid: string; kind: Mode; role: string; setting: string; turns: { q: string; a: string }[]; pending: string; done: boolean; who?: string; title?: string; reply?: string; forJob?: boolean } & Synced;
 type Saved = SavedMock;
 const slotFor = (push: boolean) => (push ? "pushback" : "mock");
 const read = (push: boolean) => readLocal<Saved>(slotFor(push));
@@ -24,9 +25,11 @@ export const discardPushback = () => discard("pushback");
 const kindLabel = (k: Mode) => k === "pushback" ? "Stakeholder pushback" : MOCK_KINDS.find((x) => x.id === k)?.label ?? k;
 const maxFor = (k: Mode) => (k === "pushback" ? 4 : 5);
 
-export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: () => void; onAgain?: () => void }) {
+export default function Mock({ kind, onExit, onAgain, request }: { kind: Mode; onExit: () => void; onAgain?: () => void; request?: CaseRequest }) {
   const push = kind === "pushback", MAX = maxFor(kind);
-  const [s, setS] = useState<Saved | null>(() => read(push));
+  // Asked for a new exercise from the plan: the one in progress stays saved until the new one is here.
+  const wanted = useRef(request);
+  const [s, setS] = useState<Saved | null>(() => (request ? null : read(push)));
   const [note, setNote] = useState<Note>("");
   const draft = s?.reply ?? "";
   const setDraft = (v: string | ((d: string) => string)) => setS((p) => {
@@ -48,18 +51,19 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
   useEffect(() => { if (aloud.on && s?.pending && !s.done && !dict.listening) aloud.say(s.pending); }, [s?.pending, aloud.on]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const adopt = (n: Note) => { setS(read(push)); if (n) setNote(n); };
-  useSync(slotFor(push), s, !result && busy === "", adopt);
+  useSync(slotFor(push), s, !result && busy === "" && !wanted.current, adopt);
   const begin = async () => {
     setBusy("start"); setErr(""); setNote("");
     try {
       let n: Saved;
       if (kind === "pushback") {
-        const m = await startPushback();
-        n = { sid: m.scenario_id, kind, role: m.public.stakeholder_role, setting: m.public.situation, turns: [], pending: m.public.opening_message, done: false, who: m.public.stakeholder_name, title: m.public.title, rev: m.version };
+        const m = await startPushback(wanted.current?.personal);
+        n = { forJob: m.public.for_job, sid: m.scenario_id, kind, role: m.public.stakeholder_role, setting: m.public.situation, turns: [], pending: m.public.opening_message, done: false, who: m.public.stakeholder_name, title: m.public.title, rev: m.version };
       } else {
         const m = await startMock(kind);
         n = { sid: m.scenario_id, kind: m.public.kind, role: m.public.role, setting: m.public.setting, turns: [], pending: m.public.opening_question, done: false, rev: m.version };
       }
+      wanted.current = undefined;
       write(push, n); setS(n);
     } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
   };
@@ -73,7 +77,8 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
   useEffect(() => {
     if (began.current) return;
     began.current = true;
-    if (!s) void start();
+    if (wanted.current) void begin();
+    else if (!s) void start();
     else void pull(slotFor(push)).then(adopt, () => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (s && (s.turns.length > 0 || push)) (qref.current ?? end.current)?.scrollIntoView({ block: push ? "nearest" : "center" }); }, [s?.turns.length, busy]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -108,7 +113,7 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
   if (!s && busy === "check") return <p className="aside">Loading…</p>;
   if (!s) return busy === "start" || !err
     ? <><div><h1>{push ? "Setting up your exercise" : "Setting up your interview"}</h1><p className="aside">{push ? "Writing the stakeholder's objection and checking it is fair." : "Writing the first question and checking it is fair."} About 20 seconds.</p></div><div className="sheet" aria-busy="true"><Bar pct={35} /></div></>
-    : <><h1>{push ? "Stakeholder pushback" : "Mock interview"}</h1><p className="err" role="alert">{err}</p><div className="actions"><button className="btn inline" onClick={start}>Try again</button><button className="btn2" onClick={leave}>Back</button></div></>;
+    : <><h1>{push ? "Stakeholder pushback" : "Mock interview"}</h1><p className="err" role="alert">{err}</p><div className="actions"><button className="btn inline" onClick={() => void (wanted.current ? begin() : start())}>Try again</button><button className="btn2" onClick={wanted.current ? onExit : leave}>Back</button></div></>;
 
   const n = s.turns.length;
   return <div className={"split" + (push ? " pb" : " mockint")}>
@@ -117,6 +122,7 @@ export default function Mock({ kind, onExit, onAgain }: { kind: Mode; onExit: ()
       {push
         ? <div className="pushtop trow" style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", alignItems: "center" }}>
             <Pill className="rolepill">{s.role}</Pill>
+            {s.forJob && <Pill live>For your job ad</Pill>}
             <Pill live>{s.done ? `All ${MAX} sent` : `Reply ${n + 1} of ${MAX}`}</Pill>
             {aloud.supported && !s.done && <span className="pushaloud"><ReadAloudToggle on={aloud.on} onChange={aloud.setOn} /></span>}
           </div>

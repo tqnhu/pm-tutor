@@ -8,6 +8,7 @@ import Feedback, { type TimeUsed } from "./Feedback";
 import Written, { BOXES, boxedAnswer, experimentAnswer, KIND_NAME, type WrittenKind } from "./Written";
 import { useCoach } from "../coach/Coach";
 import useIsDesktop from "../layout/useIsDesktop";
+import type { CaseRequest } from "../components/CaseDaySheet";
 import CaseDesktop from "../layout/desktop/Case";
 import CasePhone from "../layout/phone/Case";
 import { pull, readLocal, Synced, useSync, push, writeLocal, type Note } from "../sync";
@@ -45,11 +46,13 @@ const draftOf = (s: Saved): string => {
 
 const answerOf = (s: Saved): string => (s.case.type === "interview" ? s.why : draftOf(s));
 
-export default function Practice({ goList, goHistory, kind, onResult }: { goList: () => void; goHistory?: () => void; kind: Kind; onResult?: (shown: boolean) => void }) {
+export default function Practice({ goList, goHistory, kind, onResult, request }: { goList: () => void; goHistory?: () => void; kind: Kind; onResult?: (shown: boolean) => void; request?: CaseRequest }) {
   const slot = kind === "prioritization" ? "" : `.${kind}`; // each case type keeps its own draft and clock
   const load = () => readLocal<Saved>(kind);
   const save = (s: Saved | null) => writeLocal(kind, s);
-  const [state, setState] = useState<Saved | null>(load);
+  // Asked for a new case from the plan: the one in progress stays saved until the new one is here.
+  const wanted = useRef(request);
+  const [state, setState] = useState<Saved | null>(() => (request ? null : load()));
   const [note, setNote] = useState<Note>("");
   const [busy, setBusy] = useState<"" | "check" | "case" | "submit">("");
   const [err, setErr] = useState("");
@@ -75,11 +78,13 @@ export default function Practice({ goList, goHistory, kind, onResult }: { goList
     draft: draftOf(state), locked: !result && state.case.type === "interview" ? LOCK : null } : null);
 
   const adopt = (n: Note) => { setState(load()); if (n) setNote(n); };
-  useSync(kind, state, !result && busy === "", adopt);
-  const begin = async () => {
+  useSync(kind, state, !result && busy === "" && !wanted.current, adopt);
+  const begin = async (how = wanted.current) => {
+    wanted.current = how;
     setBusy("case"); setErr(""); setLimited(false); setResult(null); setNote(""); setFrom(null); stash.current = null; setReviseErr("");
     try {
-      const s = fresh(await newCase(kind));
+      const s = fresh(await newCase(kind, how));
+      wanted.current = undefined;
       save(s); setState(s);
     } catch (e) { setErr((e as Error).message); setLimited((e as { status?: number }).status === 429); } finally { setBusy(""); }
   };
@@ -93,7 +98,8 @@ export default function Practice({ goList, goHistory, kind, onResult }: { goList
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    if (!state) void start();
+    if (wanted.current) void begin();
+    else if (!state) void start();
     else void pull(kind).then(adopt, () => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const update = (patch: Partial<Saved>) => setState((s) => { if (!s) return s; const n = { ...s, ...patch, dirty: s.dirty || SYNCED.some((k) => k in patch) }; save(n); return n; });
@@ -118,10 +124,19 @@ export default function Practice({ goList, goHistory, kind, onResult }: { goList
     stash.current = state; setState(from.state); setResult(from.result);
   };
 
-  if (result && state) return <Feedback onRevise={revise} revising={revising} reviseErr={reviseErr} answer={answerOf(state)} result={result} metrics={state.case.public.metrics} items={state.case.public.items ?? []} time={from && state === from.state ? from.time : time} onNext={() => { save(null); setState(null); setResult(null); started.current = true; void begin(); }} onDone={() => { save(null); setState(null); setResult(null); goList(); }} />;
-  if (!state && note === "gone" && !busy && !err) return <><Title title="Practice" /><p className="note3" role="status">This case was finished or closed on your other device.</p><button className="btn" onClick={begin}>Write a new case</button></>;
+  if (result && state) return <Feedback onRevise={revise} revising={revising} reviseErr={reviseErr} answer={answerOf(state)} result={result} metrics={state.case.public.metrics} items={state.case.public.items ?? []} time={from && state === from.state ? from.time : time} onNext={() => { save(null); setState(null); setResult(null); started.current = true; wanted.current = undefined; void begin(); }} onDone={() => { save(null); setState(null); setResult(null); goList(); }} />;
+  if (!state && note === "gone" && !busy && !err) return <><Title title="Practice" /><p className="note3" role="status">This case was finished or closed on your other device.</p><button className="btn" onClick={() => void begin()}>Write a new case</button></>;
   if (busy === "check") return <p className="aside">Loading…</p>;
-  if (busy === "case" || (!state && !err)) return <><Title title="Writing your case" sub="Checking it reads fairly before you see it. About 20 seconds." /><div className="sheet" aria-busy="true"><Bar pct={35} /></div></>;
+  if (busy === "case" && wanted.current?.ready) return <p className="aside">Loading…</p>;
+  if (busy === "case" || (!state && !err)) return <><Title title="Writing your case" sub={wanted.current?.personal ? "It is written for your job, then checked. If you leave, it waits under Practice." : "Checking it reads fairly before you see it. About 20 seconds."} /><div className="sheet" aria-busy="true"><Bar pct={35} /></div></>;
+  if (!state && wanted.current) return <><Title title="Practice" /><p className="err" role="alert">{err}</p>
+    <div className="actions">
+      {!limited && !wanted.current.ready && <button className="btn inline" onClick={() => void begin()}>Try again</button>}
+      {wanted.current.ready
+        ? <button className="btn inline" onClick={() => void begin({ personal: true })}>Write my case</button>
+        : <button className="btn2" onClick={() => void begin({ ready: true })}>Use a ready-made case</button>}
+      <button className="btn2" onClick={goList}>Back</button>
+    </div></>;
   if (!state) return <><Title title="Practice" /><p className="err" role="alert">{err}</p>
     {limited
       ? <div className="actions"><button className="btn inline" onClick={goList}>Back</button>{goHistory && <button className="btn2" onClick={goHistory}>Open History</button>}</div>
@@ -153,6 +168,7 @@ export default function Practice({ goList, goHistory, kind, onResult }: { goList
   const submit = () => send(`My top three, in order:\n${picks.map((p, i) => `${i + 1}. ${name(p)}`).join("\n")}\n\nWhy: ${why.trim()}`);
 
   const timerRow = <>
+    {state.case.public.for_job && <div><span className="pill live">For your job ad</span></div>}
     {note === "updated" && <p className="note3" role="status">Updated with what you did on your other device.</p>}
     {revision && from && <div className="revtop"><button type="button" className="link backlink" onClick={backToFeedback}>&larr; Back to feedback</button></div>}
     {state.case.retake && <p className="note3" role="note"><b>Retake, attempt {state.case.retake.attempt_no}.</b> It will not change your mastery or review dates. The answer key stays hidden until you submit.</p>}

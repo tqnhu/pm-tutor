@@ -12,6 +12,7 @@
   .day .dn { grid-column: 1; grid-row: 1 / span 2; }
   .day .dl { grid-column: 2; text-align: left; }
   .day .dnote { grid-column: 2; }
+  .day .dad { grid-column: 2; }
   .day .dstart { grid-column: 3; grid-row: 1 / span 2; align-self: center; margin: 0; padding: 0; color: var(--color-ink); }
   .day .dstart svg { display: block; }
   .day .dstxt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

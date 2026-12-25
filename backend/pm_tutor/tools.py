@@ -9,6 +9,7 @@ from datetime import date, timedelta
 
 from . import experiment
 from .llm import ask_json
+from .jobad import clean_brief
 from .skills import (CHAT_PREFIXES, CHAT_TYPES, CRUNCH_DAYS, IN_SCOPE, INTERVIEW_PREFIX, MAX_INTERVIEW_QUESTIONS,
                      MAX_MOCK_ANSWERS, MAX_PUSHBACK_REPLIES, MOCK_KINDS, RUBRICS, SCENARIO_TYPES, SKILLS,
                      TYPE_BY_PREFIX, difficulty_for, review_days, update_mastery)
@@ -258,6 +259,15 @@ SCHEMAS = [
 ]
 
 
+KEEP_JOB = object()  # set_goal leaves the saved job ad summary as it is unless it is given one
+
+
+def job_of(learner) -> dict | None:
+    """The job ad summary that practice is aimed at. Kept but unused while the goal is general skills."""
+    goal = learner.get("goal")
+    return goal.get("job") if wants_interview(goal) else None
+
+
 def wants_interview(goal) -> bool:
     """A goal unlocks interview skills unless the learner chose general skills."""
     return bool(goal) and goal.get("focus", "interview") != "general"
@@ -330,7 +340,7 @@ class Tools:
         return (date.fromisoformat(goal["interview_date"]) - now().date()).days
 
     def _t_set_goal(self, role="", interview_date="", level="", company_style="", clear=False,
-                    focus="interview", days=None, minutes=20):
+                    focus="interview", days=None, minutes=20, job=KEEP_JOB):
         learner = self.store.get_learner(self.learner_id)
         if clear:
             learner["goal"] = None
@@ -349,12 +359,16 @@ class Tools:
             raise ToolError("role is required, for example 'Senior PM, B2B SaaS'")
         goal = {"role": role.strip(), "level": level.strip(), "company_style": company_style.strip(),
                 "interview_date": "", "focus": focus, "days": days, "minutes": minutes}
+        saved = learner.get("goal") or {}
+        job = saved.get("job") if job is KEEP_JOB else clean_brief(job)
+        if job:
+            goal["job"] = job
         if interview_date:
             try:
                 d = date.fromisoformat(interview_date)
             except ValueError:
                 raise ToolError("interview_date must look like 2027-01-31")
-            if d < now().date():
+            if d < now().date() and d.isoformat() != saved.get("interview_date"):
                 raise ToolError("interview_date is in the past")
             goal["interview_date"] = d.isoformat()
         learner["goal"] = goal
