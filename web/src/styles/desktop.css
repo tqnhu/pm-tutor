@@ -63,4 +63,5 @@
     .day .dl { font-size: 12px; }
     .day .dn, .day .dnote, .day .dstart { font-size: 11px; }
   }
+  .cmpcols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
 }

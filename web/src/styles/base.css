@@ -487,3 +487,9 @@ div.monthgrid { margin-bottom: 8px; font: 700 13px var(--font-serif); color: var
 .tutoritem b { font-size: 18px; }
 .tutorskill { display: flex; justify-content: space-between; gap: 12px; align-items: center; min-height: var(--control-touch-min); padding: 0; background: none; border: 0; color: var(--color-ink); font-family: var(--font-serif); font-size: 16px; text-align: left; cursor: pointer; }
 .sessioncard { border-color: var(--color-green); border-width: 1.5px; }
+
+/* Model answer comparison */
+.difflist { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.anstabs { display: flex; gap: 28px; }
+.anstabs button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--color-ink); font: 700 18px var(--font-serif); cursor: pointer; }
+.anstabs button[aria-pressed="true"] { text-decoration: underline wavy var(--color-green); text-underline-offset: 6px; }
