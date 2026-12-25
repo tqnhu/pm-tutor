@@ -1,3 +1,5 @@
+import { useState } from "react";
+import Compare, { CompareEntry, COMPARABLE } from "./Compare";
 import FeedbackFooter from "./FeedbackFooter";
 import useIsDesktop from "../layout/useIsDesktop";
 import FeedbackDesktop from "../layout/desktop/Feedback";
@@ -20,6 +22,8 @@ const timeLine = (t: TimeUsed) => {
 
 export default function Feedback({ result, items, metrics, time, answer, onNext, onDone, onRevise, revising, reviseErr }: { result: Result; answer?: string; items: Item[]; metrics?: ExpMetric[]; time?: TimeUsed | null; onNext: () => void; onDone: () => void; onRevise?: () => void; revising?: boolean; reviseErr?: string }) {
   const desktop = useIsDesktop();
+  const [comparing, setComparing] = useState(false);
+  const gradeId = result.grade_id && COMPARABLE.includes(result.type) ? result.grade_id : undefined;
   const name = (id: string) => items.find((i) => i.id === id)?.name ?? id;
   const k = result.answer_key;
   const list = (title: string, xs?: string[]) => xs && xs.length > 0 && <div className="stack" style={{ gap: 4 }}><b style={{ fontSize: 14 }}>{title}</b>
@@ -46,11 +50,12 @@ export default function Feedback({ result, items, metrics, time, answer, onNext,
           <p className="lead" style={{ whiteSpace: "pre-wrap" }}>{result.feedback}</p>
           {!!result.coach_asks && <p className="aside" style={{ margin: 0, fontSize: 14 }}>You asked the coach {result.coach_asks} time{result.coach_asks === 1 ? "" : "s"} on this case.</p>}
         </section>,
-    answers: answer && answer.trim() && <section className="answerfold stack" aria-label="Your answer" style={{ gap: 0 }}><div className="answerhead"><Label>Your answer</Label>
+    answers: <>{answer && answer.trim() && <section className="answerfold stack" aria-label="Your answer" style={{ gap: 0 }}><div className="answerhead"><Label>Your answer</Label>
             {onRevise && result.type !== "interview" && <button type="button" className="ibtn revbtn" aria-label="Revise this answer" title="Revise this answer" disabled={revising} onClick={onRevise}><Pencil /></button>}</div>
           {reviseErr && <p className="err" role="alert" style={{ margin: 0 }}>{reviseErr}</p>}
           <details open><summary><span className="qtext">{result.type === "prioritization" ? "Your picks and reasons" : result.type === "interview" ? "Your summary" : "What you wrote"}</span></summary><div className="ans"><Marked text={answer} quotes={result.scores.map((s) => s.quote)} /></div></details>
-          <p className="aside" style={{ margin: "10px 0 0", fontSize: 14 }}>The numbered marks show which words earned which score.</p></section>,
+          <p className="aside" style={{ margin: "10px 0 0", fontSize: 14 }}>The numbered marks show which words earned which score.</p></section>}
+          {gradeId && <CompareEntry onOpen={() => { setComparing(true); window.scrollTo?.(0, 0); }} />}</>,
     extra: <section className="sheet stack answerkey" aria-label="The answer key">
           <h2 style={{ fontSize: 22 }}>The answer key</h2>
           {k.top3
@@ -67,6 +72,9 @@ export default function Feedback({ result, items, metrics, time, answer, onNext,
         </section>,
     footer: <FeedbackFooter unit="case" weakest={weakest?.name} onAgain={onNext} onBack={onDone} />,
   };
+  if (comparing && gradeId) return <Compare gradeId={gradeId} backLabel="Feedback" onBack={() => setComparing(false)}
+    actions={<>{onRevise && result.type !== "interview" && <button type="button" className="btn2" disabled={revising} onClick={onRevise}>Revise</button>}
+      <button type="button" className="btn inline" onClick={onNext}>Another case</button></>} />;
   if (desktop) return <FeedbackDesktop {...slots} cards={result.scores.map((s, i) => <section className="plate score" key={s.skill} aria-label={s.name}>
           <div className="head"><h3><span style={{ color: "var(--color-green)" }}>{i + 1}</span>&nbsp; {s.name}</h3>
             <span style={{ display: "flex", gap: 10, alignItems: "baseline" }}>{delta(s)}<span className="big" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></span></span></div>

@@ -20,6 +20,7 @@ from . import work
 from .analytics import maybe_wrap
 from .jobad import JobAdError, read_ad
 from .coach import CoachError, ask_coach, thread as coach_thread
+from .compare import compare
 from .limits import LimitError, count_call, require_any, require_new, spend, total_state
 from .practice import KINDS, MAX_ATTEMPTS, POOLED_KINDS, PracticeError, ask, mock_answer, mock_finish, new_case, new_mock, new_pushback, retake, revise, submit, submit_sample
 from .pool import DIFFICULTIES, FILLER, write_one
@@ -340,6 +341,13 @@ def create_app(store=None, llm_factory=None, verifier=None, queue=None) -> FastA
         except PracticeError as e:
             raise HTTPException(e.status, e.message)
 
+    @app.post("/api/learners/{lid}/grades/{gid}/model-answer", dependencies=[Depends(guard)])
+    def model_answer(lid: str, gid: str):
+        try:
+            return compare(app.state.store, llm, lid, gid)
+        except PracticeError as e:
+            raise HTTPException(e.status, e.message)
+
     def graded_sessions(lid: str, limit: int = 400) -> list[dict]:
         """Graded cases and interviews that still hold full detail, newest first, with title, scores and feedback."""
         out = []
@@ -349,7 +357,7 @@ def create_app(store=None, llm_factory=None, verifier=None, queue=None) -> FastA
             kind = sc.get("type", "")
             title = pub.get("title") or (f"Mock interview: {pub.get('kind', '').replace('_', ' ')}" if kind == "mock_interview" else "Practice session")
             out.append({"id": gid, "root": sc.get("root_scenario_id") or g.get("scenario_id"), "at": _iso(g.get("created_at")), "type": kind, "title": title, "mock_kind": pub.get("kind") if kind == "mock_interview" else None,
-                        "feedback": g.get("feedback", ""), "coach_asks": sc.get("coach_asks", 0),
+                        "feedback": g.get("feedback", ""), "coach_asks": sc.get("coach_asks", 0), "compared": "comparison" in g,
                         "scores": [{"skill": x["skill"], "name": _cap(SKILLS[x["skill"]].split(": ", 1)[1]),
                                     "score": x["score"], "quote": x.get("quote", ""), "reason": x.get("reason", "")}
                                    for x in g.get("scores", []) if x["skill"] in SKILLS]})

@@ -1,14 +1,14 @@
 # Roadmap
 
-PM Tutor, as of 25 December 2026. The same 50 items, grouped two ways: by what a learner can do, and by technical area. Upcoming items have a rank; rank 1 is next. There are no dates, because none were agreed.
+PM Tutor, as of 25 December 2026. The same 51 items, grouped two ways: by what a learner can do, and by technical area. Upcoming items have a rank; rank 1 is next. There are no dates, because none were agreed.
 
 > **Why this order.** The real-model trial comes first, because every new case type is tested only against a scripted model and nothing after it is worth building on prompts nobody has read.
 
 ## At a glance
 
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜⬜⬜
 
-🟩 **Built** 35  ·  🟨 **Next** 5  ·  ⬜ **Later** 10  ·  each square is one item
+🟩 **Built** 37  ·  🟨 **Next** 5  ·  ⬜ **Later** 9  ·  each square is one item
 
 ## Upcoming, in priority order
 
@@ -73,7 +73,7 @@ What the learner does, sees and keeps.
 
 *Scores, comments and answer keys*
 
-🟩🟩🟩🟩🟩🟩🟩🟨🟨⬜⬜  **7 of 11 built**
+🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨⬜⬜  **8 of 12 built**
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
@@ -84,6 +84,7 @@ What the learner does, sees and keeps.
 | 🟩 **BUILT** | **Web tests in CI** | CI now runs the backend tests, the web tests and the web build on every push |  |
 | 🟩 **BUILT** | **Test Firestore chat save and restore** | Passes on the Firestore emulator, with the other store tests |  |
 | 🟩 **BUILT** | **Revise this answer** | From feedback, reopen your answer, edit it and see each score change; written cases only, never counts toward mastery, the skill summary or biggest gains |  |
+| 🟩 **BUILT** | **Compare with a model answer** | After grading a written case, a strong answer beside yours with up to three things it did that yours did not; 10 a day |  |
 | 🟨 **NEXT** | **Try the new work with the real model** | Run each new case type, the coach and a real sign-in; read the output; tune prompts | 1 |
 | 🟨 **NEXT** | **Challenge this score** | Disagree and the tutor re-grades with your argument | 3 |
 | ⬜ **LATER** | **Objective grading** | Discounts lucky guesses | 8 |
@@ -145,7 +146,7 @@ What it runs on and how it is checked.
 
 *Loop, tools, models, prompts*
 
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨⬜  **14 of 17 built**
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨⬜  **15 of 18 built**
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
@@ -162,6 +163,7 @@ What it runs on and how it is checked.
 | 🟩 **BUILT** | **Company-style mocks** | Big tech, startup, B2B enterprise or consumer; mocks use it with role and level |  |
 | 🟩 **BUILT** | **Metrics and success cases** | Pick a metric, a guardrail and what would prove you wrong |  |
 | 🟩 **BUILT** | **Read an experiment** | Decide whether to ship from a table of results. Code sets the numbers and the right decision |  |
+| 🟩 **BUILT** | **Compare with a model answer** | After grading a written case, a strong answer beside yours with up to three things it did that yours did not; 10 a day |  |
 | 🟨 **NEXT** | **Try the new work with the real model** | Run each new case type, the coach and a real sign-in; read the output; tune prompts | 1 |
 | 🟨 **NEXT** | **Challenge this score** | Disagree and the tutor re-grades with your argument | 3 |
 | 🟩 **BUILT** | **Ask the tutor** | Say what you want on Today; the model picks one step (ask, explain, show weak skills or suggest up to three exercises) and code carries it out |  |

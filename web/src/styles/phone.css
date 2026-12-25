@@ -164,4 +164,6 @@
   .askcoach { flex: none; }
   /* Revising: "Back to feedback" takes the place of the back link */
   body:has(.revtop) .back, body:has(.revtop) .acct.top { display: none; }
+  .mockfb .compareentry { order: 3; align-self: stretch; width: auto; box-sizing: border-box; flex: none; }
+  .cmpspace { flex: none; height: 100px; }
 }
