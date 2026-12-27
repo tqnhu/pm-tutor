@@ -199,6 +199,8 @@ export function useSync(slot: string, changed: (Synced & object) | null, live: b
     const hidden = () => { if (document.hidden) leave(); };
     document.addEventListener("visibilitychange", hidden);
     window.addEventListener("pagehide", leave);
+    // now.current is a plain value, not a DOM node: the latest one is the one to read here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     return () => { now.current.mounted = false; document.removeEventListener("visibilitychange", hidden); window.removeEventListener("pagehide", leave); void push(slot); };
   }, [slot]);
   useOnReturn(() => void refresh());

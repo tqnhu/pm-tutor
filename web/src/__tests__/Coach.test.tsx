@@ -88,7 +88,7 @@ describe("Coach dock in Practice", () => {
 
   it("switches to feedback mode after submit and says how often the coach was asked", async () => {
     const scores = [{ skill: "str.recommendation", name: "Clear recommendation", score: 4, quote: "hold the price", reason: "Committed.", before: 30, after: 45, next_review_in_days: 6 }];
-    stubApi({ "POST /practice/case": strategy, "GET /coach": (() => { let phase = "case"; return () => ({ ...thread({ phase, asks: 2 }) }); })(),
+    stubApi({ "POST /practice/case": strategy, "GET /coach": (() => { const phase = "case"; return () => ({ ...thread({ phase, asks: 2 }) }); })(),
       "POST /practice/c1/submit": { type: "strategy", feedback: "A firm recommendation.", scores, coach_asks: 2, answer_key: { strong_points: ["Commits to one option"], pitfalls: [] } } });
     openPractice();
     await userEvent.type(await screen.findByRole("textbox"), DRAFT + " The churn is low, so the plan is sound.");

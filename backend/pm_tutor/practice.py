@@ -4,7 +4,6 @@ The web Practice screen needs data it can lay out (items, notes, scores), not a 
 so this module runs the same tools in a fixed order: pick, write, verify, then grade and
 apply. The model still writes the case and does the grading; code decides the order and
 the mastery update."""
-import json
 import logging
 
 from . import experiment, work
@@ -252,7 +251,7 @@ def write_case(tools: Tools, llm, kind: str, act: dict, job: dict | None = None)
         template, clean = experiment.SYSTEM, lambda raw: experiment.assemble(data, raw)
         fmt.update(experiment.prompt_values(data))
     else:
-        template, clean = _CASES[kind]
+        template, clean = _CASES[kind]  # type: ignore[assignment]
     system = (CASE_SYSTEM.format(n=ITEMS, **fmt) if kind == "prioritization"
               else INTERVIEW_SYSTEM.format(**fmt) if kind == "interview" else template.format(**fmt))
     system += note_for(job)
@@ -595,7 +594,7 @@ def new_pushback(tools: Tools, llm, personal=False) -> dict:
             raw = ask_json(llm, PUSHBACK_SYSTEM.format(difficulty=difficulty) + note_for(job), prompt, max_tokens=1500)
             if not all(str(raw.get(f, "")).strip() for f in need):
                 raise ValueError("every field is required: " + ", ".join(need))
-            public = {f: str(raw[f]).strip() for f in need if f != "private"}
+            public: dict = {f: str(raw[f]).strip() for f in need if f != "private"}
             public["kind"] = "pushback"
             if job:
                 public["for_job"] = True

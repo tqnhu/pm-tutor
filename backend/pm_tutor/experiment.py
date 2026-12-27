@@ -15,7 +15,7 @@ MARGIN = 0.15  # points every range must keep from a limit, so a rounded table c
 MINUS = "\u2212"
 
 # Difficulty -> decision -> patterns. The decision is drawn first, so "always say no" never pays.
-PATTERNS = {
+PATTERNS: dict[str, dict[str, tuple[str, ...]]] = {
     "easy": {"ship": ("clear_win",), "stop": ("guard_broken", "no_effect"), "unsure": ("too_small",)},
     "medium": {"ship": ("clear_win", "harmless_move"), "stop": ("guard_broken", "no_effect"),
                "unsure": ("too_small", "stopped_early")},

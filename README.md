@@ -27,6 +27,7 @@ Phone or laptop browser
 cd backend && python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
 pytest                                   # 185 tests, no model calls
+pip install ruff mypy && ruff check . && mypy pm_tutor evals   # linters, as in CI
 # With the store tests on Firestore too, with the emulator running: firebase emulators:start --only firestore --project demo-test
 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 pytest
 uvicorn pm_tutor.api:app --reload        # http://localhost:8000

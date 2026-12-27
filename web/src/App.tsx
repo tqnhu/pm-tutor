@@ -12,7 +12,7 @@ import Sidebar from "./layout/desktop/Sidebar";
 import TabBar from "./layout/phone/TabBar";
 import AccountMenu from "./components/AccountMenu";
 import Progress from "./screens/Progress";
-import { getGoal, getProgress, LEARNER, PRACTICE_KINDS, setLearner, submitSample, type PracticeKind, type Result } from "./api";
+import { getGoal, getProgress, LEARNER, setLearner, submitSample, type PracticeKind, type Result } from "./api";
 import Feedback from "./screens/Feedback";
 import type { CaseRequest } from "./components/CaseDaySheet";
 import { keepSample, pendingSample, SAMPLE } from "./sample";

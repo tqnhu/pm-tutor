@@ -94,7 +94,7 @@ def _lock(sc: dict) -> str | None:
 def thread(store, lid: str, sid: str | None) -> dict:
     """What the dock shows when it opens: the saved messages, the ask count and what is left today."""
     learner = store.get_learner(lid)
-    out = {"left_today": left_today(learner), "locked": None}
+    out: dict = {"left_today": left_today(learner), "locked": None}
     if sid:
         sc = _scenario(store, lid, sid)
         out.update(messages=sc.get("coach", []), asks=sc.get("coach_asks", 0), locked=_lock(sc),

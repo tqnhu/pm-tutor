@@ -32,7 +32,7 @@ export default function Review({ onBack, onPractise }: { onBack: () => void; onP
     getProgress().then(setProgress, (e) => failed(String(e.message)));
     getGoal().then(setGoal, () => {});
   };
-  useEffect(() => { load(setErr); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(setErr); }, []);
   useOnReturn(() => load(() => {}));
   if (err) return <p className="err">Could not load your review: {err}</p>;
   if (!items || !progress) return <p className="aside">Loading\u2026</p>;
