@@ -20,6 +20,9 @@ class ToolError(Exception):
     pass
 
 
+MOVED_ON = "This conversation moved on before your message was answered. Check the latest reply, then send again."
+
+
 def _norm(s: str) -> str:
     return re.sub(r"\s+", " ", str(s)).strip().casefold()
 
@@ -315,6 +318,14 @@ class Tools:
                             "(and fix it if verification failed)")
         return sc
 
+    def _save_turn(self, scenario_id, transcript, **fields):
+        """Save the transcript with its new last turn, unless another turn was saved while the model was replying."""
+        def add(sc):
+            if len(sc["transcript"]) != len(transcript) - 1:
+                raise ToolError(MOVED_ON)
+            return {"transcript": [*sc["transcript"], transcript[-1]], **fields}
+        self.store.change_scenario(scenario_id, add)
+
     # ---- tools ---------------------------------------------------------
     def _t_get_learner_state(self):
         learner = self.store.get_learner(self.learner_id)
@@ -483,7 +494,7 @@ class Tools:
             messages=messages, max_tokens=300)
         answer = "".join(b["text"] for b in resp["content"] if b["type"] == "text").strip()
         transcript.append({"q": question, "a": answer})
-        self.store.update_scenario(scenario_id, transcript=transcript)
+        self._save_turn(scenario_id, transcript)
         return {"answer": answer, "questions_left": MAX_INTERVIEW_QUESTIONS - len(transcript)}
 
     def _t_interviewer_reply(self, scenario_id, answer):
@@ -499,7 +510,7 @@ class Tools:
             raise ToolError("the conversation is over; call grade_answer")
         transcript.append({"q": sc["pending_question"], "a": answer})
         if len(transcript) >= limit:
-            self.store.update_scenario(scenario_id, transcript=transcript)
+            self._save_turn(scenario_id, transcript)
             closing = "Okay, let us leave it there for now." if push else "Thank you, that is all my questions."
             return {"done": True, "interviewer": closing, "answers_left": 0}
         pub = sc["public"]
@@ -516,7 +527,7 @@ class Tools:
         follow = "".join(b["text"] for b in resp["content"] if b["type"] == "text").strip()
         if not follow:
             raise ToolError("no reply was produced; call interviewer_reply again with the same answer")
-        self.store.update_scenario(scenario_id, transcript=transcript, pending_question=follow)
+        self._save_turn(scenario_id, transcript, pending_question=follow)
         return {"done": False, "interviewer": follow, "answers_left": limit - len(transcript)}
 
     def _t_grade_answer(self, scenario_id, learner_answer=""):

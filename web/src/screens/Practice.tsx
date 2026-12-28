@@ -23,13 +23,18 @@ function submitHint(picked: number, why: string): string {
   return "Write a sentence or two to submit.";
 }
 
+/** The case in progress. A graded one is only kept while its feedback is on screen, so it does not count. */
+const inProgress = (type: string): Saved | null => {
+  const s = readLocal<Saved>(type);
+  return s?.graded ? null : s;
+};
 /** Seconds on the clock of a case in progress, or null when none is saved. */
 export const draftSecs = (type: string): number | null => {
-  const s = readLocal<Saved>(type);
+  const s = inProgress(type);
   return s ? Math.max(0, Math.round(s.elapsed ?? 0)) : null;
 };
 /** Whether a case of this type is already in progress, so a retake does not silently replace it. */
-export const hasDraft = (type: string): boolean => readLocal<Saved>(type) !== null;
+export const hasDraft = (type: string): boolean => inProgress(type) !== null;
 /** Put a retake in the place Practice reads its case from. */
 export const seedRetake = (c: Case) => {
   writeLocal(c.type, fresh(c));
@@ -48,7 +53,7 @@ const answerOf = (s: Saved): string => (s.case.type === "interview" ? s.why : dr
 
 export default function Practice({ goList, goHistory, kind, onResult, request }: { goList: () => void; goHistory?: () => void; kind: Kind; onResult?: (shown: boolean) => void; request?: CaseRequest }) {
   const slot = kind === "prioritization" ? "" : `.${kind}`; // each case type keeps its own draft and clock
-  const load = () => readLocal<Saved>(kind);
+  const load = () => inProgress(kind);
   const save = (s: Saved | null) => writeLocal(kind, s);
   // Asked for a new case from the plan: the one in progress stays saved until the new one is here.
   const wanted = useRef(request);
@@ -157,7 +162,7 @@ export default function Practice({ goList, goHistory, kind, onResult, request }:
     setBusy("submit"); setErr("");
     try {
       const r = await submitAnswer(state.case.scenario_id, answer);
-      const done = load();
+      const done = readLocal<Saved>(kind);
       if (done) save({ ...done, graded: true, dirty: false }); // kept until the feedback is left, but no longer synced
       setResult(r);
     } catch (e) {
@@ -176,7 +181,7 @@ export default function Practice({ goList, goHistory, kind, onResult, request }:
       paused={timer.paused} auto={timer.auto} stopped={timer.stopped} off={timer.off} onToggle={timer.toggle} onOff={timer.setOff} />}</>;
   if (state.case.type === "interview") return <>
     {timerRow}
-    <Discovery state={state} update={update} busy={busy === "submit"} err={err} setErr={setErr} send={send} /></>;
+    <Discovery state={state} update={update} busy={busy === "submit"} err={err} setErr={setErr} send={send} refresh={() => pull(kind).then(adopt, () => {})} /></>;
 
   if (state.case.type !== "prioritization") {
     const t: WrittenKind = state.case.type, parts = state.parts ?? [], boxes = BOXES[t];

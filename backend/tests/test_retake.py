@@ -194,3 +194,14 @@ def test_only_a_graded_case_of_your_own_can_be_revised(env):
     sid, _ = first_case(c, llm)
     assert c.post(f"/api/learners/b/practice/{sid}/revise").status_code == 404
     assert c.post("/api/learners/a/practice/nope/revise").status_code == 404
+
+
+def test_a_retake_starts_with_an_empty_coach_thread(env):
+    c, llm, store = env
+    sid, _ = first_case(c, llm)
+    llm.script = [text("The key wanted the churn assumption.")]
+    assert c.post("/api/learners/a/coach", json={"text": "Why 2?", "sid": sid}).status_code == 200
+    new = c.post(f"/api/learners/a/practice/retake/{history(c)[0]['id']}").json()["scenario_id"]
+    assert c.get(f"/api/learners/a/coach?sid={new}").json()["messages"] == []
+    revised = c.post(f"/api/learners/a/practice/{sid}/revise").json()["scenario_id"]
+    assert c.get(f"/api/learners/a/coach?sid={revised}").json()["messages"] == []
