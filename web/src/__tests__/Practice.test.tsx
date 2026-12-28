@@ -1,7 +1,7 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import Practice, { type Saved } from "../screens/Practice";
+import Practice, { draftSecs, hasDraft, type Saved } from "../screens/Practice";
 import { stubApi } from "../test-utils";
 
 const kase = {
@@ -137,5 +137,42 @@ describe("Ask the coach beside Submit", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Ask the coach" }));
     expect(heard).toHaveBeenCalled();
     window.removeEventListener("coach:open", heard);
+  });
+});
+
+describe("A graded case left behind by a reload on the feedback screen", () => {
+  beforeEach(() => { localStorage.clear(); vi.useRealTimers(); });
+
+  it("does not count as a case in progress", () => {
+    seed({ graded: true, elapsed: 90 });
+    expect(hasDraft("prioritization")).toBe(false);
+    expect(draftSecs("prioritization")).toBeNull();
+  });
+
+  it("is replaced by a new case when its type is opened again", async () => {
+    seed({ graded: true, rev: 1 });
+    const calls = stubApi({ "GET /work$": { items: [] }, "POST /practice/case": { ...kase, scenario_id: "s2", version: 2, public: { ...kase.public, title: "A fresh backlog" } } });
+    open();
+    expect(await screen.findByText("A fresh backlog")).toBeTruthy();
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+  });
+});
+
+describe("An interview question refused because another device asked first", () => {
+  beforeEach(() => { localStorage.clear(); vi.useRealTimers(); });
+
+  it("shows the other device's turn and keeps the question to send again", async () => {
+    const interview = { scenario_id: "i1", type: "interview", focus_skill: "disc.past_behavior", difficulty: "easy", public: { title: "The export request", situation: "Exports." } };
+    localStorage.setItem("pm-tutor.practice.me.interview", JSON.stringify({ case: interview, picks: [], why: "", startedAt: Date.now(), chat: [], left: 10, summarising: false, rev: 1 }));
+    let moved = false;
+    stubApi({
+      "GET /work$": () => ({ items: [{ slot: "interview", sid: "i1", type: "interview", version: 1, writer: "other", draft: {}, public: interview.public, turns: moved ? [{ q: "When did it last hurt?", a: "Last Monday." }] : [], questions_left: moved ? 9 : 10 }] }),
+      "POST /ask": () => { moved = true; return new Response(JSON.stringify({ detail: "This conversation moved on." }), { status: 409 }); },
+    });
+    render(<Practice kind="interview" goList={() => {}} />);
+    await userEvent.type(screen.getByPlaceholderText("One question at a time."), "What happens at month end?");
+    await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+    expect(await screen.findByText("Last Monday.")).toBeTruthy();
+    expect((screen.getByPlaceholderText("One question at a time.") as HTMLTextAreaElement).value).toBe("What happens at month end?");
   });
 });

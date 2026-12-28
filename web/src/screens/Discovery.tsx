@@ -3,9 +3,9 @@ import { askCustomer } from "../api";
 import { Label, TaskCard } from "../components/ui";
 import type { Saved } from "./Practice";
 
-type Props = { state: Saved; update: (p: Partial<Saved>) => void; busy: boolean; err: string; setErr: (e: string) => void; send: (answer: string) => void };
+type Props = { state: Saved; update: (p: Partial<Saved>) => void; busy: boolean; err: string; setErr: (e: string) => void; send: (answer: string) => void; refresh: () => Promise<void> };
 
-export default function Discovery({ state, update, busy, err, setErr, send }: Props) {
+export default function Discovery({ state, update, busy, err, setErr, send, refresh }: Props) {
   const { chat, left, summarising, why } = state;
   const pub = state.case.public;
   const [q, setQ] = useState("");
@@ -17,7 +17,10 @@ export default function Discovery({ state, update, busy, err, setErr, send }: Pr
       const r = await askCustomer(state.case.scenario_id, q.trim());
       update({ chat: [...chat, { q: q.trim(), a: r.answer }], left: r.questions_left });
       setQ("");
-    } catch (e) { setErr((e as Error).message); } finally { setAsking(false); }
+    } catch (e) {
+      setErr((e as Error).message);
+      await refresh(); // another device may have asked first
+    } finally { setAsking(false); }
   };
   const done = left <= 0;
   const canSummarise = chat.length > 0;

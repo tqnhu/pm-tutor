@@ -87,6 +87,16 @@ describe("signed in", () => {
     expect(localStorage.getItem("pm-tutor.sample")).toBe(long); // not lost
   });
 
+  it("drops the kept sample answer when the one graded sample was already had", async () => {
+    localStorage.setItem("pm-tutor.sample", long);
+    stubApi({ ...base(), "POST /practice/sample": new Response(JSON.stringify({ detail: "You already had feedback on the sample case." }), { status: 410 }) });
+    render(<App />);
+    expect((await screen.findByRole("alert")).textContent).toContain("already had feedback");
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Go to practice" })).toBeTruthy();
+    expect(localStorage.getItem("pm-tutor.sample")).toBeNull();
+  });
+
   it("shows the five tabs, Today first, and no Skills tab", async () => {
     stubApi({ ...base(), "GET /today": { pick: progress.skills[2], due: [], has_goal: true } });
     render(<App />);

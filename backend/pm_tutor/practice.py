@@ -6,6 +6,7 @@ apply. The model still writes the case and does the grading; code decides the or
 the mastery update."""
 import json
 import logging
+from contextlib import contextmanager
 
 from . import experiment, work
 from .jobad import note_for
@@ -14,7 +15,7 @@ from .llm import ask_json
 from .skills import CHAT_TYPES, COMPANY_STYLES, MAX_MOCK_ANSWERS, MAX_PUSHBACK_REPLIES, MOCK_KINDS, RUBRICS, SKILLS, review_days
 from .store import now
 from .tasks import request_top_up
-from .tools import ToolError, Tools, job_of
+from .tools import MOVED_ON, ToolError, Tools, job_of
 
 MAX_ANSWER_CHARS = 4000
 POOLED_KINDS = ("prioritization", "interview", "strategy", "prd", "critique", "metrics", "experiment")  # kinds served from the pool of verified cases
@@ -22,6 +23,7 @@ POOLED_KINDS = ("prioritization", "interview", "strategy", "prd", "critique", "m
 POOL_VERSION = 2  # bump when the case prompt changes, so old pooled cases can be told apart
 log = logging.getLogger(__name__)
 ITEMS = 6
+GRADING_SECONDS = 300  # how long one grading request may hold its claim before a retry may take over
 
 CASE_SYSTEM = (
     "You write one prioritization case for a product manager learning on the job. B2B SaaS, "
@@ -304,27 +306,27 @@ def _entry(no: int, gid: str, sid: str, scores) -> dict:
 def _prune(store, lid: str, root_id: str) -> None:
     """Keep full detail for attempt 1 and the latest KEEP_LATEST. Older attempts are first marked as summary-only,
     then their grade and cloned case are deleted. The marks come first, so a failed delete is retried next time."""
-    root = store.get_scenario(root_id) or {}
-    attempts = root.get("attempts") or []
-    cut = len(attempts) - KEEP_LATEST
-    marked = False
-    for a in attempts:
-        if 1 < a["no"] <= cut and a.get("detail", True):
-            a["detail"], marked = False, True
-    if marked:
-        store.update_scenario(root_id, attempts=attempts)
-    purged = False
-    for a in attempts:
+    def mark(sc):
+        attempts = sc.get("attempts") or []
+        cut = len(attempts) - KEEP_LATEST
+        for a in attempts:
+            if 1 < a["no"] <= cut:
+                a["detail"] = False
+        return {"attempts": attempts}
+
+    purged = set()
+    for a in store.change_scenario(root_id, mark)["attempts"]:
         if not a.get("detail", True) and not a.get("purged"):
             try:
                 store.delete_grade(lid, a["grade_id"])
                 if a["scenario_id"] != root_id:
                     store.delete_scenario(a["scenario_id"])
-                a["purged"], purged = True, True
+                purged.add(a["no"])
             except Exception:
                 log.warning("could not prune attempt %s of case %s", a["no"], root_id, exc_info=True)
     if purged:
-        store.update_scenario(root_id, attempts=attempts)
+        store.change_scenario(root_id, lambda sc: {"attempts": [
+            {**a, "purged": True} if a["no"] in purged else a for a in sc["attempts"]]})
 
 
 def retake(tools: Tools, store, lid: str, grade_id: str) -> dict:
@@ -343,7 +345,8 @@ def retake(tools: Tools, store, lid: str, grade_id: str) -> dict:
     if not attempts:  # graded before retakes existed: its one grade is attempt 1
         attempts = [_entry(1, grade_id, root_id, grade["scores"])]
         attempts[0]["at"] = (grade.get("created_at") or now()).isoformat()
-        store.update_scenario(root_id, attempts=attempts)
+        first = attempts
+        attempts = store.change_scenario(root_id, lambda cur: {"attempts": cur.get("attempts") or first})["attempts"]
     if len(attempts) >= MAX_ATTEMPTS:
         raise PracticeError(409, f"You have retaken this case {MAX_ATTEMPTS - 1} times. Try a new case to keep learning.")
     info = {"of": grade_id, "attempt_no": len(attempts) + 1, "title": sc["public"].get("title", "")}
@@ -373,7 +376,7 @@ def revise(tools: Tools, store, lid: str, scenario_id: str) -> dict:
 
 def _copy_case(store, lid: str, sc: dict, root_id: str, links: dict, mode: str, info: dict) -> dict:
     """Copy a graded case into a fresh, ungraded one that becomes the case in progress of its type."""
-    drop = {"graded", "answer", "coach_asks", "attempts", "pending_question", "retake_of", "revision_of", "model_answer"}
+    drop = {"graded", "answer", "coach_asks", "attempts", "pending_question", "retake_of", "revision_of", "model_answer", "coach"}
     clone = {k: v for k, v in sc.items() if k not in drop}
     clone.update(links, transcript=[], root_scenario_id=root_id, learner_id=lid, created_at=now(), verified=True)
     sid = store.create_scenario(clone)
@@ -404,8 +407,22 @@ def ask(tools: Tools, store, lid: str, scenario_id: str, question: str) -> dict:
     _owned(store, lid, scenario_id, "interview")
     out = tools.call("persona_reply", {"scenario_id": scenario_id, "question": question})
     if "error" in out:
-        raise PracticeError(409 if "over" in out["error"] else 502, out["error"])
+        raise PracticeError(409 if "over" in out["error"] or out["error"] == MOVED_ON else 502, out["error"])
     return out
+
+
+@contextmanager
+def _grading(store, lid: str, scenario_id: str, kind=None):
+    """Let one request at a time grade a case, so a double submit cannot count twice. Yields the case as it is
+    once claimed: it may have been graded since the request first looked. A failed grade frees the case."""
+    key = f"grade-{scenario_id}"
+    token = store.claim(lid, key, GRADING_SECONDS)
+    if not token:
+        raise PracticeError(409, "That case is already being graded. Give it a moment, then check History.")
+    try:
+        yield _owned(store, lid, scenario_id, kind)
+    finally:
+        store.release(lid, key, token)
 
 
 def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict:
@@ -422,6 +439,11 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
         raise PracticeError(422, "Ask the customer at least one question first.")
     if sc["type"] == "experiment" and experiment.decision_in(answer) is None:
         raise PracticeError(422, "Pick a decision first: ship it, do not ship, or cannot tell yet.")
+    with _grading(store, lid, scenario_id) as sc:
+        return _grade(tools, store, lid, scenario_id, sc, answer)
+
+
+def _grade(tools: Tools, store, lid: str, scenario_id: str, sc: dict, answer: str) -> dict:
     root_id = sc.get("root_scenario_id")
     attempts = (store.get_scenario(root_id or scenario_id) or {}).get("attempts") or []
     if root_id and len(attempts) >= MAX_ATTEMPTS:
@@ -442,11 +464,16 @@ def submit(tools: Tools, store, lid: str, scenario_id: str, answer: str) -> dict
             raise PracticeError(500, applied["error"])
     store.update_scenario(scenario_id, graded=True, answer=answer)
     work.clear(store, lid, scenario_id, work.slot_of(sc))
-    entry = _entry(len(attempts) + 1, graded["grade_id"], scenario_id, graded["scores"])
     revised = sc.get("revision_of")
-    if revised:
-        entry["revision"] = True
-    store.update_scenario(root_id or scenario_id, attempts=[*attempts, entry])
+
+    def add(cur):  # numbered from the list as it is now: another copy of this case may have been graded meanwhile
+        kept = cur.get("attempts") or []
+        new = _entry(len(kept) + 1, graded["grade_id"], scenario_id, graded["scores"])
+        if revised:
+            new["revision"] = True
+        return {"attempts": [*kept, new]}
+
+    *attempts, entry = store.change_scenario(root_id or scenario_id, add)["attempts"]
     if root_id:
         _prune(store, lid, root_id)
     key = sc["private"]
@@ -547,13 +574,18 @@ def mock_answer(tools: Tools, store, lid: str, scenario_id: str, answer: str, tu
         raise PracticeError(409, "This conversation moved on on another device.")
     out = tools.call("interviewer_reply", {"scenario_id": scenario_id, "answer": answer})
     if "error" in out:
-        raise PracticeError(409 if "over" in out["error"] else 502, out["error"])
+        raise PracticeError(409 if "over" in out["error"] or out["error"] == MOVED_ON else 502, out["error"])
     return out
 
 
 def mock_finish(tools: Tools, store, lid: str, scenario_id: str) -> dict:
     """Grade the whole interview, apply it to the learner model, and return scores plus the transcript."""
-    sc = _owned(store, lid, scenario_id, CHAT_TYPES)
+    _owned(store, lid, scenario_id, CHAT_TYPES)
+    with _grading(store, lid, scenario_id, CHAT_TYPES) as sc:
+        return _grade_mock(tools, store, lid, scenario_id, sc)
+
+
+def _grade_mock(tools: Tools, store, lid: str, scenario_id: str, sc: dict) -> dict:
     need = MAX_PUSHBACK_REPLIES if sc["type"] == "pushback" else MAX_MOCK_ANSWERS
     if len(sc["transcript"]) < need:
         raise PracticeError(409, f"Answer all {need} messages first.")
@@ -634,13 +666,27 @@ SAMPLE_PRIVATE = {
 
 
 def submit_sample(tools: Tools, store, lid: str, answer: str) -> dict:
-    """Grade an answer to the fixed sample case. It counts as a normal practice session for the learner."""
+    """Grade an answer to the fixed sample case. It counts as a normal practice session, but only once per
+    learner: the answer key is shown with the first grade."""
     answer = answer.strip()
     if not answer:
         raise PracticeError(422, "Write your answer first.")
-    sid = store.create_scenario({
-        "type": "prioritization", "skills": list(RUBRICS["prioritization"]), "public": SAMPLE_PUBLIC,
-        "private": SAMPLE_PRIVATE, "verified": True, "verifier_notes": "fixed sample case",
-        "learner_id": lid, "created_at": now(), "transcript": [],
-    })
-    return submit(tools, store, lid, sid, answer)
+    if len(answer) > MAX_ANSWER_CHARS:
+        raise PracticeError(422, f"Keep the answer under {MAX_ANSWER_CHARS} characters.")
+    token = store.claim(lid, "sample", GRADING_SECONDS)
+    if not token:
+        if store.claim_kept(lid, "sample"):
+            raise PracticeError(410, "You already had feedback on the sample case. You can find it in History.")
+        raise PracticeError(409, "Your sample answer is already being graded. Give it a moment.")
+    try:
+        sid = store.create_scenario({
+            "type": "prioritization", "skills": list(RUBRICS["prioritization"]), "public": SAMPLE_PUBLIC,
+            "private": SAMPLE_PRIVATE, "verified": True, "verifier_notes": "fixed sample case",
+            "learner_id": lid, "created_at": now(), "transcript": [],
+        })
+        out = submit(tools, store, lid, sid, answer)
+    except Exception:
+        store.release(lid, "sample", token)  # nothing was counted, so the learner can try again
+        raise
+    store.keep_claim(lid, "sample", token)
+    return out

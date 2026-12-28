@@ -96,9 +96,13 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
   const [sample, setSample] = useState(pendingSample);
   const [sampleResult, setSampleResult] = useState<Result | null>(null);
   const [sampleErr, setSampleErr] = useState("");
+  const [sampleUsed, setSampleUsed] = useState(false); // the one graded sample was had already: retrying cannot help
   const gradeSample = () => {
     setSampleErr("");
-    submitSample(sample).then((r) => { keepSample(""); setSampleResult(r); refresh(); }).catch((e) => setSampleErr((e as Error).message));
+    submitSample(sample).then((r) => { keepSample(""); setSampleResult(r); refresh(); }).catch((e) => {
+      if ((e as { status?: number }).status === 410) { keepSample(""); setSampleUsed(true); }
+      setSampleErr((e as Error).message);
+    });
   };
   useEffect(() => { if (sample) gradeSample(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const leaveSample = (t: Tab) => { keepSample(""); setSample(""); setSampleResult(null); setTab(t); };
@@ -109,7 +113,7 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
       {sampleResult
         ? <Feedback result={sampleResult} items={SAMPLE.items} onNext={() => leaveSample("Practice")} onDone={() => leaveSample("Practice")} />
         : sampleErr
-          ? <><h1>Your sample answer</h1><p className="err" role="alert">{sampleErr}</p><div className="actions"><button className="btn inline" onClick={gradeSample}>Try again</button><button className="btn2" onClick={() => leaveSample("Practice")}>Skip to practice</button></div></>
+          ? <><h1>Your sample answer</h1><p className="err" role="alert">{sampleErr}</p><div className="actions">{!sampleUsed && <button className="btn inline" onClick={gradeSample}>Try again</button>}<button className={sampleUsed ? "btn inline" : "btn2"} onClick={() => leaveSample("Practice")}>{sampleUsed ? "Go to practice" : "Skip to practice"}</button></div></>
           : <><div><h1>Grading your sample answer</h1><p className="aside">Scoring it against the rubric, using your own words as evidence. About 15 seconds.</p></div><div className="sheet" aria-busy="true"><Bar pct={40} /></div></>}
     </main></>;
 

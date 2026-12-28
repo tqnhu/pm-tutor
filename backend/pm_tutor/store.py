@@ -7,6 +7,7 @@ Paths follow the design doc:
   learners/{learner_id}/grades/{grade_id}
   scenarios/{scenario_id}
   learners/{learner_id}/work/{slot}   (the unfinished case of each type, shared by the learner's devices)
+  learners/{learner_id}/claims/{key}  (work only one request may do, such as grading a case)
 """
 import copy
 import hashlib
@@ -17,7 +18,7 @@ import time
 import urllib.request
 import uuid
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from .skills import IN_SCOPE, INITIAL_MASTERY
 
@@ -63,6 +64,7 @@ class MemoryStore:
         self.pool, self.pool_seen = {}, defaultdict(set)
         self.model_calls = defaultdict(int)
         self.work, self.work_lock = defaultdict(dict), threading.Lock()
+        self.claims = {}
 
     def get_learner(self, lid):
         if lid not in self.learners:
@@ -94,6 +96,40 @@ class MemoryStore:
 
     def update_scenario(self, sid, **fields):
         self.scenarios[sid].update(copy.deepcopy(fields))
+
+    def change_scenario(self, sid, change):
+        """Atomically update a scenario with the fields change(current) returns. Returns the new scenario.
+        `change` may run more than once, and may raise to leave the scenario as it is."""
+        with self.work_lock:
+            fields = change(copy.deepcopy(self.scenarios[sid]))
+            self.scenarios[sid].update(copy.deepcopy(fields))
+            return copy.deepcopy(self.scenarios[sid])
+
+    def claim(self, lid, key, seconds):
+        """Take `key` for this request. Returns a token, or None while someone else holds it.
+        The claim lapses after `seconds`, so a request that died does not hold it forever."""
+        with self.work_lock:
+            held = self.claims.get((lid, key))
+            if held and (held["until"] is None or held["until"] > now()):
+                return None
+            token = uuid.uuid4().hex
+            self.claims[(lid, key)] = {"token": token, "until": now() + timedelta(seconds=seconds)}
+            return token
+
+    def release(self, lid, key, token):
+        """Give the claim up. A claim that lapsed and was taken by someone else is left alone."""
+        with self.work_lock:
+            if self.claims.get((lid, key), {}).get("token") == token:
+                del self.claims[(lid, key)]
+
+    def keep_claim(self, lid, key, token):
+        """The work is done for good: the claim no longer lapses."""
+        with self.work_lock:
+            self.claims[(lid, key)] = {"token": token, "until": None}
+
+    def claim_kept(self, lid, key):
+        held = self.claims.get((lid, key))
+        return bool(held) and held["until"] is None
 
     def create_grade(self, lid, data):
         gid = uuid.uuid4().hex[:12]
@@ -236,6 +272,57 @@ class FirestoreStore:
 
     def update_scenario(self, sid, **fields):
         self.db.collection("scenarios").document(sid).update(fields)
+
+    def change_scenario(self, sid, change):
+        from google.cloud import firestore
+        ref = self.db.collection("scenarios").document(sid)
+
+        @firestore.transactional
+        def run(tx):
+            current = ref.get(transaction=tx).to_dict()
+            fields = change(copy.deepcopy(current))
+            if fields:
+                tx.update(ref, fields)
+            return {**current, **fields}
+
+        return run(self.db.transaction())
+
+    def _claim(self, lid, key):
+        return self._learner(lid).collection("claims").document(key)
+
+    def claim(self, lid, key, seconds):
+        from google.cloud import firestore
+        ref, token = self._claim(lid, key), uuid.uuid4().hex
+
+        @firestore.transactional
+        def run(tx):
+            snap = ref.get(transaction=tx)
+            held = snap.to_dict() if snap.exists else None
+            if held and (held["until"] is None or held["until"] > now()):
+                return None
+            tx.set(ref, {"token": token, "until": now() + timedelta(seconds=seconds)})
+            return token
+
+        return run(self.db.transaction())
+
+    def release(self, lid, key, token):
+        from google.cloud import firestore
+        ref = self._claim(lid, key)
+
+        @firestore.transactional
+        def run(tx):
+            snap = ref.get(transaction=tx)
+            if snap.exists and snap.to_dict()["token"] == token:
+                tx.delete(ref)
+
+        run(self.db.transaction())
+
+    def keep_claim(self, lid, key, token):
+        self._claim(lid, key).set({"token": token, "until": None})
+
+    def claim_kept(self, lid, key):
+        snap = self._claim(lid, key).get()
+        return snap.exists and snap.to_dict()["until"] is None
 
     def create_grade(self, lid, data):
         ref = self._learner(lid).collection("grades").document()
