@@ -6,6 +6,7 @@ import { draftSecs, hasDraft } from "./Practice";
 import SkillLevel from "../components/SkillLevel";
 import { hasSavedPushback } from "./Mock";
 import { syncAll, useOnReturn } from "../sync";
+import useIsDesktop from "../layout/useIsDesktop";
 
 const BLURB: Record<PracticeKind, string> = {
   prioritization: "Rank requests and defend the order.",
@@ -19,7 +20,8 @@ const BLURB: Record<PracticeKind, string> = {
 };
 
 /** The Practice tab's first screen: pick a kind of case. Nothing is written by the model until one is picked. */
-export default function PracticeHome({ onPick }: { onPick: (k: PracticeKind) => void }) {
+export default function PracticeHome({ onPick, onLessons }: { onPick: (k: PracticeKind) => void; onLessons: () => void }) {
+  const desktop = useIsDesktop();
   const [due, setDue] = useState<Set<string>>(new Set());
   /** A case waiting for you: a clock time for a written case in progress, "In progress" for a conversation. */
   const waiting = (k: PracticeKind): string | null => {
@@ -56,5 +58,10 @@ export default function PracticeHome({ onPick }: { onPick: (k: PracticeKind) => 
         </button>
       </li>)}
     </ul>
+    {/* On desktop, Lessons has its own place in the sidebar. */}
+    {!desktop && <div className="morerow"><button type="button" className="kind" onClick={onLessons}>
+      <span><b className="serif">Lessons and glossary</b><span className="blurb">The method behind each skill.</span></span>
+      <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+    </button></div>}
   </>;
 }
