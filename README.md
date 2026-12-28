@@ -81,11 +81,24 @@ python -m pm_tutor.reports remove ID    # bad: out of the pool for good
 
 Each report writes a log line containing `content_report`, which a log-based alert in Cloud Logging can email you about. `REPORT_DAILY_CAP` (5 per learner) and `PULL_DAILY_CAP` (10 cases pulled per day in all) limit abuse.
 
+## Deleting an account
+
+A signed-in learner can delete their account from the account menu. It removes their Firestore data (cases, grades, drafts, chats and reports), their BigQuery rows and their Firebase sign-in, at once. Made-up cases in the shared pool stay. Server logs that hold the account id age out on their own.
+
+The API first writes `deletions/{hashed id}` and refuses that account from then on. The daily pool job finishes anything left over (a failed step, a late write, BigQuery rows too new to delete) and forgets the record 30 days later. To run that by hand:
+
+```bash
+cd backend
+PM_TUTOR_STORE=firestore GOOGLE_CLOUD_PROJECT=... FIREBASE_PROJECT_ID=... PM_TUTOR_BQ_TABLE=... python -m pm_tutor.erase
+```
+
+The runtime service account needs `firebaseauth.users.delete` on the Firebase project; `setup.sh` grants it. A Cloud Run revision without this feature does not refuse deleted accounts, so remove old revision tags when you deploy it.
+
 ## Deploying to Google Cloud (Cloud Run)
 
 Services used: Cloud Run (API and web app in one container), Firestore (learner state), Gemini API (free tier key in Secret Manager),
 BigQuery (`pm_tutor.events`, learner ids hashed), Cloud Logging and Trace (automatic on Cloud Run).
-No API keys: the runtime service account has only `datastore.user`, `aiplatform.user`, `bigquery.dataEditor`/`jobUser`.
+No API keys: the runtime service account has only `datastore.user`, `aiplatform.user`, `bigquery.dataEditor`/`jobUser`, and on the Firebase project the right to delete a sign-in.
 
 ```bash
 gcloud auth login

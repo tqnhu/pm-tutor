@@ -11,6 +11,7 @@ import argparse
 import logging
 import time
 
+from .erase import sweep_from_env
 from .practice import POOLED_KINDS, PracticeError, add_to_pool, write_case
 from .skills import RUBRICS
 from .variety import variety_for
@@ -68,7 +69,12 @@ def main():
     args = ap.parse_args()
     from .api import make_store
     from .llm import make_llm
-    result = fill_all(make_store(), make_llm(), args.target, tuple(args.kind or POOLED_KINDS), tuple(args.difficulty or DIFFICULTIES), args.pause)
+    store = make_store()
+    try:  # this daily job also finishes account deletions; a problem there must not stop the fill
+        print("deletions:", sweep_from_env(store))
+    except Exception:
+        log.exception("deletion sweep failed")
+    result = fill_all(store, make_llm(), args.target, tuple(args.kind or POOLED_KINDS), tuple(args.difficulty or DIFFICULTIES), args.pause)
     print("added:", result)
 
 

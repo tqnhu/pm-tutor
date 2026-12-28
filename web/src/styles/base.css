@@ -518,3 +518,21 @@ div.monthgrid { margin-bottom: 8px; font: 700 13px var(--font-serif); color: var
 .reportacts { display: flex; gap: 12px; }
 .reportacts > * { flex: 1; }
 .histreport { display: flex; }
+/* Delete account */
+.acctsep { border-top: 1px solid var(--color-hairline); margin-top: 6px; padding-top: 6px; }
+.acctsep .acctdel { margin-top: 0; font-size: 15px; }
+.erase, .erasecols, .erasefacts, .eraseside, .eraseact, .erasebar { display: flex; flex-direction: column; }
+.erase, .erasecols { gap: 20px; }
+.erasefacts { gap: 24px; }
+.eraseside, .eraseact { gap: 16px; }
+.erasebar { gap: 10px; }
+.erase .aside, .gone .aside { margin-top: 6px; }
+.eraseact .aside { margin: 0; font-size: var(--size-caption); }
+.eraseact input { width: 100%; min-height: 48px; box-sizing: border-box; font: inherit; font-size: 16px; padding: 0 14px; border: 1px solid var(--color-hairline); border-radius: var(--radius-plate); background: var(--color-sticker); color: var(--color-ink); }
+.eraselist { margin: 8px 0 0; padding: 0; list-style: none; }
+.eraselist li { padding: 8px 0; border-top: 1px solid var(--color-hairline); font-size: var(--size-caption); color: var(--color-warm-ink); }
+.erasecopy p, .erasebar .err, .erasedone p { margin: 0; }
+.erasecopy p, .erasedone p { font-size: var(--size-caption); color: var(--color-warm-ink); }
+.erasecopy .link { align-items: flex-start; padding: 0; text-decoration: underline; text-underline-offset: 4px; }
+.erasedone { border-left: 3px solid var(--color-green); display: flex; flex-direction: column; gap: 8px; }
+.gone { max-width: 520px; width: 100%; margin: auto; gap: 18px; }

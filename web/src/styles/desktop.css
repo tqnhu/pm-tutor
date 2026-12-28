@@ -67,4 +67,13 @@
   .cmpcols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
   .reportwrap { align-items: center; }
   .reportsheet { max-width: 520px; border-radius: 20px; padding: 24px; }
+  /* Delete account: what goes and stays on the left, the confirmation beside it */
+  .eraseback { display: none; }
+  .erasecols { flex-direction: row; align-items: flex-start; gap: 40px; }
+  .erasefacts { flex: 1; min-width: 0; }
+  .eraseside { flex: none; width: clamp(300px, 30vw, 380px); }
+  .eraseact { background: var(--color-sheet); border: 1px solid var(--color-hairline); border-radius: 14px; padding: 24px; box-shadow: var(--shadow-plate); }
+  /* The account-gone screens stand alone, with no sidebar */
+  .app > .gone { max-width: 520px; margin: auto; }
+  .app:has(> .gone:only-child) { margin-left: auto; margin-right: auto; justify-content: center; }
 }

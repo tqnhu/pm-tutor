@@ -10,13 +10,14 @@ The chat endpoint needs model credentials (GEMINI_API_KEY with LLM_BACKEND=gemin
 without them it answers 503 and the read-only endpoints still work.
 """
 import os
+import time
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from . import work
+from . import erase, work
 from .analytics import maybe_wrap
 from .jobad import JobAdError, read_ad
 from .coach import CoachError, ask_coach, thread as coach_thread
@@ -28,7 +29,7 @@ from .reports import ReportError, report, reported
 from .skills import CRUNCH_DAYS, IN_SCOPE, INTERVIEW_PREFIX, SKILLS
 from .tools import ToolError, wants_interview
 from .tutor import TutorError, ask_tutor, clean_messages
-from .store import FirestoreStore, MemoryStore
+from .store import FirestoreStore, MemoryStore, now
 from .tasks import CAP, PATH as TASK_PATH, make_queue
 
 GROUPS = {"prio": "Prioritization", "disc": "Customer discovery", "int": "Interview preparation",
@@ -131,6 +132,10 @@ class ReportIn(BaseModel):
     include_answer: bool = True
 
 
+class DeleteAccountIn(BaseModel):
+    confirm: str
+
+
 class TopUpIn(BaseModel):
     kind: str
     difficulty: str
@@ -153,16 +158,20 @@ class JobAdIn(BaseModel):
 
 
 def firebase_verifier(project_id: str):
-    """Returns verify(token) -> uid for Firebase / Identity Platform ID tokens (Google sign-in)."""
-    def verify(token: str) -> str:
+    """Returns verify(token) -> claims for Firebase / Identity Platform ID tokens (Google sign-in)."""
+    def verify(token: str) -> dict:
         from google.auth.transport import requests as greq
         from google.oauth2 import id_token
         claims = id_token.verify_firebase_token(token, greq.Request(), audience=project_id)
-        return claims["sub"]
+        return claims
     return verify
 
 
-def create_app(store=None, llm_factory=None, verifier=None, queue=None) -> FastAPI:
+RECENT_SIGN_IN = 300  # seconds: deleting an account needs a sign-in at most this old
+GONE_HEADER = "X-Account-Deleted"  # "deleting" or "deleted"; a header, because 410 already means other things
+
+
+def create_app(store=None, llm_factory=None, verifier=None, queue=None, delete_auth=None) -> FastAPI:
     app = FastAPI(title="PM tutor")
 
     @app.exception_handler(Exception)
@@ -181,18 +190,32 @@ def create_app(store=None, llm_factory=None, verifier=None, queue=None) -> FastA
     project = os.environ.get("FIREBASE_PROJECT_ID")
     verifier = verifier or (firebase_verifier(project) if project else None)
 
-    def guard(lid: str, authorization: str | None = Header(None)):
-        """With login on, the bearer token must be valid and its uid must equal the learner id."""
-        if verifier is None:
-            return
+    if delete_auth is None and project:
+        delete_auth = erase.auth_deleter(project)
+
+    def signed_in(lid: str, authorization: str | None) -> dict:
+        """The token's claims. It must be valid and its uid must equal the learner id."""
         if not authorization or not authorization.lower().startswith("bearer "):
             raise HTTPException(401, "sign in required")
         try:
-            uid = verifier(authorization[7:].strip())
+            claims = verifier(authorization[7:].strip())
+            claims = claims if isinstance(claims, dict) else {"sub": claims}
+            uid = claims["sub"]
         except Exception:
             raise HTTPException(401, "invalid or expired sign-in")
         if uid != lid:
             raise HTTPException(403, "not your learner")
+        return claims
+
+    def guard(lid: str, authorization: str | None = Header(None)):
+        """With login on, the caller must be this learner, and the account must not be deleted or being deleted."""
+        if verifier is None:
+            return
+        signed_in(lid, authorization)
+        rec = app.state.store.deletion_get(erase.key(lid))
+        if rec:
+            state = "deleting" if rec["status"] == "deleting" else "deleted"
+            raise HTTPException(410, "This account was deleted.", headers={GONE_HEADER: state})
 
     app.state.store = store or make_store()
     queue = queue or make_queue()
@@ -541,6 +564,28 @@ def create_app(store=None, llm_factory=None, verifier=None, queue=None) -> FastA
             return {"reported": reported(app.state.store, lid, scenario_id, grade_id)}
         except ReportError as e:
             raise HTTPException(e.status, e.message)
+
+    @app.post("/api/learners/{lid}/delete-account")
+    def delete_account(lid: str, body: DeleteAccountIn, authorization: str | None = Header(None)):
+        """Delete everything about this learner, then their sign-in. Not behind guard(), so that a deletion
+        that stopped part-way can be finished."""
+        if verifier is None:
+            raise HTTPException(404, "not found")
+        claims = signed_in(lid, authorization)
+        if time.time() - claims.get("auth_time", 0) > RECENT_SIGN_IN:
+            raise HTTPException(403, "Sign in again to confirm it is you.")
+        if body.confirm != "delete":
+            raise HTTPException(422, "Type delete to confirm.")
+        h = erase.key(lid)
+        rec = app.state.store.deletion_get(h)
+        if not rec or rec["status"] == "done":  # if this write fails, nothing has been deleted
+            rec = {"lid": lid, "status": "deleting", "requested_at": now()}
+            app.state.store.deletion_set(h, rec)
+        failed = erase.run(app.state.store, delete_auth, lid)
+        if erase.blocking(failed):
+            raise HTTPException(500, "Deleting did not finish.", headers={GONE_HEADER: "deleting"})
+        app.state.store.deletion_set(h, {**rec, "status": "erased"})
+        return {"deleted": True}
 
     @app.post("/api/learners/{lid}/end", dependencies=[Depends(guard)])
     def end(lid: str):

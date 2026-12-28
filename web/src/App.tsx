@@ -12,6 +12,8 @@ import Sidebar from "./layout/desktop/Sidebar";
 import TabBar from "./layout/phone/TabBar";
 import AccountMenu from "./components/AccountMenu";
 import Progress from "./screens/Progress";
+import { forgetLearner, watchAccount, type Gone } from "./account";
+import DeleteAccount, { Deleted, Unfinished } from "./components/DeleteAccount";
 import { getGoal, getProgress, LEARNER, setLearner, submitSample, type PracticeKind, type Result } from "./api";
 import Feedback from "./screens/Feedback";
 import type { CaseRequest } from "./components/CaseDaySheet";
@@ -25,13 +27,20 @@ type Tab = (typeof TABS)[number];
 
 export default function App() {
   const [session, setSession] = useState<Session | undefined>(undefined); // undefined = still checking
-  useEffect(() => watchSession((s) => { if (s) setLearner(s.uid); setSession(s); }), []);
+  const [gone, setGone] = useState<Gone | null>(null); // the account was deleted, or a deletion stopped part-way
+  const [deleted, setDeleted] = useState(false);        // this device just deleted the account
+  useEffect(() => watchSession((s) => { if (s) { setLearner(s.uid); setDeleted(false); } setSession(s); }), []);
+  useEffect(() => watchAccount(setGone), []);
+  useEffect(() => { if (gone === "deleted") forgetLearner(LEARNER); }, [gone]); // after the screens have closed
+  const leave = () => signOutNow().then(() => setGone(null));
+  const onDeleted = () => { setGone(null); setSession(null); setDeleted(true); forgetLearner(LEARNER); void signOutNow(); };
+  if (gone) return <main className="app">{gone === "deleting" ? <Unfinished onDeleted={onDeleted} onSignOut={() => void leave()} /> : <Deleted onDone={() => void leave()} />}</main>;
   if (session === undefined) return <main className="app"><p className="aside">Loading…</p></main>;
-  if (session === null) return <SignIn />;
-  return <CoachProvider><Signed name={session.name} out={authEnabled ? signOutNow : null} /></CoachProvider>;
+  if (session === null) return <SignIn deleted={deleted} />;
+  return <CoachProvider><Signed name={session.name} out={authEnabled ? signOutNow : null} onDeleted={onDeleted} /></CoachProvider>;
 }
 
-function SignIn() {
+function SignIn({ deleted }: { deleted: boolean }) {
   const [err, setErr] = useState("");
   const [answer, setAnswer] = useState(pendingSample);
   const [open, setOpen] = useState(() => pendingSample() !== "");
@@ -42,12 +51,14 @@ function SignIn() {
     {desktop && <header className="topbar"><Logo /></header>}
     <main className="app" style={{ gap: 56 }}>
       {!desktop && <div><Logo /></div>}
+      {deleted && <section className="sheet erasedone" role="status"><h2>Your account is deleted</h2>
+        <p>Any remaining copies in our databases are cleared within a day, then age out of recovery storage. You can also remove PM Tutor from your Google Account’s connections.</p></section>}
       <section className="landing" aria-labelledby="h">
         <div>
           <h1 id="h">Practise product management, scored on <span className="wavy">your own words</span></h1>
           <p className="lead" style={{ marginBottom: 28, fontSize: 19 }}>Work a case written for you, then see which of your words earned each score.</p>
           <div className="actions"><button className="btn inline" onClick={signIn}>Continue with Google</button>{!open && <button className="btn2" onClick={() => setOpen(true)}>Try a sample case, 2 minutes</button>}</div>
-          <p className="aside" style={{ fontSize: 15 }}>Your practice is saved to your Google account, nothing else.</p>
+          <p className="aside" style={{ fontSize: 15 }}>Your practice is saved under your Google sign-in. You can delete it at any time.</p>
           {err && <p className="err" role="alert">{err}</p>}
         </div>
         {open && <section className="sticker stack" style={{ flex: "1 1 380px", gap: 12 }} aria-labelledby="sc">
@@ -71,7 +82,8 @@ function SignIn() {
   </>;
 }
 
-function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null }) {
+function Signed({ name, out, onDeleted }: { name: string; out: (() => Promise<void>) | null; onDeleted: () => void }) {
+  const [erasing, setErasing] = useState(false); // the delete-account screen is open
   const desktop = useIsDesktop();
   const [tab, setTab] = useState<Tab>("Today");
   const [leaving, setLeaving] = useState(false);
@@ -88,7 +100,7 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
     refresh();
     getGoal().then((g) => { if (!g.goal && !localStorage.getItem(skipKey)) setAskGoal(true); }).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const go = (t: Tab) => { setTab(t); setReview(false); setRequest(undefined); refresh(); };
+  const go = (t: Tab) => { setErasing(false); setTab(t); setReview(false); setRequest(undefined); refresh(); };
   // "← Practice" and "Back to practice" share this. A finished case is already graded and recorded in History, so it just leaves and refreshes the counts.
   // An unfinished one asks first, and keeps the draft (or the pushback replies) so it can be picked up again.
   const exitPractice = () => { setKind(null); setRequest(undefined); refresh(); };
@@ -126,10 +138,13 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
       <GoalForm onSaved={() => { setAskGoal(false); setTab("Interview prep"); }} onSkip={() => { try { localStorage.setItem(skipKey, "1"); } catch { /* storage unavailable */ } setAskGoal(false); }} />
     </section></main></>;
 
+  const onDelete = out ? () => { setLeaving(false); setErasing(true); window.scrollTo?.(0, 0); } : undefined;
   return <div className="shell">
-    {desktop && <Sidebar tabs={TABS} tab={tab} kind={kind} go={go} openKind={(k) => { setRequest(undefined); setKind(k); }} account={<AccountMenu name={name} week={week} out={out} className="side" />} />}
+    {desktop && <Sidebar tabs={TABS} tab={tab} kind={kind} go={go} openKind={(k) => { setRequest(undefined); setKind(k); }} account={<AccountMenu name={name} week={week} out={out} onDelete={onDelete} className="side" />} />}
     <main className="app">
-      {!desktop && <AccountMenu name={name} week={week} out={out} className="top" />}
+      {erasing && <DeleteAccount onBack={() => setErasing(false)} onHistory={() => go("History")} onDeleted={onDeleted} />}
+      {!erasing && <>
+      {!desktop && <AccountMenu name={name} week={week} out={out} onDelete={onDelete} className="top" />}
       {tab === "Today" && !review && <Today go={{ practice: (k) => { setKind(k); go("Practice"); }, interview: () => go("Interview prep"), progress: () => go("Progress"), review: () => setReview(true) }} />}
       {tab === "Today" && review && <Review onBack={() => setReview(false)}
         onPractise={(s) => { if (s.kind === "mock") go("Interview prep"); else { setKind(s.kind); go("Practice"); } }} />}
@@ -143,6 +158,7 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
       {tab === "Interview prep" && <Interview onChange={refresh} onPractise={(k, how) => { go("Practice"); setRequest(how); setFinished(false); setPushRun((n) => n + 1); setKind(k); }} />}
       {tab === "Progress" && <Progress goInterview={() => go("Interview prep")} />}
       {tab === "History" && <History onRetake={(c) => { setKind(c.type); go("Practice"); }} onNew={(k) => { setKind(k as PracticeKind); go("Practice"); }} />}
+      </>}
     </main>
     {leaving && <div className="sheetwrap" onClick={() => setLeaving(false)}>
       <div className="leave" role="dialog" aria-modal="true" aria-labelledby="lv" onClick={(e) => e.stopPropagation()}>
@@ -151,6 +167,6 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
         <div className="leaveacts"><button className="btn2" onClick={() => { setLeaving(false); exitPractice(); }}>Leave</button><button className="btn" autoFocus onClick={() => setLeaving(false)}>Keep writing</button></div>
         {kind === "pushback" && <button className="link" onClick={() => { discardPushback(); setLeaving(false); setKind(null); }}>Quit and discard this exercise</button>}
       </div></div>}
-    {!desktop && <TabBar tabs={TABS} tab={tab} go={go} />}
+    {!desktop && !erasing && <TabBar tabs={TABS} tab={tab} go={go} />}
   </div>;
 }

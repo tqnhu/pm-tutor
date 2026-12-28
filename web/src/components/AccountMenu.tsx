@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
-/** The round account icon and the menu behind it: who is signed in, the week's sessions, and Sign out. */
-export default function AccountMenu({ name, week, out, className = "" }: { name: string; week: number | null; out: (() => Promise<void>) | null; className?: string }) {
+/** The round account icon and the menu behind it: who is signed in, the week's sessions, Sign out and Delete account. */
+export default function AccountMenu({ name, week, out, onDelete, className = "" }: { name: string; week: number | null; out: (() => Promise<void>) | null; onDelete?: () => void; className?: string }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -20,6 +20,7 @@ export default function AccountMenu({ name, week, out, className = "" }: { name:
       <div className="acctwho"><span className="label">Signed in as</span><b className="serif">{name.trim() || "You"}</b>{!!week && <span>{week} session{week === 1 ? "" : "s"} this week</span>}</div>
       {out && <button type="button" role="menuitem" className="acctout" autoFocus onClick={() => { setOpen(false); void out(); }}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></svg>Sign out</button>}
+      {onDelete && <div className="acctsep"><button type="button" role="menuitem" className="acctout acctdel" onClick={() => { setOpen(false); onDelete(); }}>Delete account and data</button></div>}
     </div>}
   </div>;
 }

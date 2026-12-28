@@ -1,14 +1,14 @@
 # Roadmap
 
-PM Tutor, as of 28 December 2026. The same 52 items, grouped two ways: by what a learner can do, and by technical area. Upcoming items have a rank; rank 1 is next. There are no dates, because none were agreed.
+PM Tutor, as of 28 December 2026. The same 53 items, grouped two ways: by what a learner can do, and by technical area. Upcoming items have a rank; rank 1 is next. There are no dates, because none were agreed.
 
 > **Why this order.** The real-model trial comes first, because every new case type is tested only against a scripted model and nothing after it is worth building on prompts nobody has read.
 
 ## At a glance
 
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜⬜⬜
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜⬜⬜
 
-🟩 **Built** 38  ·  🟨 **Next** 5  ·  ⬜ **Later** 9  ·  each square is one item
+🟩 **Built** 39  ·  🟨 **Next** 5  ·  ⬜ **Later** 9  ·  each square is one item
 
 ## Upcoming, in priority order
 
@@ -121,7 +121,7 @@ What the learner does, sees and keeps.
 
 *Accounts, deploy and screens*
 
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨⬜⬜  **9 of 13 built**
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨⬜⬜  **10 of 14 built**
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
@@ -134,6 +134,7 @@ What the learner does, sees and keeps.
 | 🟩 **BUILT** | **Secret Manager for the Gemini key** | The key is never in the code or the image |  |
 | 🟩 **BUILT** | **Sync between devices** | Unfinished cases, drafts and timer follow the learner, with Firestore as the one database behind both addresses |  |
 | 🟩 **BUILT** | **Desktop layout** | From 900px wide: a sidebar, two-column screens and its own styles, kept apart from the phone design |  |
+| 🟩 **BUILT** | **Delete account and data** | A learner removes their data and Google sign-in from the account menu, at once; a daily job finishes anything left over |  |
 | 🟨 **NEXT** | **Billing budget alert, and a billed key** | Free-tier inputs may be used by Google, and the key can run out | 2 |
 | 🟨 **NEXT** | **Stop chat overwrites between instances** | A version check on save; two simultaneous saves can clash today | 4 |
 | ⬜ **LATER** | **Cloud Tasks or Pub/Sub** | Slow work off the request | 12 |
@@ -196,7 +197,7 @@ What it runs on and how it is checked.
 
 *Learner state and events*
 
-🟩🟩🟩🟩🟩🟨🟨⬜⬜⬜  **5 of 10 built**
+🟩🟩🟩🟩🟩🟩🟨🟨⬜⬜⬜  **6 of 11 built**
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
@@ -205,6 +206,7 @@ What it runs on and how it is checked.
 | 🟩 **BUILT** | **Chat state kept in the store** | Any Cloud Run instance can continue a chat |  |
 | 🟩 **BUILT** | **Newest-first grade reads** | Grades are listed newest first with a limit, so History and Progress stay fast as practice history grows |  |
 | 🟩 **BUILT** | **Sync between devices** | Unfinished cases, drafts and timer follow the learner, with Firestore as the one database behind both addresses |  |
+| 🟩 **BUILT** | **Delete account and data** | A learner removes their data and Google sign-in from the account menu, at once; a daily job finishes anything left over |  |
 | 🟨 **NEXT** | **Stop chat overwrites between instances** | A version check on save; two simultaneous saves can clash today | 4 |
 | 🟨 **NEXT** | **Answer bank and timed mock** | Save your best answers; an optional time limit per answer | 5 |
 | ⬜ **LATER** | **Question bank and exam mode** | Timed sessions, a syllabus-based skill map | 10 |
