@@ -1,0 +1,923 @@
+{
+ "lessons": [
+  {
+   "id": "trade-off",
+   "title": "Naming the trade-off",
+   "area": "Prioritization",
+   "practise": "prioritization",
+   "minutes": 1,
+   "tagline": "Choosing one thing is choosing to leave another.",
+   "steps": [
+    {
+     "name": "Say what goes first",
+     "text": "One item, and the goal it serves."
+    },
+    {
+     "name": "Say what waits",
+     "text": "Name the item you are leaving out."
+    },
+    {
+     "name": "Say the cost",
+     "text": "Who is affected, and what they go without for how long."
+    }
+   ],
+   "example": [
+    "The library app has room for one change this month: hold reminders or reading lists.",
+    "Reminders go first. Members who like browsing wait another month for lists, and may visit less often meanwhile."
+   ],
+   "skills": [
+    {
+     "id": "prio.tradeoffs",
+     "name": "Trade-offs",
+     "weak": "“Reminders first, then lists.”",
+     "strong": "“Reminders first. Lists wait a month, so members who browse get nothing new from us until then.”"
+    }
+   ],
+   "watch": "A ranking with nothing given up is only a to-do list."
+  },
+  {
+   "id": "rice",
+   "title": "RICE scoring",
+   "area": "Prioritization",
+   "practise": "prioritization",
+   "minutes": 2,
+   "tagline": "A way to compare requests when value and effort both differ.",
+   "steps": [
+    {
+     "name": "Reach",
+     "text": "How many people it touches in a set time, such as a quarter."
+    },
+    {
+     "name": "Impact",
+     "text": "How much it helps each of them: 3 massive, 2 high, 1 medium, 0.5 low, 0.25 minimal."
+    },
+    {
+     "name": "Confidence",
+     "text": "How sure you are of your estimates: 100% high, 80% medium, 50% low."
+    },
+    {
+     "name": "Effort",
+     "text": "Person-months of work, including design and testing."
+    }
+   ],
+   "example": [
+    "Hold reminders: 2,000 × 1 × 80% ÷ 1 = 1,600",
+    "Reading lists: 500 × 2 × 50% ÷ 2 = 250",
+    "Reminders go first. The lists could still matter, so test them cheaply before building."
+   ],
+   "skills": [
+    {
+     "id": "prio.effort_estimation",
+     "name": "Effort and risk",
+     "weak": "“Lists are easy, let’s do them.”",
+     "strong": "“Lists are about two months and I’m only half sure people want them, so I’d try a paper version first.”"
+    }
+   ],
+   "watch": "The score starts the discussion. It does not make the decision.",
+   "formula": "Reach × Impact × Confidence ÷ Effort",
+   "source": "RICE was described by Sean McBride at Intercom."
+  },
+  {
+   "id": "evidence",
+   "title": "Weighing evidence",
+   "area": "Prioritization",
+   "practise": "prioritization",
+   "minutes": 1,
+   "tagline": "Not every request is equally well supported.",
+   "steps": [
+    {
+     "name": "Count",
+     "text": "How many people said or did it?"
+    },
+    {
+     "name": "Check the source",
+     "text": "What people did is stronger than what someone says they would do."
+    },
+    {
+     "name": "Check who",
+     "text": "Are they the people your goal is about?"
+    }
+   ],
+   "example": [
+    "One member writes a long, angry email asking for reading lists. The logs show 300 members missed a hold pickup last month.",
+    "The email is one voice. The missed pickups are behaviour from many members."
+   ],
+   "skills": [
+    {
+     "id": "prio.evidence_weighting",
+     "name": "Evidence weighting",
+     "weak": "“Someone really wants lists, so they are urgent.”",
+     "strong": "“The lists request is one email. Missed pickups are 300 members in the logs, so I trust that more.”"
+    }
+   ],
+   "watch": "The loudest request is not the most common one."
+  },
+  {
+   "id": "saying-no",
+   "title": "Saying no well",
+   "area": "Prioritization",
+   "practise": "prioritization",
+   "minutes": 1,
+   "tagline": "A refusal people can accept gives a reason and somewhere to go.",
+   "steps": [
+    {
+     "name": "Restate the need",
+     "text": "Show you heard what they are trying to get done."
+    },
+    {
+     "name": "Give the reason",
+     "text": "Name what goes first and why."
+    },
+    {
+     "name": "Offer a way forward",
+     "text": "A smaller fix, a workaround, or a date to look again."
+    }
+   ],
+   "example": [
+    "A librarian asks for reading lists this month, and you are building hold reminders instead."
+   ],
+   "skills": [
+    {
+     "id": "prio.saying_no",
+     "name": "Saying no",
+     "weak": "“Not this quarter.”",
+     "strong": "“You want members to find new books. Reminders go first because more people miss holds. Meanwhile staff can post a monthly list, and we’ll look again in April.”"
+    }
+   ],
+   "watch": "Silence or “maybe later” is not a no. People keep waiting."
+  },
+  {
+   "id": "past-behaviour",
+   "title": "Questions about past behaviour",
+   "area": "Discovery",
+   "practise": "interview",
+   "minutes": 1,
+   "tagline": "Ask what happened, not what someone would do.",
+   "steps": [
+    {
+     "name": "Ask for a story",
+     "text": "“Tell me about the last time…”"
+    },
+    {
+     "name": "Stay open",
+     "text": "Start with what, how or when, so yes or no is not enough."
+    },
+    {
+     "name": "Keep your idea out",
+     "text": "Do not describe your solution or ask if they like it."
+    }
+   ],
+   "example": [
+    "You want to know why members miss holds.",
+    "“Tell me about the last book you reserved. What happened after that?”"
+   ],
+   "skills": [
+    {
+     "id": "disc.open_questions",
+     "name": "Open questions",
+     "weak": "“Do you miss holds often?”",
+     "strong": "“What happened the last time a hold was ready for you?”"
+    },
+    {
+     "id": "disc.avoid_leading",
+     "name": "Avoiding leading questions",
+     "weak": "“Would a text reminder stop you missing them?”",
+     "strong": "“How did you find out the book was waiting?”"
+    }
+   ],
+   "watch": "People are kind. Ask if they like your idea and they will say yes.",
+   "source": "Rob Fitzpatrick, The Mom Test."
+  },
+  {
+   "id": "follow-up",
+   "title": "Following up",
+   "area": "Discovery",
+   "practise": "interview",
+   "minutes": 1,
+   "tagline": "The first answer is rarely the whole story.",
+   "steps": [
+    {
+     "name": "Pick up their words",
+     "text": "Ask about something they just said."
+    },
+    {
+     "name": "Ask what came next",
+     "text": "Follow the event through to its end."
+    },
+    {
+     "name": "Ask why it mattered",
+     "text": "Keep going until you reach a consequence or a cause."
+    }
+   ],
+   "example": [
+    "A member says: “I usually forget.”",
+    "“You said you forgot. What were you doing that week? What happened to the book?”"
+   ],
+   "skills": [
+    {
+     "id": "disc.follow_up",
+     "name": "Follow-up",
+     "weak": "“Okay. And what features would you like?”",
+     "strong": "“You said the email went to your work address. What happened then?”"
+    }
+   ],
+   "watch": "Do not move to your next prepared question while they are still telling you something.",
+   "source": "Asking why repeatedly is known as the five whys, from Toyota."
+  },
+  {
+   "id": "problem-first",
+   "title": "Problem before solution",
+   "area": "Discovery",
+   "practise": "prd",
+   "minutes": 1,
+   "tagline": "A request is one answer to a problem you have not named yet.",
+   "steps": [
+    {
+     "name": "Who",
+     "text": "Which people have the trouble?"
+    },
+    {
+     "name": "What happens today",
+     "text": "What do they do now, and where does it fail?"
+    },
+    {
+     "name": "How you know",
+     "text": "The events or numbers behind it."
+    },
+    {
+     "name": "Only then, the solution",
+     "text": "Check it actually removes the problem."
+    }
+   ],
+   "example": [
+    "Request: “Add a calendar to the app.”",
+    "Problem: working members learn a hold is ready too late to collect it, and lose their place in the queue."
+   ],
+   "skills": [
+    {
+     "id": "disc.problem_vs_solution",
+     "name": "Problem vs solution",
+     "weak": "“The customer needs a calendar.”",
+     "strong": "“She learns about holds after they expire, because notices go to an email she reads weekly.”"
+    },
+    {
+     "id": "prd.problem_first",
+     "name": "Problem first",
+     "weak": "“Goal: build a calendar view.”",
+     "strong": "“300 members a month miss a pickup. Most were told by email only. Goal: they know in time.”"
+    }
+   ],
+   "watch": "If your problem statement names a feature, it is still a solution.",
+   "source": "Related: jobs to be done, associated with Clayton Christensen."
+  },
+  {
+   "id": "recommendation",
+   "title": "Recommendation first",
+   "area": "Strategy and PRD",
+   "practise": "strategy",
+   "minutes": 1,
+   "tagline": "Give the answer, then the reasons.",
+   "steps": [
+    {
+     "name": "Say what to do",
+     "text": "One sentence, no hedging."
+    },
+    {
+     "name": "Give the main reason",
+     "text": "Two or three points that support it."
+    },
+    {
+     "name": "Say what would change it",
+     "text": "The fact that would make you choose differently."
+    }
+   ],
+   "example": [
+    "“Open a second pickup locker at the station. Most missed holds are from commuters. I would not if few of them pass the station.”"
+   ],
+   "skills": [
+    {
+     "id": "str.recommendation",
+     "name": "Clear recommendation",
+     "weak": "“There are several options, each with pros and cons.”",
+     "strong": "“Put a locker at the station, because commuters miss the most holds.”"
+    }
+   ],
+   "watch": "A list of considerations is not a recommendation.",
+   "source": "Barbara Minto, The Pyramid Principle."
+  },
+  {
+   "id": "assumptions",
+   "title": "Naming assumptions",
+   "area": "Strategy and PRD",
+   "practise": "strategy",
+   "minutes": 1,
+   "tagline": "Say what must be true for your plan to work.",
+   "steps": [
+    {
+     "name": "List them",
+     "text": "What are you taking for granted about people, cost and behaviour?"
+    },
+    {
+     "name": "Sort them",
+     "text": "Which matter most and are least certain?"
+    },
+    {
+     "name": "Test the risky one",
+     "text": "Name a cheap way to find out before committing."
+    }
+   ],
+   "example": [
+    "Station locker: you assume commuters will collect there.",
+    "Test it: offer pickup at a station shop for two weeks and count who uses it."
+   ],
+   "skills": [
+    {
+     "id": "str.assumptions",
+     "name": "Naming assumptions",
+     "weak": "“Commuters will love the locker.”",
+     "strong": "“This assumes commuters pass the station. I’d check their postcodes first.”"
+    }
+   ],
+   "watch": "Anything you cannot say how to check is a hope.",
+   "source": "Assumption mapping is described by David J. Bland and Alexander Osterwalder."
+  },
+  {
+   "id": "non-goals",
+   "title": "Non-goals",
+   "area": "Strategy and PRD",
+   "practise": "prd",
+   "minutes": 1,
+   "tagline": "Deciding what not to do keeps the plan small and honest.",
+   "steps": [
+    {
+     "name": "Pick tempting extras",
+     "text": "Things a reader might expect you to include."
+    },
+    {
+     "name": "Rule them out",
+     "text": "Say plainly that this version will not do them."
+    },
+    {
+     "name": "Give the reason",
+     "text": "And what you give up by leaving them out."
+    }
+   ],
+   "example": [
+    "Hold reminders, version one.",
+    "Not doing: reminders for overdue fines, or a calendar view. Members who plan by calendar still have to add dates by hand."
+   ],
+   "skills": [
+    {
+     "id": "str.what_not",
+     "name": "What you would not do",
+     "weak": "“We will do the locker and everything else too.”",
+     "strong": "“No home delivery this year. We lose members who cannot travel, and staff will keep helping them by phone.”"
+    },
+    {
+     "id": "prd.non_goals",
+     "name": "Non-goals",
+     "weak": "“Non-goals: anything else.”",
+     "strong": "“Not in this version: fine reminders. They need a payments change.”"
+    }
+   ],
+   "watch": "If nobody could disagree with a non-goal, it rules nothing out.",
+   "source": "MoSCoW (must, should, could, won’t) is one way to list this."
+  },
+  {
+   "id": "success-measure",
+   "title": "Success measures",
+   "area": "Strategy and PRD",
+   "practise": "prd",
+   "minutes": 1,
+   "tagline": "Say how you will know it worked, before you build.",
+   "steps": [
+    {
+     "name": "What",
+     "text": "A behaviour you can count."
+    },
+    {
+     "name": "From and to",
+     "text": "Today’s number and the number you want."
+    },
+    {
+     "name": "By when",
+     "text": "The date you will check."
+    }
+   ],
+   "example": [
+    "“Missed pickups fall from 300 a month to 200 by the end of June.”"
+   ],
+   "skills": [
+    {
+     "id": "prd.success_measure",
+     "name": "Success measure",
+     "weak": "“Members are happier with holds.”",
+     "strong": "“Holds collected in time rise from 70% to 80% within three months of launch.”"
+    }
+   ],
+   "watch": "Views and clicks can rise while the problem stays.",
+   "source": "SMART goals were proposed by George T. Doran in 1981."
+  },
+  {
+   "id": "north-star",
+   "title": "The north-star and primary metric",
+   "area": "Metrics and experiments",
+   "practise": "metrics",
+   "minutes": 1,
+   "tagline": "One number for the value people get.",
+   "steps": [
+    {
+     "name": "Name the behaviour",
+     "text": "What a user does when the product helps them."
+    },
+    {
+     "name": "Define the count",
+     "text": "What is counted, for whom, over what time."
+    },
+    {
+     "name": "Put it first",
+     "text": "Other numbers support it."
+    }
+   ],
+   "example": [
+    "North-star for the library app: members who borrow at least one book each month.",
+    "Primary metric for reminders: share of ready holds collected in time, per week."
+   ],
+   "skills": [
+    {
+     "id": "met.primary_metric",
+     "name": "The metric that matters",
+     "weak": "“We’ll track opens, clicks and downloads.”",
+     "strong": "“The share of ready holds collected within seven days, measured weekly.”"
+    }
+   ],
+   "watch": "A metric that can rise without anyone being better off is a vanity metric."
+  },
+  {
+   "id": "guardrail",
+   "title": "Guardrail metrics",
+   "area": "Metrics and experiments",
+   "practise": "metrics",
+   "minutes": 1,
+   "tagline": "A number that must not get worse while you improve another.",
+   "steps": [
+    {
+     "name": "Think about harm",
+     "text": "What could this change plausibly damage?"
+    },
+    {
+     "name": "Choose the number",
+     "text": "One that would show the damage."
+    },
+    {
+     "name": "Set the line",
+     "text": "The level at which you stop or roll back."
+    }
+   ],
+   "example": [
+    "Reminders may annoy people. Guardrail: members turning off all messages. Act if it passes 3%."
+   ],
+   "skills": [
+    {
+     "id": "met.guardrail",
+     "name": "Guardrail",
+     "weak": "“Guardrail: the app must not crash.”",
+     "strong": "“If more than 3% switch off all messages in two weeks, we send fewer reminders.”"
+    }
+   ],
+   "watch": "A guardrail the change could never affect protects nothing.",
+   "source": "Kohavi, Tang and Xu, Trustworthy Online Controlled Experiments."
+  },
+  {
+   "id": "failure",
+   "title": "Deciding what failure looks like",
+   "area": "Metrics and experiments",
+   "practise": "metrics",
+   "minutes": 1,
+   "tagline": "Agree what would prove you wrong before you see results.",
+   "steps": [
+    {
+     "name": "State the result",
+     "text": "The number that would mean it did not work."
+    },
+    {
+     "name": "State the date",
+     "text": "When you will look."
+    },
+    {
+     "name": "State the action",
+     "text": "What you will do if it happens."
+    }
+   ],
+   "example": [
+    "“If collected holds are still below 73% on 1 March, we stop sending texts and interview members who missed one.”"
+   ],
+   "skills": [
+    {
+     "id": "met.proof_wrong",
+     "name": "What would prove you wrong",
+     "weak": "“Success is more pickups.”",
+     "strong": "“Under 73% by 1 March means we were wrong, and we drop the texts.”"
+    }
+   ],
+   "watch": "Decide this afterwards and any result can be read as a win."
+  },
+  {
+   "id": "ab-test",
+   "title": "Reading an A/B test",
+   "area": "Metrics and experiments",
+   "practise": "experiment",
+   "minutes": 2,
+   "tagline": "Check how big the difference is and how sure you can be.",
+   "steps": [
+    {
+     "name": "Recall the rule",
+     "text": "What did the team agree would count before the test?"
+    },
+    {
+     "name": "Read the size",
+     "text": "The difference, not only which side is higher."
+    },
+    {
+     "name": "Read the range",
+     "text": "If the likely range includes zero, the test has not shown a difference."
+    },
+    {
+     "name": "Decide",
+     "text": "Ship, stop, or run longer, and say what happens next."
+    }
+   ],
+   "example": [
+    "Agreed: ship if pickups rise by 3 points or more.",
+    "Result: up 4 points, likely range −1 to +9. That does not yet show the change helps. Run it longer."
+   ],
+   "skills": [
+    {
+     "id": "exp.certainty",
+     "name": "Size and certainty",
+     "weak": "“The new version is better: 74% against 70%.”",
+     "strong": "“Up 4 points, but the range is −1 to +9, so it may be nothing.”"
+    },
+    {
+     "id": "exp.decision",
+     "name": "A decision that fits the data",
+     "weak": "“It went up, so ship it.”",
+     "strong": "“We agreed on 3 points and can’t rule out zero, so we run two more weeks.”"
+    }
+   ],
+   "watch": "Stopping the moment a result looks good makes false wins more likely.",
+   "source": "Kohavi, Tang and Xu, Trustworthy Online Controlled Experiments."
+  },
+  {
+   "id": "headline",
+   "title": "Looking past the headline",
+   "area": "Metrics and experiments",
+   "practise": "experiment",
+   "minutes": 1,
+   "tagline": "A winning main number can hide a problem.",
+   "steps": [
+    {
+     "name": "Check the limits",
+     "text": "Did any guardrail get worse?"
+    },
+    {
+     "name": "Check the groups",
+     "text": "Are they about the size you planned?"
+    },
+    {
+     "name": "Check the time",
+     "text": "Did it run as long as agreed?"
+    },
+    {
+     "name": "Distrust surprise splits",
+     "text": "A segment you found afterwards is a lead, not a result."
+    }
+   ],
+   "example": [
+    "Pickups rose, but one group has 5,000 members and the other 4,200, when the split was meant to be even.",
+    "Find out why before believing anything else in the table."
+   ],
+   "skills": [
+    {
+     "id": "exp.headline",
+     "name": "Looking past the headline",
+     "weak": "“Pickups are up. Done.”",
+     "strong": "“Pickups are up, but message opt-outs passed our 3% limit, so I would not ship as is.”"
+    }
+   ],
+   "watch": "Slice results enough ways and some slice will look great by chance.",
+   "source": "Kohavi, Tang and Xu, Trustworthy Online Controlled Experiments."
+  },
+  {
+   "id": "review",
+   "title": "Reviewing a product document",
+   "area": "Critique, stakeholders, interviews",
+   "practise": "critique",
+   "minutes": 2,
+   "tagline": "Find what would lead to a wrong decision.",
+   "steps": [
+    {
+     "name": "Find the decision",
+     "text": "What is this document asking someone to do?"
+    },
+    {
+     "name": "Test each support",
+     "text": "Sample, numbers, cause and what is missing."
+    },
+    {
+     "name": "Say the impact",
+     "text": "How the flaw would mislead the decision."
+    },
+    {
+     "name": "Propose a fix",
+     "text": "A change or a check that settles it."
+    }
+   ],
+   "example": [
+    "“80% of members want lists” came from a survey at the book club.",
+    "Flaw: book club members read more than most. Impact: we would overbuild for a few. Fix: ask a random sample."
+   ],
+   "skills": [
+    {
+     "id": "crit.finds_flaws",
+     "name": "Finding the real flaws",
+     "weak": "“The title is unclear.”",
+     "strong": "“The survey only reached the book club.”"
+    },
+    {
+     "id": "crit.explains_impact",
+     "name": "Explaining why it matters",
+     "weak": "“The sample is bad.”",
+     "strong": "“Keen readers answered, so demand looks far higher than it is.”"
+    },
+    {
+     "id": "crit.proposes_fix",
+     "name": "Proposing a fix",
+     "weak": "“Do more research.”",
+     "strong": "“Send the same question to 200 members picked at random.”"
+    }
+   ],
+   "watch": "Three flaws that change the decision beat ten small ones."
+  },
+  {
+   "id": "listen-hold",
+   "title": "Listen, then hold or change",
+   "area": "Critique, stakeholders, interviews",
+   "practise": "pushback",
+   "minutes": 2,
+   "tagline": "Understand the objection before you answer it.",
+   "steps": [
+    {
+     "name": "Listen",
+     "text": "Ask what worries them, and say it back."
+    },
+    {
+     "name": "Weigh it",
+     "text": "Does it change the facts? If so, change your plan and say why."
+    },
+    {
+     "name": "Show evidence",
+     "text": "If not, keep your position with something specific."
+    },
+    {
+     "name": "Name the trade-off",
+     "text": "What they gain, what they lose, and the next step."
+    }
+   ],
+   "example": [
+    "The branch manager objects: “Texts will flood the desk with questions.”"
+   ],
+   "skills": [
+    {
+     "id": "stk.listens_first",
+     "name": "Listening first",
+     "weak": "“The data says texts work.”",
+     "strong": "“You’re worried your staff will get more calls. Which questions do you expect?”"
+    },
+    {
+     "id": "stk.holds_with_evidence",
+     "name": "Holding a position with evidence",
+     "weak": "“Fine, we’ll drop it.”",
+     "strong": "“The two-week trial added about three calls a day, so I’d still send them.”"
+    },
+    {
+     "id": "stk.explicit_tradeoff",
+     "name": "Making the trade-off explicit",
+     "weak": "“It will be fine for everyone.”",
+     "strong": "“You get fewer expired holds and a few more calls. Shall we review the calls after a month?”"
+    }
+   ],
+   "watch": "Giving in without a new reason teaches people that pressure works."
+  },
+  {
+   "id": "star",
+   "title": "STAR answers",
+   "area": "Critique, stakeholders, interviews",
+   "practise": "mock",
+   "minutes": 1,
+   "tagline": "A shape for stories about your own work.",
+   "steps": [
+    {
+     "name": "Situation",
+     "text": "One or two sentences of context."
+    },
+    {
+     "name": "Task",
+     "text": "What you were responsible for."
+    },
+    {
+     "name": "Action",
+     "text": "What you did, step by step. Say “I”."
+    },
+    {
+     "name": "Result",
+     "text": "What changed, with a number if you have one."
+    }
+   ],
+   "example": [
+    "“Members were missing holds (situation). I owned notices (task). I read 30 complaints and trialled texts (action). Missed pickups fell by a third (result).”"
+   ],
+   "skills": [
+    {
+     "id": "int.story_structure",
+     "name": "Answer structure",
+     "weak": "“So there was this project, and lots happened…”",
+     "strong": "“The problem was missed holds. My job was notices. Here is what I did, and what changed.”"
+    },
+    {
+     "id": "int.specifics",
+     "name": "Concrete specifics",
+     "weak": "“We improved things a lot.”",
+     "strong": "“I cut the notice delay from a day to ten minutes, and missed pickups fell from 300 to 200.”"
+    }
+   ],
+   "watch": "Do not spend most of the answer on the situation. The action is what is judged."
+  },
+  {
+   "id": "product-answer",
+   "title": "Structuring a product answer",
+   "area": "Critique, stakeholders, interviews",
+   "practise": "mock",
+   "minutes": 1,
+   "tagline": "User and problem first, then options, then a choice.",
+   "steps": [
+    {
+     "name": "Clarify",
+     "text": "Check the goal and any limits."
+    },
+    {
+     "name": "Choose a user",
+     "text": "Say who you are designing for."
+    },
+    {
+     "name": "Name their problem",
+     "text": "The need you will work on."
+    },
+    {
+     "name": "Compare options",
+     "text": "Two or three, with their trade-offs."
+    },
+    {
+     "name": "Pick one",
+     "text": "Say why, and how you would measure it."
+    }
+   ],
+   "example": [
+    "“Improve a library app.” Start with parents who visit weekly, not with a feature list."
+   ],
+   "skills": [
+    {
+     "id": "int.product_sense",
+     "name": "Product sense",
+     "weak": "“I’d add a chatbot.”",
+     "strong": "“For busy parents the trouble is timing. I compared reminders and lockers, and would start with reminders.”"
+    }
+   ],
+   "watch": "Jumping to a feature skips the part being assessed.",
+   "source": "Lewis C. Lin’s CIRCLES method is one version, from Decode and Conquer."
+  },
+  {
+   "id": "follow-ups",
+   "title": "Handling follow-ups",
+   "area": "Critique, stakeholders, interviews",
+   "practise": "mock",
+   "minutes": 1,
+   "tagline": "A follow-up is a new question. Answer that one.",
+   "steps": [
+    {
+     "name": "Answer directly",
+     "text": "Give the answer in your first sentence."
+    },
+    {
+     "name": "Update or defend",
+     "text": "Change your view with a reason, or hold it with evidence."
+    },
+    {
+     "name": "Stop",
+     "text": "Let the interviewer ask the next one."
+    }
+   ],
+   "example": [
+    "“What if members don’t read texts?”",
+    "“Then reminders fail for them. I’d check read rates in the first week and offer app alerts too.”"
+   ],
+   "skills": [
+    {
+     "id": "int.holding_under_pushback",
+     "name": "Handling follow-ups",
+     "weak": "“As I said, texts work.”",
+     "strong": "“Good point. I had assumed they read them. I would check that before rolling out.”"
+    }
+   ],
+   "watch": "Dropping your view the moment you are questioned reads as not having one."
+  }
+ ],
+ "glossary": [
+  {
+   "name": "A/B test",
+   "definition": "Show two versions to random groups and compare the results.",
+   "lesson": "ab-test"
+  },
+  {
+   "name": "AARRR (pirate metrics)",
+   "definition": "Acquisition, activation, retention, referral, revenue: stages of growth to measure."
+  },
+  {
+   "name": "Assumption mapping",
+   "definition": "Sort assumptions by importance and uncertainty, then test the risky ones first.",
+   "lesson": "assumptions"
+  },
+  {
+   "name": "CIRCLES",
+   "definition": "Lewis C. Lin’s steps for answering product design interview questions.",
+   "lesson": "product-answer"
+  },
+  {
+   "name": "Five whys",
+   "definition": "Keep asking why until you reach a cause you can act on.",
+   "lesson": "follow-up"
+  },
+  {
+   "name": "Guardrail metric",
+   "definition": "A number that must not get worse while you improve another.",
+   "lesson": "guardrail"
+  },
+  {
+   "name": "HEART",
+   "definition": "Google’s happiness, engagement, adoption, retention and task success."
+  },
+  {
+   "name": "Jobs to be done",
+   "definition": "Look at the progress a person wants to make, not only the features they ask for.",
+   "lesson": "problem-first"
+  },
+  {
+   "name": "Kano model",
+   "definition": "Sorts features into basic expectations, performance features and delighters."
+  },
+  {
+   "name": "Kill criteria",
+   "definition": "Results agreed in advance that mean you stop.",
+   "lesson": "failure"
+  },
+  {
+   "name": "MoSCoW",
+   "definition": "Sort work into must, should, could and won’t have.",
+   "lesson": "non-goals"
+  },
+  {
+   "name": "North-star metric",
+   "definition": "The one measure of value to users that a team steers by.",
+   "lesson": "north-star"
+  },
+  {
+   "name": "Opportunity solution tree",
+   "definition": "Teresa Torres’s map from a desired outcome to customer opportunities, solutions and tests."
+  },
+  {
+   "name": "Pyramid principle",
+   "definition": "Barbara Minto’s rule: give the answer first, then the support.",
+   "lesson": "recommendation"
+  },
+  {
+   "name": "RICE",
+   "definition": "Reach × impact × confidence ÷ effort.",
+   "lesson": "rice"
+  },
+  {
+   "name": "SMART goals",
+   "definition": "Goals that are specific, measurable, achievable, relevant and time-bound.",
+   "lesson": "success-measure"
+  },
+  {
+   "name": "STAR",
+   "definition": "Situation, task, action, result: a shape for interview stories.",
+   "lesson": "star"
+  },
+  {
+   "name": "The Mom Test",
+   "definition": "Rob Fitzpatrick’s advice: ask about past behaviour, not opinions of your idea.",
+   "lesson": "past-behaviour"
+  }
+ ]
+}

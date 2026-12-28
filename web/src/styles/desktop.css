@@ -67,4 +67,9 @@
   .cmpcols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
   .reportwrap { align-items: center; }
   .reportsheet { max-width: 520px; border-radius: 20px; padding: 24px; }
+  /* Lessons: the list beside the lesson, and a lesson over feedback as a side panel */
+  .library { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 28px; align-items: start; }
+  .glossary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lessonpanel { width: 520px; padding: 24px 32px; }
+  .lesson h1 { font-size: 30px; }
 }

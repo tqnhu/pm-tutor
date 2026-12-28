@@ -12,6 +12,9 @@ import Sidebar from "./layout/desktop/Sidebar";
 import TabBar from "./layout/phone/TabBar";
 import AccountMenu from "./components/AccountMenu";
 import Progress from "./screens/Progress";
+import Lessons from "./screens/Lessons";
+import { PractiseContext } from "./lessons/LessonBody";
+import type { Lesson } from "./lessons";
 import { getGoal, getProgress, LEARNER, setLearner, submitSample, type PracticeKind, type Result } from "./api";
 import Feedback from "./screens/Feedback";
 import type { CaseRequest } from "./components/CaseDaySheet";
@@ -20,7 +23,9 @@ import { authEnabled, signInWithGoogle, signOutNow, watchSession, type Session }
 import { Bar, Label, Logo } from "./components/ui";
 import { CoachProvider } from "./coach/Coach";
 
-const TABS = ["Today", "Practice", "Interview prep", "Progress", "History"] as const;
+const TABS = ["Today", "Practice", "Lessons", "Interview prep", "Progress", "History"] as const;
+/** The tab bar has no room for Lessons: on a phone it opens from the foot of Practice, and Practice stays marked. */
+const PHONE_TABS = TABS.filter((t) => t !== "Lessons");
 type Tab = (typeof TABS)[number];
 
 export default function App() {
@@ -79,6 +84,7 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
   const [kind, setKind] = useState<PracticeKind | null>(null); // null shows the list of case types
   const [request, setRequest] = useState<CaseRequest>(); // how to start a case opened from the plan
   const [pushRun, setPushRun] = useState(0); // bumping it starts a fresh pushback exercise
+  const [lessonRun, setLessonRun] = useState(0); // bumping it reopens the exercise a lesson sends you to
   const [week, setWeek] = useState<number | null>(null);
   const [askGoal, setAskGoal] = useState(false);
   const [review, setReview] = useState(false); // the weekly and monthly review, opened from Today
@@ -107,6 +113,13 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
   useEffect(() => { if (sample) gradeSample(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const leaveSample = (t: Tab) => { keepSample(""); setSample(""); setSampleResult(null); setTab(t); };
 
+  /** From a lesson to its exercise, even when that screen is already showing the feedback the lesson opened over. */
+  const practise = (k: Lesson["practise"]) => {
+    setLessonRun((n) => n + 1);
+    if (k === "mock") { go("Interview prep"); return; }
+    setFinished(false); setKind(k); go("Practice");
+  };
+
   if (sample) return <>
     {desktop && <header className="topbar"><Logo /></header>}
     <main className="app">
@@ -126,21 +139,22 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
       <GoalForm onSaved={() => { setAskGoal(false); setTab("Interview prep"); }} onSkip={() => { try { localStorage.setItem(skipKey, "1"); } catch { /* storage unavailable */ } setAskGoal(false); }} />
     </section></main></>;
 
-  return <div className="shell">
+  return <PractiseContext.Provider value={practise}><div className="shell">
     {desktop && <Sidebar tabs={TABS} tab={tab} kind={kind} go={go} openKind={(k) => { setRequest(undefined); setKind(k); }} account={<AccountMenu name={name} week={week} out={out} className="side" />} />}
     <main className="app">
       {!desktop && <AccountMenu name={name} week={week} out={out} className="top" />}
       {tab === "Today" && !review && <Today go={{ practice: (k) => { setKind(k); go("Practice"); }, interview: () => go("Interview prep"), progress: () => go("Progress"), review: () => setReview(true) }} />}
       {tab === "Today" && review && <Review onBack={() => setReview(false)}
         onPractise={(s) => { if (s.kind === "mock") go("Interview prep"); else { setKind(s.kind); go("Practice"); } }} />}
-      {tab === "Practice" && !kind && <PracticeHome onPick={(k) => { setRequest(undefined); setKind(k); }} />}
+      {tab === "Practice" && !kind && <PracticeHome onPick={(k) => { setRequest(undefined); setKind(k); }} onLessons={() => { go("Lessons"); window.scrollTo?.(0, 0); }} />}
+      {tab === "Lessons" && <Lessons onBack={() => go("Practice")} />}
       {tab === "Practice" && kind && <>
         {!desktop && <button className="link back" onClick={leavePractice}>&larr; Practice</button>}
         {kind === "pushback"
-          ? <Mock key={`push${pushRun}`} kind="pushback" request={request} onExit={exitPractice} onAgain={() => { setRequest(undefined); setPushRun((n) => n + 1); refresh(); }} />
-          : <Practice key={kind} kind={kind} request={request} goList={leavePractice} goHistory={() => go("History")} onResult={(shown) => { setFinished(shown); if (shown) refresh(); }} />}
+          ? <Mock key={`push${pushRun}.${lessonRun}`} kind="pushback" request={request} onExit={exitPractice} onAgain={() => { setRequest(undefined); setPushRun((n) => n + 1); refresh(); }} />
+          : <Practice key={`${kind}.${lessonRun}`} kind={kind} request={request} goList={leavePractice} goHistory={() => go("History")} onResult={(shown) => { setFinished(shown); if (shown) refresh(); }} />}
       </>}
-      {tab === "Interview prep" && <Interview onChange={refresh} onPractise={(k, how) => { go("Practice"); setRequest(how); setFinished(false); setPushRun((n) => n + 1); setKind(k); }} />}
+      {tab === "Interview prep" && <Interview key={lessonRun} onChange={refresh} onPractise={(k, how) => { go("Practice"); setRequest(how); setFinished(false); setPushRun((n) => n + 1); setKind(k); }} />}
       {tab === "Progress" && <Progress goInterview={() => go("Interview prep")} />}
       {tab === "History" && <History onRetake={(c) => { setKind(c.type); go("Practice"); }} onNew={(k) => { setKind(k as PracticeKind); go("Practice"); }} />}
     </main>
@@ -151,6 +165,6 @@ function Signed({ name, out }: { name: string; out: (() => Promise<void>) | null
         <div className="leaveacts"><button className="btn2" onClick={() => { setLeaving(false); exitPractice(); }}>Leave</button><button className="btn" autoFocus onClick={() => setLeaving(false)}>Keep writing</button></div>
         {kind === "pushback" && <button className="link" onClick={() => { discardPushback(); setLeaving(false); setKind(null); }}>Quit and discard this exercise</button>}
       </div></div>}
-    {!desktop && <TabBar tabs={TABS} tab={tab} go={go} />}
-  </div>;
+    {!desktop && <TabBar tabs={PHONE_TABS} tab={tab === "Lessons" ? "Practice" : tab} go={go} />}
+  </div></PractiseContext.Provider>;
 }
