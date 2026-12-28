@@ -63,4 +63,10 @@
     .day .dl { font-size: 12px; }
     .day .dn, .day .dnote, .day .dstart { font-size: 11px; }
   }
+  /* Smaller type on desktop: the screen is wider and nearer, so text and controls can be a step down from the phone. */
+  body { font-size: 14px; }
+  body h1 { font-size: 32px; }
+  body h2 { font-size: 20px; }
+  body .aside { font-size: 14px; }
+  body .btn, body .btn2, body .chip, body .seg button, body .backrow, body .link { font-size: 15px; }
 }
