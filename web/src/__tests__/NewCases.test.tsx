@@ -205,7 +205,7 @@ describe("Practice list tags", () => {
     const { default: PracticeHome } = await import("../screens/PracticeHome");
     stubApi({ "GET /learners/me/today": { pick: null, due: [{ kind: "prioritization" }], has_goal: true } });
     localStorage.setItem("pm-tutor.practice.me.strategy", JSON.stringify({ case: { id: "c", type: "strategy", public: {} }, picks: [], why: "", startedAt: 1, elapsed: 370, chat: [], left: 5, summarising: false }));
-    render(<PracticeHome onPick={() => {}} />);
+    render(<PracticeHome onLessons={() => {}} onPick={() => {}} />);
     expect(await screen.findByText(/6:10/)).toBeTruthy();
     expect(await screen.findByText("Due")).toBeTruthy();
   });

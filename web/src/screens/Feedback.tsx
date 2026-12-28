@@ -2,6 +2,8 @@ import { useState } from "react";
 import Compare, { CompareEntry, COMPARABLE } from "./Compare";
 import FeedbackFooter from "./FeedbackFooter";
 import ReportLink from "../components/Report";
+import LessonLink from "../lessons/LessonLink";
+import { WEAK_SCORE } from "../lessons";
 import useIsDesktop from "../layout/useIsDesktop";
 import FeedbackDesktop from "../layout/desktop/Feedback";
 import FeedbackPhone from "../layout/phone/Feedback";
@@ -71,7 +73,7 @@ export default function Feedback({ result, items, metrics, time, answer, onNext,
                     {list("Ways to fix it", k.fix_ideas)}</>
                 : <>{k.decision && <ExperimentKey k={k} metrics={metrics ?? []} />}{list("What a strong answer contains", k.strong_points)}{list("Common weak answers", k.pitfalls)}</>}
         </section>,
-    footer: <FeedbackFooter unit="case" weakest={weakest?.name} onAgain={onNext} onBack={onDone}
+    footer: <FeedbackFooter unit="case" weakest={weakest} onAgain={onNext} onBack={onDone}
       report={result.grade_id && <ReportLink at={{ grade_id: result.grade_id }} targets={["feedback", "case"]} label="Report a problem with this" />} />,
   };
   if (comparing && gradeId) return <Compare gradeId={gradeId} backLabel="Feedback" onBack={() => setComparing(false)}
@@ -83,12 +85,13 @@ export default function Feedback({ result, items, metrics, time, answer, onNext,
           <p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p>
           <q>{s.quote}</q>
           {!again && <Bar pct={s.after} />}
+          {s.score <= WEAK_SCORE && <LessonLink skill={s.skill} />}
           {rev ? null : result.retake
             ? <div className="mastery"><span>Last try {result.retake.previous[s.skill] ?? "–"}</span></div>
             : <div className="mastery"><span>{s.first ? "First graded answer" : `Mastery ${s.before}%`}</span><span aria-hidden="true">&rarr;</span><b>{s.after}%</b><span style={{ flex: 1 }} /><span className="aside" style={{ margin: 0, fontSize: 14 }}>Next review in {s.next_review_in_days} day{s.next_review_in_days === 1 ? "" : "s"}</span></div>}
         </section>)} />;
   return <FeedbackPhone {...slots} summary={<section className="scoreover" aria-label="Your scores"><Label>Your scores</Label>
           {result.scores.map((s, i) => <details key={s.skill} className="srow"><summary><div className="top"><span className="serif"><Num n={i + 1} /> {s.name}</span><span style={{ display: "flex", gap: 10, alignItems: "baseline" }}>{delta(s)}<b className="serif" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></b></span></div>{!again && <Bar pct={s.after} />}</summary>
-            <div className="sbody stack" style={{ gap: 8 }}><p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p><q>{s.quote}</q>{mastery(s)}</div></details>)}
+            <div className="sbody stack" style={{ gap: 8 }}><p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</p><q>{s.quote}</q>{mastery(s)}{s.score <= WEAK_SCORE && <LessonLink skill={s.skill} />}</div></details>)}
         </section>} />;
 }

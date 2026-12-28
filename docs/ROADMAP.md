@@ -1,14 +1,14 @@
 # Roadmap
 
-PM Tutor, as of 28 December 2026. The same 53 items, grouped two ways: by what a learner can do, and by technical area. Upcoming items have a rank; rank 1 is next. There are no dates, because none were agreed.
+PM Tutor, as of 28 December 2026. The same 54 items, grouped two ways: by what a learner can do, and by technical area. Upcoming items have a rank; rank 1 is next. There are no dates, because none were agreed.
 
 > **Why this order.** The real-model trial comes first, because every new case type is tested only against a scripted model and nothing after it is worth building on prompts nobody has read.
 
 ## At a glance
 
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜⬜⬜
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜⬜⬜
 
-🟩 **Built** 39  ·  🟨 **Next** 5  ·  ⬜ **Later** 9  ·  each square is one item
+🟩 **Built** 40  ·  🟨 **Next** 5  ·  ⬜ **Later** 9  ·  each square is one item
 
 ## Upcoming, in priority order
 
@@ -79,7 +79,7 @@ What the learner does, sees and keeps.
 | --- | --- | --- | ---: |
 | 🟩 **BUILT** | **Coach dock** | A collapsible coach beside cases, feedback and the interview plan: a nudge, then an explanation; locked until graded conversations are scored; 20 messages a day |  |
 | 🟩 **BUILT** | **Quote-backed grading** | Every score quotes the learner's own words |  |
-| 🟩 **BUILT** | **Automated tests** | 171 backend and 190 web, run against a scripted model; plus an evaluation set for the grader and verifier (not yet run on the real model) |  |
+| 🟩 **BUILT** | **Automated tests** | 240 backend and 221 web, run against a scripted model; plus an evaluation set for the grader and verifier (not yet run on the real model) |  |
 | 🟩 **BUILT** | **Newest-first grade reads** | Grades are listed newest first with a limit, so History and Progress stay fast as practice history grows |  |
 | 🟩 **BUILT** | **Web tests in CI** | CI now runs the backend tests, the web tests and the web build on every push |  |
 | 🟩 **BUILT** | **Test Firestore chat save and restore** | Passes on the Firestore emulator, with the other store tests |  |
@@ -110,10 +110,11 @@ What the learner does, sees and keeps.
 
 *What the tutor can teach from*
 
-⬜⬜  **0 of 2 built**
+🟩⬜⬜  **1 of 3 built**
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
+| 🟩 **BUILT** | **Lessons and glossary** | 21 short hand-written lessons covering all 30 skills, linked from scores of 3 or less, and an A–Z of frameworks. Fixed text: no model calls, and no case or answer key goes into it |  |
 | ⬜ **LATER** | **Question bank and exam mode** | Timed sessions, a syllabus-based skill map | 10 |
 | ⬜ **LATER** | **Course uploads** | Cloud Storage and Vertex AI Search, so the tutor can teach from your own material | 11 |
 
@@ -175,7 +176,7 @@ What it runs on and how it is checked.
 
 *The React app and its screens*
 
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜  **12 of 13 built**
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜  **13 of 14 built**
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
@@ -191,6 +192,7 @@ What it runs on and how it is checked.
 | 🟩 **BUILT** | **Weekly and monthly review** | What improved, what slipped, what is due, and a month view with streaks and case types |  |
 | 🟩 **BUILT** | **Practice from a job ad** | Paste an ad and check the skills and topics found in it. The plan adds cases for those skills, mocks are written around the topics, and a case can be written for the job or taken ready-made |  |
 | 🟩 **BUILT** | **Report a problem** | A quiet link under the main action on case, feedback, model answer, History, mock and pushback screens |  |
+| 🟩 **BUILT** | **Lessons screen** | From the foot of Practice on a phone and the sidebar on desktop; a lesson opened from feedback sits over it |  |
 | ⬜ **LATER** | **Private notes and hints** | A notes box on cases, and hints that cost points | 7 |
 
 ### Data and storage
@@ -237,7 +239,7 @@ What it runs on and how it is checked.
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
-| 🟩 **BUILT** | **Automated tests** | 171 backend and 190 web, run against a scripted model; plus an evaluation set for the grader and verifier (not yet run on the real model) |  |
+| 🟩 **BUILT** | **Automated tests** | 240 backend and 221 web, run against a scripted model; plus an evaluation set for the grader and verifier (not yet run on the real model) |  |
 | 🟩 **BUILT** | **Web tests in CI** | CI now runs the backend tests, the web tests and the web build on every push |  |
 | 🟩 **BUILT** | **Test Firestore chat save and restore** | Passes on the Firestore emulator, with the other store tests |  |
 | ⬜ **LATER** | **Vertex AI evaluation** | Test the grader and verifier prompts | 9 |
