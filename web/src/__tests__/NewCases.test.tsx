@@ -2,7 +2,6 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Practice from "../screens/Practice";
-import Feedback from "../screens/Feedback";
 import Mock, { MockFeedback } from "../screens/Mock";
 import { boxedAnswer, boxesReady, PRD_FIELDS } from "../screens/Written";
 import { fail, stubApi } from "../test-utils";

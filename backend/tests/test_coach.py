@@ -4,7 +4,6 @@ import json
 from fastapi.testclient import TestClient
 
 from pm_tutor.api import create_app
-from pm_tutor.skills import RUBRICS
 from pm_tutor.store import MemoryStore
 from tests.fake_llm import NUMBERS_OK, FakeLLM, text
 from tests.test_new_cases import CASES, MY, OK, PUSH, grade

@@ -2,7 +2,7 @@
 import json
 
 from pm_tutor.skills import RUBRICS
-from tests.fake_llm import NUMBERS_OK, FakeLLM, text
+from tests.fake_llm import text
 from tests.test_retake import MY, env, first_case, grade, history, mastery, retake  # noqa: F401  (env is a fixture)
 
 STRONG = "I would ship a lighter plan and leave the free tier alone, then watch churn for one quarter."

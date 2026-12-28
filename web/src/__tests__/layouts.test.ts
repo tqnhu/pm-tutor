@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment -- node types are only present through a dependency
 // @ts-ignore -- node's fs: vitest runs in node, and the app's tsconfig has no node types
 import { readFileSync } from "node:fs";
 import { DESKTOP } from "../layout/useIsDesktop";

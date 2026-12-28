@@ -420,7 +420,7 @@ def create_app(store=None, llm_factory=None, verifier=None, queue=None) -> FastA
         gains = sorted(({"skill": sk, "name": _cap(SKILLS[sk].split(": ", 1)[1]), "cases": len(v),
                          "first": round(sum(v) / len(v), 1), "latest": round(sum(latest[sk]) / len(latest[sk]), 1),
                          "delta": round(sum(latest[sk]) / len(latest[sk]) - sum(v) / len(v), 1)}
-                        for sk, v in first.items() if sk in SKILLS and sk in latest), key=lambda g: -g["delta"])
+                        for sk, v in first.items() if sk in SKILLS and sk in latest), key=lambda g: -g["delta"])  # type: ignore[operator]
         for r in graded:
             if r["mock_kind"]:
                 mocks[r["mock_kind"]] = mocks.get(r["mock_kind"], 0) + 1

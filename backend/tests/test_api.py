@@ -58,7 +58,6 @@ def test_chat_returns_reply():
 # ---- practice -------------------------------------------------------------
 import json
 
-from tests.fake_llm import FakeLLM, text
 
 CASE = {"title": "Q3 roadmap squeeze", "context": "Mid-size B2B SaaS, one squad, six weeks.",
         "items": [{"id": i, "name": f"Item {i}", "detail": f"Evidence for {i}."} for i in "abcdef"],

@@ -226,7 +226,7 @@ def test_grade_can_only_be_applied_once_and_bad_args_are_errors():
 def test_pick_next_activity_prefers_due_weakest_skill():
     store = MemoryStore()
     learner = store.get_learner("me")
-    for k, v in learner["skills"].items():
+    for v in learner["skills"].values():
         v["mastery"] = 0.8
     learner["skills"]["disc.follow_up"]["mastery"] = 0.2
     store.save_learner("me", learner)

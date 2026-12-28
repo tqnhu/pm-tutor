@@ -62,7 +62,7 @@ def clean_brief(raw) -> dict | None:
     if not isinstance(raw, dict):
         return None
     areas, seen = [], set()
-    for a in raw.get("areas") if isinstance(raw.get("areas"), list) else []:
+    for a in raw.get("areas") if isinstance(raw.get("areas"), list) else []:  # type: ignore[union-attr]
         if isinstance(a, dict) and isinstance(a.get("id"), str) and a["id"] in AREAS and a["id"] not in seen:
             seen.add(a["id"])
             areas.append({"id": a["id"], "quote": _text(a.get("quote"), 200)})
@@ -70,7 +70,7 @@ def clean_brief(raw) -> dict | None:
         return None
     topics = raw.get("topics") if isinstance(raw.get("topics"), list) else []
     return {"title": _text(raw.get("title"), 80), "areas": areas[:MAX_AREAS],
-            "topics": [t for t in (_text(t, 40) for t in topics) if t][:MAX_TOPICS]}
+            "topics": [t for t in (_text(t, 40) for t in topics) if t][:MAX_TOPICS]}  # type: ignore[union-attr]
 
 
 def note_for(brief: dict | None) -> str:
@@ -99,7 +99,7 @@ def read_ad(llm, store, lid: str, text: str) -> dict:
     named = lambda s: bool(company) and company in s.lower()
     areas = raw.get("areas") if isinstance(raw.get("areas"), list) else []
     # a quote that is not in the ad means the area was guessed, so the area is dropped
-    kept = [a for a in areas if isinstance(a, dict) and (q := _text(a.get("quote"), 200)) and q.lower() in ad]
+    kept = [a for a in areas if isinstance(a, dict) and (q := _text(a.get("quote"), 200)) and q.lower() in ad]  # type: ignore[union-attr]
     brief = clean_brief({**raw, "areas": kept})
     if not brief:
         raise JobAdError(422, "No product skills found. Check you pasted the duties and requirements.")

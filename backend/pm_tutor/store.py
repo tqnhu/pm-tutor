@@ -14,7 +14,6 @@ import json
 import random
 import threading
 import time
-import urllib.request
 import uuid
 from collections import defaultdict
 from datetime import datetime, timezone

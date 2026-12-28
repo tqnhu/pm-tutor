@@ -90,7 +90,8 @@ def weakest(rows: list[dict], n: int = 3) -> list[dict]:
 
 def _items(raw, minutes) -> list[dict]:
     """Known exercises only, no repeats, at most three, and no more than the time given (the first is always kept)."""
-    out, total = [], 0
+    out: list = []
+    total = 0
     limit = minutes if type(minutes) is int and minutes > 0 else None
     for it in raw if isinstance(raw, list) else []:
         kind = it.get("kind") if isinstance(it, dict) else None
