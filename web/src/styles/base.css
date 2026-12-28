@@ -487,3 +487,11 @@ div.monthgrid { margin-bottom: 8px; font: 700 13px var(--font-serif); color: var
 .tutoritem b { font-size: 18px; }
 .tutorskill { display: flex; justify-content: space-between; gap: 12px; align-items: center; min-height: var(--control-touch-min); padding: 0; background: none; border: 0; color: var(--color-ink); font-family: var(--font-serif); font-size: 16px; text-align: left; cursor: pointer; }
 .sessioncard { border-color: var(--color-green); border-width: 1.5px; }
+
+/* More readable type: Georgia stays for headings, numbers and the logo. Text people read, and controls they tap, are Inter. */
+body .aside, body .score q, body .quote, body .day.rest .dl, body .answerfold .qtext, body .startnote, body .askq, body .sumhint, body .dot { font-family: var(--font-sans); font-style: normal; }
+body .aside { font-size: 16px; line-height: 1.5; }
+body .quote, body .score q { font-size: 15px; }
+body .btn, body .btn2, body .link, body .chip, body .seg button, body .dayb, body .backrow, body .decide button, body .kindopt b, body .day .dl, body .day .dstart, body .tutorskill, body .coach-fab, body .acctout, body .rvnav button, body .tab, body .topnav button, body .t3act { font-family: var(--font-sans); }
+body .btn, body .btn2, body .backrow, body .chip, body .seg button, body .tab { font-weight: 600; }
+body .startbar .btn, body .startbar .askcoach, body .nextbar .btn, body .nextbar .btn2 { font-family: var(--font-sans); font-size: 16px; padding-left: 14px; padding-right: 14px; white-space: nowrap; }
