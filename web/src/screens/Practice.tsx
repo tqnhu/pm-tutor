@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Case, Kind, LEARNER, newCase, Result, reviseCase, submitAnswer } from "../api";
 import { Bar, Doodle, Label, TaskCard, Tips, Title } from "../components/ui";
+import ReportLink from "../components/Report";
 import Timer from "../components/Timer";
 import { suggestedFor, useClock } from "../timer";
 import Discovery from "./Discovery";
@@ -11,7 +12,7 @@ import useIsDesktop from "../layout/useIsDesktop";
 import type { CaseRequest } from "../components/CaseDaySheet";
 import CaseDesktop from "../layout/desktop/Case";
 import CasePhone from "../layout/phone/Case";
-import { pull, readLocal, Synced, useSync, push, writeLocal, type Note } from "../sync";
+import { discard, pull, readLocal, Synced, useSync, push, writeLocal, type Note } from "../sync";
 
 export type Saved = { case: Case; picks: string[]; why: string; parts?: string[]; startedAt: number; elapsed?: number; paused?: boolean; auto?: boolean; chat: { q: string; a: string }[]; left: number; summarising: boolean } & Synced;
 const SYNCED = ["picks", "why", "parts", "summarising", "startedAt", "elapsed", "paused", "auto"];
@@ -148,6 +149,11 @@ export default function Practice({ goList, goHistory, kind, onResult, request }:
       : <button className="btn" onClick={start}>Try again</button>}</>;
 
   const { picks, why } = state;
+  // After reporting a fresh case: drop it and its draft, and start another of the same sort. Not for a retake or revision.
+  const another = state.case.retake || revision ? undefined : () => {
+    const how = state.case.public.for_job ? { personal: true } : undefined;
+    discard(kind); setState(null); void begin(how);
+  };
   const items = state.case.public.items ?? [];
   const name = (id: string) => items.find((i) => i.id === id)?.name ?? id;
   const toggle = (id: string) => {
@@ -181,7 +187,7 @@ export default function Practice({ goList, goHistory, kind, onResult, request }:
       paused={timer.paused} auto={timer.auto} stopped={timer.stopped} off={timer.off} onToggle={timer.toggle} onOff={timer.setOff} />}</>;
   if (state.case.type === "interview") return <>
     {timerRow}
-    <Discovery state={state} update={update} busy={busy === "submit"} err={err} setErr={setErr} send={send} refresh={() => pull(kind).then(adopt, () => {})} /></>;
+    <Discovery state={state} update={update} busy={busy === "submit"} err={err} setErr={setErr} send={send} refresh={() => pull(kind).then(adopt, () => {})} onAnother={another} /></>;
 
   if (state.case.type !== "prioritization") {
     const t: WrittenKind = state.case.type, parts = state.parts ?? [], boxes = BOXES[t];
@@ -190,7 +196,7 @@ export default function Practice({ goList, goHistory, kind, onResult, request }:
       <Written kind={t} c={state.case} pick={picks[0]} setPick={(id) => update({ picks: [id] })} text={why} parts={parts} busy={busy === "submit"} err={err}
         setText={(v) => update({ why: v })}
         setPart={(i, v) => update({ parts: (boxes ?? []).map((_, j) => (j === i ? v : parts[j] ?? "")) })}
-        submit={() => send(boxes ? answerOf(state) : why.trim())} />
+        submit={() => send(boxes ? answerOf(state) : why.trim())} onAnother={another} />
     </>;
   }
 
@@ -240,6 +246,7 @@ export default function Practice({ goList, goHistory, kind, onResult, request }:
               <button className="btn" aria-describedby={ready ? undefined : "why-not"} disabled={!ready || busy === "submit"} onClick={submit}>{busy === "submit" ? "Grading…" : revision ? "Submit revision" : "Submit answer"}</button>
             </div>
           </div>
+          <ReportLink at={{ scenario_id: state.case.scenario_id }} targets={["case"]} label="Report this case" forJob={state.case.public.for_job} onAnother={another} />
         </section>;
   return <>
     {timerRow}

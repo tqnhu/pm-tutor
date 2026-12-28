@@ -54,7 +54,7 @@ def note(variety: dict | None) -> str:
 def variety_for(store, kind: str, rng=random) -> dict:
     """A random setting plus the titles already pooled for this kind. Never raises: a store problem just means no list."""
     try:
-        avoid = store.pool_titles(kind, limit=30)
+        avoid = store.pool_titles(kind, limit=30, include_retired=True)
     except Exception:
         avoid = []
     return {"setting": pick_setting(rng), "avoid": avoid}

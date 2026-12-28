@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Attempt, Case, getHistory, HistoryItem, Kind, retakeCase } from "../api";
 import { Label } from "../components/ui";
+import ReportLink from "../components/Report";
 import Compare, { COMPARABLE } from "./Compare";
 import SkillSummary from "../components/SkillSummary";
 import { plateaued } from "../lib";
@@ -95,6 +96,7 @@ function CaseRow({ h, open, onToggle, onRetake, onNew, onCompare, busy, confirm,
         <span style={{ fontSize: 15, color: "var(--color-warm-ink)" }}>{s.reason}</span><q className="quote">{s.quote}</q></div>)}
       {COMPARABLE.includes(h.type) && <button type="button" className="btn2" onClick={() => onCompare(shown.id)}>{shown.compared ? "See the model answer" : "Compare with a model answer"}</button>}
       {compacted && <p className="aside" style={{ margin: 0, fontSize: 14 }}>Feedback and quotes are kept for your first attempt and your latest {full.length - 1}. Attempts in between keep their scores only.</p>}
+      <div className="histreport"><ReportLink key={shown.id} at={{ grade_id: shown.id }} targets={shown.type === "mock_interview" || shown.type === "pushback" ? ["conversation"] : ["feedback", "case"]} label="Report a problem with this" /></div>
     </div>}
   </li>;
 }

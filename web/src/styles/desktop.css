@@ -65,4 +65,6 @@
     .day .dn, .day .dnote, .day .dad, .day .dstart { font-size: 11px; }
   }
   .cmpcols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+  .reportwrap { align-items: center; }
+  .reportsheet { max-width: 520px; border-radius: 20px; padding: 24px; }
 }

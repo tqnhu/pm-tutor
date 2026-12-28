@@ -176,3 +176,25 @@ describe("An interview question refused because another device asked first", () 
     expect((screen.getByPlaceholderText("One question at a time.") as HTMLTextAreaElement).value).toBe("What happens at month end?");
   });
 });
+
+describe("Practice: reporting a case", () => {
+  beforeEach(() => { localStorage.clear(); vi.useRealTimers(); });
+
+  it("drops the reported case and its draft and writes another", async () => {
+    const calls = stubApi({
+      "POST /reports": { reason: "contradiction", note: "", pulled: true, already: false },
+      "DELETE /work": {},
+      "POST /practice/case": { ...kase, scenario_id: "s2", public: { ...kase.public, title: "A different backlog" } },
+    });
+    seed({ why: "half an answer" });
+    open();
+    await userEvent.click(screen.getByRole("button", { name: "Report this case" }));
+    await userEvent.click(screen.getByRole("button", { name: "Facts or numbers contradict" }));
+    await userEvent.click(screen.getByRole("button", { name: "Send report" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Get another case" }));
+    expect(await screen.findByText("A different backlog")).toBeTruthy();
+    expect(screen.queryByDisplayValue("half an answer")).toBeNull();
+    expect(calls.some((c) => c.method === "DELETE" && c.path.includes("sid=s1"))).toBe(true);
+    expect(screen.getByRole("button", { name: "Report this case" })).toBeTruthy(); // nothing reported on the new one
+  });
+});

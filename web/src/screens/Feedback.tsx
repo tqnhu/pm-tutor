@@ -1,6 +1,7 @@
 import { useState } from "react";
 import Compare, { CompareEntry, COMPARABLE } from "./Compare";
 import FeedbackFooter from "./FeedbackFooter";
+import ReportLink from "../components/Report";
 import useIsDesktop from "../layout/useIsDesktop";
 import FeedbackDesktop from "../layout/desktop/Feedback";
 import FeedbackPhone from "../layout/phone/Feedback";
@@ -70,7 +71,8 @@ export default function Feedback({ result, items, metrics, time, answer, onNext,
                     {list("Ways to fix it", k.fix_ideas)}</>
                 : <>{k.decision && <ExperimentKey k={k} metrics={metrics ?? []} />}{list("What a strong answer contains", k.strong_points)}{list("Common weak answers", k.pitfalls)}</>}
         </section>,
-    footer: <FeedbackFooter unit="case" weakest={weakest?.name} onAgain={onNext} onBack={onDone} />,
+    footer: <FeedbackFooter unit="case" weakest={weakest?.name} onAgain={onNext} onBack={onDone}
+      report={result.grade_id && <ReportLink at={{ grade_id: result.grade_id }} targets={["feedback", "case"]} label="Report a problem with this" />} />,
   };
   if (comparing && gradeId) return <Compare gradeId={gradeId} backLabel="Feedback" onBack={() => setComparing(false)}
     actions={<>{onRevise && result.type !== "interview" && <button type="button" className="btn2" disabled={revising} onClick={onRevise}>Revise</button>}

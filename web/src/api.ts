@@ -121,7 +121,7 @@ export const MOCK_KINDS: { id: MockKind; label: string }[] = [
   { id: "metrics", label: "Metrics" }, { id: "strategy", label: "Strategy" }];
 export type MockStart = { version?: number; scenario_id: string; public: { kind: MockKind; role: string; level: string; setting: string; opening_question: string }; answers_left: number };
 export type MockStep = { done: boolean; interviewer: string; answers_left: number };
-export type MockResult = { kind: MockKind | "pushback"; feedback: string; transcript: { q: string; a: string }[]; scores: Score[] };
+export type MockResult = { grade_id?: string; kind: MockKind | "pushback"; feedback: string; transcript: { q: string; a: string }[]; scores: Score[] };
 export const startMock = (kind: MockKind) => post<MockStart>(`/api/learners/${LEARNER}/mock?kind=${kind}`);
 export const mockAnswer = (sid: string, answer: string, turn: number) => post<MockStep>(`/api/learners/${LEARNER}/mock/${sid}/answer`, { answer, turn });
 export const finishMock = (sid: string) => post<MockResult>(`/api/learners/${LEARNER}/mock/${sid}/finish`);
@@ -153,3 +153,11 @@ export async function saveWork(slot: string, body: { sid: string; base: number; 
   return (await r.json()).version;
 }
 export const deleteWork = (slot: string, sid: string) => send<unknown>("DELETE", `/api/learners/${LEARNER}/work/${slot}?sid=${encodeURIComponent(sid)}`);
+
+export type ReportTarget = "case" | "feedback" | "model_answer" | "conversation";
+export type Reported = Partial<Record<ReportTarget, { reason: string; note: string; pulled: boolean }>>;
+/** A case in progress is named by its scenario, a graded one by its grade. */
+export type ReportRef = { scenario_id?: string; grade_id?: string };
+export const getReported = (at: ReportRef) => get<{ reported: Reported }>(`/api/learners/${LEARNER}/reports?${new URLSearchParams(at as Record<string, string>)}`).then((d) => d.reported ?? {});
+export const sendReport = (body: ReportRef & { target: ReportTarget; reason: string; note: string; include_answer: boolean }) =>
+  post<{ reason: string; note: string; pulled: boolean; already: boolean }>(`/api/learners/${LEARNER}/reports`, body);

@@ -1,14 +1,14 @@
 # Roadmap
 
-PM Tutor, as of 25 December 2026. The same 51 items, grouped two ways: by what a learner can do, and by technical area. Upcoming items have a rank; rank 1 is next. There are no dates, because none were agreed.
+PM Tutor, as of 28 December 2026. The same 52 items, grouped two ways: by what a learner can do, and by technical area. Upcoming items have a rank; rank 1 is next. There are no dates, because none were agreed.
 
 > **Why this order.** The real-model trial comes first, because every new case type is tested only against a scripted model and nothing after it is worth building on prompts nobody has read.
 
 ## At a glance
 
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜⬜⬜
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜⬜⬜
 
-🟩 **Built** 37  ·  🟨 **Next** 5  ·  ⬜ **Later** 9  ·  each square is one item
+🟩 **Built** 38  ·  🟨 **Next** 5  ·  ⬜ **Later** 9  ·  each square is one item
 
 ## Upcoming, in priority order
 
@@ -73,7 +73,7 @@ What the learner does, sees and keeps.
 
 *Scores, comments and answer keys*
 
-🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨⬜⬜  **8 of 12 built**
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨⬜⬜  **9 of 13 built**
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
@@ -85,6 +85,7 @@ What the learner does, sees and keeps.
 | 🟩 **BUILT** | **Test Firestore chat save and restore** | Passes on the Firestore emulator, with the other store tests |  |
 | 🟩 **BUILT** | **Revise this answer** | From feedback, reopen your answer, edit it and see each score change; written cases only, never counts toward mastery, the skill summary or biggest gains |  |
 | 🟩 **BUILT** | **Compare with a model answer** | After grading a written case, a strong answer beside yours with up to three things it did that yours did not; 10 a day |  |
+| 🟩 **BUILT** | **Report a problem** | Flag a case, its feedback or a model answer with a reason. A broken or offensive report takes the case out of the shared pool; the owner reads reports with `python -m pm_tutor.reports` |  |
 | 🟨 **NEXT** | **Try the new work with the real model** | Run each new case type, the coach and a real sign-in; read the output; tune prompts | 1 |
 | 🟨 **NEXT** | **Challenge this score** | Disagree and the tutor re-grades with your argument | 3 |
 | ⬜ **LATER** | **Objective grading** | Discounts lucky guesses | 8 |
@@ -173,7 +174,7 @@ What it runs on and how it is checked.
 
 *The React app and its screens*
 
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜  **11 of 12 built**
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜  **12 of 13 built**
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
@@ -188,6 +189,7 @@ What it runs on and how it is checked.
 | 🟩 **BUILT** | **Revise this answer** | From feedback, reopen your answer, edit it and see each score change; written cases only, never counts toward mastery, the skill summary or biggest gains |  |
 | 🟩 **BUILT** | **Weekly and monthly review** | What improved, what slipped, what is due, and a month view with streaks and case types |  |
 | 🟩 **BUILT** | **Practice from a job ad** | Paste an ad and check the skills and topics found in it. The plan adds cases for those skills, mocks are written around the topics, and a case can be written for the job or taken ready-made |  |
+| 🟩 **BUILT** | **Report a problem** | A quiet link under the main action on case, feedback, model answer, History, mock and pushback screens |  |
 | ⬜ **LATER** | **Private notes and hints** | A notes box on cases, and hints that cost points | 7 |
 
 ### Data and storage

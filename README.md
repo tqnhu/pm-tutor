@@ -66,6 +66,21 @@ The full ranked list is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 4. Stop chat overwrites between instances: check the version when saving.
 5. Answer bank and timed mock: save your best answers, with an optional time limit per answer.
 
+## Reports from learners
+
+A learner can report a case, its feedback or a model answer. A report that says a case is broken or offensive takes it out of the shared pool. Read and decide on reports with your own Google Cloud login:
+
+```bash
+cd backend
+export GOOGLE_CLOUD_PROJECT=your-project
+python -m pm_tutor.reports              # open reports (--all for every one)
+python -m pm_tutor.reports show ID      # the case, answer key, note and answer
+python -m pm_tutor.reports keep ID      # fine: back in the pool, and reports will not pull it again
+python -m pm_tutor.reports remove ID    # bad: out of the pool for good
+```
+
+Each report writes a log line containing `content_report`, which a log-based alert in Cloud Logging can email you about. `REPORT_DAILY_CAP` (5 per learner) and `PULL_DAILY_CAP` (10 cases pulled per day in all) limit abuse.
+
 ## Deploying to Google Cloud (Cloud Run)
 
 Services used: Cloud Run (API and web app in one container), Firestore (learner state), Gemini API (free tier key in Secret Manager),

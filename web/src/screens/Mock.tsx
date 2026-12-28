@@ -1,4 +1,5 @@
 import FeedbackFooter from "./FeedbackFooter";
+import ReportLink from "../components/Report";
 import useIsDesktop from "../layout/useIsDesktop";
 import FeedbackDesktop from "../layout/desktop/Feedback";
 import FeedbackPhone from "../layout/phone/Feedback";
@@ -186,6 +187,7 @@ export default function Mock({ kind, onExit, onAgain, request }: { kind: Mode; o
             </div>
           </div>
           </section>}
+      <ReportLink at={{ scenario_id: s.sid }} targets={["case"]} forJob={s.forJob} label={push ? "Report this exercise" : "Report this interview"} />
     </div>
   </div>;
 }
@@ -230,7 +232,8 @@ export function MockFeedback({ r, onDone, onAgain }: { r: MockResult; onDone: ()
           {r.transcript.map((t, i) => <details key={i} open={i === 0 || desktop}><summary><b className="serif">{i + 1}.</b><span className="qtext">{t.q}</span></summary><div className="ans"><Marked text={t.a} quotes={quotes} /></div></details>)}
           <p className="aside" style={{ margin: "10px 0 0", fontSize: 14 }}>The numbered marks show which words earned which score.</p>
         </section>,
-    footer: <FeedbackFooter unit={push ? "case" : "mock"} weakest={weakest.name} onAgain={onAgain ?? onDone} onBack={onDone} />,
+    footer: <FeedbackFooter unit={push ? "case" : "mock"} weakest={weakest.name} onAgain={onAgain ?? onDone} onBack={onDone}
+      report={r.grade_id && <ReportLink at={{ grade_id: r.grade_id }} targets={["conversation"]} label="Report a problem with this" />} />,
   };
   if (desktop) return <FeedbackDesktop {...slots} cards={r.scores.map((s, i) => <section className="plate score" key={s.skill} aria-label={s.name}>
           <div className="head"><h3><span style={{ color: "var(--color-green)" }}>{i + 1}</span>&nbsp; {s.name}</h3><span className="big" aria-label={`Score ${s.score} out of 5`}>{s.score}<small> of 5</small></span></div>
