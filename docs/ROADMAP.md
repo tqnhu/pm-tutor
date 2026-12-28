@@ -1,14 +1,14 @@
 # Roadmap
 
-PM Tutor, as of 28 December 2026. The same 54 items, grouped two ways: by what a learner can do, and by technical area. Upcoming items have a rank; rank 1 is next. There are no dates, because none were agreed.
+PM Tutor, as of 28 December 2026. The same 60 items, grouped two ways: by what a learner can do, and by technical area. Upcoming items have a rank; rank 1 is next. There are no dates, because none were agreed.
 
 > **Why this order.** The real-model trial comes first, because every new case type is tested only against a scripted model and nothing after it is worth building on prompts nobody has read.
 
 ## At a glance
 
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜⬜⬜
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨🟨🟨🟨⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜
 
-🟩 **Built** 40  ·  🟨 **Next** 5  ·  ⬜ **Later** 9  ·  each square is one item
+🟩 **Built** 40  ·  🟨 **Next** 5  ·  ⬜ **Later** 15  ·  each square is one item
 
 ## Upcoming, in priority order
 
@@ -28,6 +28,12 @@ PM Tutor, as of 28 December 2026. The same 54 items, grouped two ways: by what a
 | 12 | ⬜ | **Cloud Tasks or Pub/Sub** | Slow work off the request |
 | 13 | ⬜ | **API Gateway and Cloud Armor** | Rate limits and abuse protection |
 | 14 | ⬜ | **Looker Studio dashboard** | On the BigQuery events |
+| 15 | ⬜ | **First-run placement test** | A few short questions at the start set opening mastery levels, so the plan is useful on day one |
+| 16 | ⬜ | **Cost and latency metrics** | Time, tokens and failures per model call, on a dashboard |
+| 17 | ⬜ | **Prompt versions and A/B testing** | Record which prompt made each case and grade, and compare versions |
+| 18 | ⬜ | **Streamed responses** | Show chat and coach replies as they are written |
+| 19 | ⬜ | **Installable offline app** | Add to the home screen and keep drafting without a connection |
+| 20 | ⬜ | **Model answers for conversations** | Compare with a model answer for customer interviews, mocks and pushback |
 
 ## By functionality
 
@@ -37,7 +43,7 @@ What the learner does, sees and keeps.
 
 *What the learner does*
 
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜  **10 of 11 built**
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜  **10 of 12 built**
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
@@ -52,6 +58,7 @@ What the learner does, sees and keeps.
 | 🟩 **BUILT** | **Read an experiment** | Decide whether to ship from a table of results. Code sets the numbers and the right decision |  |
 | 🟩 **BUILT** | **Ask the tutor** | Say what you want on Today; the model picks one step (ask, explain, show weak skills or suggest up to three exercises) and code carries it out |  |
 | ⬜ **LATER** | **Private notes and hints** | A notes box on cases, and hints that cost points | 7 |
+| ⬜ **LATER** | **First-run placement test** | A few short questions at the start set opening mastery levels, so the plan is useful on day one | 15 |
 
 ### Interview prep
 
@@ -73,7 +80,7 @@ What the learner does, sees and keeps.
 
 *Scores, comments and answer keys*
 
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨⬜⬜  **9 of 13 built**
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨⬜⬜⬜⬜  **9 of 15 built**
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
@@ -90,6 +97,8 @@ What the learner does, sees and keeps.
 | 🟨 **NEXT** | **Challenge this score** | Disagree and the tutor re-grades with your argument | 3 |
 | ⬜ **LATER** | **Objective grading** | Discounts lucky guesses | 8 |
 | ⬜ **LATER** | **Vertex AI evaluation** | Test the grader and verifier prompts | 9 |
+| ⬜ **LATER** | **Prompt versions and A/B testing** | Record which prompt made each case and grade, and compare versions | 17 |
+| ⬜ **LATER** | **Model answers for conversations** | Compare with a model answer for customer interviews, mocks and pushback | 20 |
 
 ### Progress and motivation
 
@@ -122,7 +131,7 @@ What the learner does, sees and keeps.
 
 *Accounts, deploy and screens*
 
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨⬜⬜  **10 of 14 built**
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨⬜⬜⬜⬜⬜  **10 of 17 built**
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
@@ -140,6 +149,9 @@ What the learner does, sees and keeps.
 | 🟨 **NEXT** | **Stop chat overwrites between instances** | A version check on save; two simultaneous saves can clash today | 4 |
 | ⬜ **LATER** | **Cloud Tasks or Pub/Sub** | Slow work off the request | 12 |
 | ⬜ **LATER** | **API Gateway and Cloud Armor** | Rate limits and abuse protection | 13 |
+| ⬜ **LATER** | **Cost and latency metrics** | Time, tokens and failures per model call, on a dashboard | 16 |
+| ⬜ **LATER** | **Streamed responses** | Show chat and coach replies as they are written | 18 |
+| ⬜ **LATER** | **Installable offline app** | Add to the home screen and keep drafting without a connection | 19 |
 
 ## By technical area
 
@@ -149,7 +161,7 @@ What it runs on and how it is checked.
 
 *Loop, tools, models, prompts*
 
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨⬜  **15 of 18 built**
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟨🟨⬜⬜⬜⬜  **15 of 21 built**
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
@@ -171,12 +183,15 @@ What it runs on and how it is checked.
 | 🟨 **NEXT** | **Challenge this score** | Disagree and the tutor re-grades with your argument | 3 |
 | 🟩 **BUILT** | **Ask the tutor** | Say what you want on Today; the model picks one step (ask, explain, show weak skills or suggest up to three exercises) and code carries it out |  |
 | ⬜ **LATER** | **Objective grading** | Discounts lucky guesses | 8 |
+| ⬜ **LATER** | **Prompt versions and A/B testing** | Record which prompt made each case and grade, and compare versions | 17 |
+| ⬜ **LATER** | **Streamed responses** | Show chat and coach replies as they are written | 18 |
+| ⬜ **LATER** | **Model answers for conversations** | Compare with a model answer for customer interviews, mocks and pushback | 20 |
 
 ### Web app
 
 *The React app and its screens*
 
-🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜  **13 of 14 built**
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜  **13 of 16 built**
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
@@ -194,6 +209,8 @@ What it runs on and how it is checked.
 | 🟩 **BUILT** | **Report a problem** | A quiet link under the main action on case, feedback, model answer, History, mock and pushback screens |  |
 | 🟩 **BUILT** | **Lessons screen** | From the foot of Practice on a phone and the sidebar on desktop; a lesson opened from feedback sits over it |  |
 | ⬜ **LATER** | **Private notes and hints** | A notes box on cases, and hints that cost points | 7 |
+| ⬜ **LATER** | **First-run placement test** | A few short questions at the start set opening mastery levels, so the plan is useful on day one | 15 |
+| ⬜ **LATER** | **Installable offline app** | Add to the home screen and keep drafting without a connection | 19 |
 
 ### Data and storage
 
@@ -219,7 +236,7 @@ What it runs on and how it is checked.
 
 *Where it runs*
 
-🟩🟩🟩🟨⬜⬜⬜  **3 of 7 built**
+🟩🟩🟩🟨⬜⬜⬜⬜  **3 of 8 built**
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
@@ -230,6 +247,7 @@ What it runs on and how it is checked.
 | ⬜ **LATER** | **Reminders, streaks, then export** | A nudge when a review is due; streak, level and points; download history | 6 |
 | ⬜ **LATER** | **Cloud Tasks or Pub/Sub** | Slow work off the request | 12 |
 | ⬜ **LATER** | **API Gateway and Cloud Armor** | Rate limits and abuse protection | 13 |
+| ⬜ **LATER** | **Cost and latency metrics** | Time, tokens and failures per model call, on a dashboard | 16 |
 
 ### Quality and testing
 
@@ -255,7 +273,7 @@ Code written and tested locally, not deployed. The job moved off the request is 
 
 To ship: run `setup.sh`, then `deploy.sh`. Then count `pool miss` lines in the logs to see how often a learner still waits.
 
-**Varied cases.** A pool check on Dec 28, 2026 found many repeats: 13 of 30 PRD cases were a PDF export or a dark mode toggle, and 14 of 30 spot-the-flaw cases were one pricing memo. Cases are now written with a random setting (industry and product area) picked in code, plus the titles already pooled to avoid, and a case whose title is already in the pool is refused. `POOL_VERSION` is 3. Code written and tested locally, not deployed. The 210 cases already pooled are unchanged; retiring the surplus repeats is a separate step.
+**Varied cases.** A pool check on Dec 28, 2026 found many repeats: 13 of 30 PRD cases were a PDF export or a dark mode toggle, and 14 of 30 spot-the-flaw cases were one pricing memo. Cases are now written with a random setting (industry and product area) picked in code, plus the titles already pooled to avoid, and a case whose title is already in the pool is refused. `POOL_VERSION` is 3. Deployed on Dec 28, 2026. The 210 cases already pooled are unchanged; retiring the surplus repeats is a separate step.
 
 **Why Cloud Tasks, not Pub/Sub:** one job with one consumer, and a built-in rate limit. A background thread is not enough, because Cloud Run can throttle the CPU once the response is sent.
 
