@@ -13,6 +13,7 @@ import time
 
 from .practice import POOLED_KINDS, PracticeError, add_to_pool, write_case
 from .skills import RUBRICS
+from .variety import variety_for
 
 log = logging.getLogger(__name__)
 FILLER = "pool-filler"  # the learner id the fill job writes its scratch scenarios under
@@ -22,7 +23,7 @@ DIFFICULTIES = ("easy", "medium", "hard")
 def write_one(tools, llm, kind, difficulty):
     """Write, verify and pool one case. Returns its pool id, or None if it was a duplicate."""
     act = {"type": kind, "difficulty": difficulty, "focus_skill": "", "target_skills": list(RUBRICS[kind])}
-    out = write_case(tools, llm, kind, act)
+    out = write_case(tools, llm, kind, act, variety=variety_for(tools.store, kind))
     return add_to_pool(tools, out["scenario_id"], act)
 
 

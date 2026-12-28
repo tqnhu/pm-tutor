@@ -219,6 +219,12 @@ class MemoryStore:
         return sum(1 for c in self.pool.values()
                    if c["type"] == type and c["difficulty"] == difficulty and not c["retired"])
 
+    def pool_titles(self, type, limit=30):
+        """Titles of the active pooled cases of this type, newest first."""
+        rows = sorted((c for c in self.pool.values() if c["type"] == type and not c["retired"]),
+                      key=lambda c: c["created_at"], reverse=True)
+        return [(c["public"] or {}).get("title", "") for c in rows][:limit]
+
     def pool_retire(self, pool_id):
         if pool_id in self.pool:
             self.pool[pool_id]["retired"] = True
@@ -434,6 +440,13 @@ class FirestoreStore:
 
     def pool_count(self, type, difficulty):
         return list(self._pool_query(type, difficulty).count().get())[0][0].value
+
+    def pool_titles(self, type, limit=30):
+        """Titles of the active pooled cases of this type, newest first. Reads only the title and date."""
+        docs = (self.db.collection("case_pool").where("type", "==", type).where("retired", "==", False)
+                .select(["public.title", "created_at"]).stream())
+        rows = sorted((d.to_dict() for d in docs), key=lambda r: str(r.get("created_at")), reverse=True)
+        return [((r.get("public") or {}).get("title") or "") for r in rows][:limit]
 
     def pool_retire(self, pool_id):
         self.db.collection("case_pool").document(pool_id).update({"retired": True})

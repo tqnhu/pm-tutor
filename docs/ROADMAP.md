@@ -249,6 +249,8 @@ Code written and tested locally, not deployed. The job moved off the request is 
 
 To ship: run `setup.sh`, then `deploy.sh`. Then count `pool miss` lines in the logs to see how often a learner still waits.
 
+**Varied cases.** A pool check on Dec 28, 2026 found many repeats: 13 of 30 PRD cases were a PDF export or a dark mode toggle, and 14 of 30 spot-the-flaw cases were one pricing memo. Cases are now written with a random setting (industry and product area) picked in code, plus the titles already pooled to avoid, and a case whose title is already in the pool is refused. `POOL_VERSION` is 3. Code written and tested locally, not deployed. The 210 cases already pooled are unchanged; retiring the surplus repeats is a separate step.
+
 **Why Cloud Tasks, not Pub/Sub:** one job with one consumer, and a built-in rate limit. A background thread is not enough, because Cloud Run can throttle the CPU once the response is sent.
 
 **Not moving:** grading, because the learner is waiting for the result anyway; and the BigQuery event copy, until measuring shows it is slow.

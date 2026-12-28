@@ -13,13 +13,14 @@ from .limits import LimitError, require_new, spend
 from .llm import ask_json
 from .skills import CHAT_TYPES, COMPANY_STYLES, MAX_MOCK_ANSWERS, MAX_PUSHBACK_REPLIES, MOCK_KINDS, RUBRICS, SKILLS, review_days
 from .store import now
+from .variety import norm_title, note as variety_note, variety_for
 from .tasks import request_top_up
 from .tools import MOVED_ON, ToolError, Tools, job_of
 
 MAX_ANSWER_CHARS = 4000
 POOLED_KINDS = ("prioritization", "interview", "strategy", "prd", "critique", "metrics", "experiment")  # kinds served from the pool of verified cases
 # Mock interviews and pushback are not pooled: a mock is written for the learner's goal role.
-POOL_VERSION = 2  # bump when the case prompt changes, so old pooled cases can be told apart
+POOL_VERSION = 3  # bump when the case prompt changes, so old pooled cases can be told apart
 log = logging.getLogger(__name__)
 ITEMS = 6
 GRADING_SECONDS = 300  # how long one grading request may hold its claim before a retry may take over
@@ -203,7 +204,7 @@ def new_case(tools: Tools, llm, kind: str = "prioritization", queue=None, person
             raise PracticeError(e.status, e.message)
         if kind in POOLED_KINDS:  # counted in the logs: the learner waits for this one
             log.warning("pool miss kind=%s difficulty=%s", kind, act["difficulty"])
-        out = write_case(tools, llm, kind, act)
+        out = write_case(tools, llm, kind, act, variety=variety_for(tools.store, kind) if kind in POOLED_KINDS else None)
         if kind in POOLED_KINDS:
             add_to_pool(tools, out["scenario_id"], act, seen_by=tools.learner_id)
     if queue and kind in POOLED_KINDS and not personal:
@@ -229,11 +230,22 @@ def _from_pool(tools: Tools, act: dict, kind: str):
         return None
 
 
+def _title_taken(store, kind: str, public: dict) -> bool:
+    """True when a pooled case of this kind already has this title. A store problem lets the case through."""
+    try:
+        mine = norm_title((public or {}).get("title"))
+        return bool(mine) and mine in {norm_title(t) for t in store.pool_titles(kind, limit=500)}
+    except Exception:
+        return False
+
+
 def add_to_pool(tools: Tools, scenario_id: str, act: dict, seen_by=None):
     """Share a case that has passed verification. Returns the pool id, or None if it was a duplicate or failed."""
     try:
         sc = tools.store.get_scenario(scenario_id)
         if not sc or not sc.get("verified"):
+            return None
+        if _title_taken(tools.store, sc["type"], sc["public"]):
             return None
         return tools.store.pool_add({
             "type": sc["type"], "difficulty": act["difficulty"], "skills": list(sc["skills"]),
@@ -244,7 +256,7 @@ def add_to_pool(tools: Tools, scenario_id: str, act: dict, seen_by=None):
         return None
 
 
-def write_case(tools: Tools, llm, kind: str, act: dict, job: dict | None = None) -> dict:
+def write_case(tools: Tools, llm, kind: str, act: dict, job: dict | None = None, variety: dict | None = None) -> dict:
     """Have the model write the case for this activity and verify it. Two attempts, then a 502."""
     skills = [SKILLS[s].split(": ", 1)[1] for s in act["target_skills"]]
     fmt = dict(difficulty=act["difficulty"], skills="; ".join(skills))
@@ -256,7 +268,7 @@ def write_case(tools: Tools, llm, kind: str, act: dict, job: dict | None = None)
         template, clean = _CASES[kind]  # type: ignore[assignment]
     system = (CASE_SYSTEM.format(n=ITEMS, **fmt) if kind == "prioritization"
               else INTERVIEW_SYSTEM.format(**fmt) if kind == "interview" else template.format(**fmt))
-    system += note_for(job)
+    system += note_for(job) + variety_note(variety)
     notes = ""
     for _ in range(2):
         prompt = "Write the case." + (f" Your previous case failed review: {notes}. Fix that." if notes else "")
