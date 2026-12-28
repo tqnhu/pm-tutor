@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Case, Kind } from "../api";
 import { DecisionPicker, decisionLabel, ExperimentData } from "../components/Experiment";
 import { Label, TaskCard, Tips } from "../components/ui";
+import ReportLink from "../components/Report";
 import useIsDesktop from "../layout/useIsDesktop";
 
 export const PRD_FIELDS = [
@@ -51,10 +52,11 @@ type Props = {
   kind: WrittenKind; c: Case; pick?: string; setPick?: (id: string) => void; text: string; parts: string[];
   setText: (t: string) => void; setPart: (i: number, t: string) => void;
   busy: boolean; err: string; submit: () => void;
+  onAnother?: () => void;
 };
 
 /** Strategy, PRD, spot-the-flaw, metrics and experiments: a brief on the left, the learner's written answer on the right. */
-export default function Written({ kind, c, pick, setPick, text, parts, setText, setPart, busy, err, submit }: Props) {
+export default function Written({ kind, c, pick, setPick, text, parts, setText, setPart, busy, err, submit, onAnother }: Props) {
   const pub = c.public;
   const desktop = useIsDesktop();
   const fields = BOXES[kind];
@@ -108,6 +110,7 @@ export default function Written({ kind, c, pick, setPick, text, parts, setText, 
             <button className="btn" disabled={!ready || busy} onClick={submit}>{busy ? "Grading…" : revision ? "Submit revision" : "Submit answer"}</button>
           </div>
         </div>
+        <ReportLink at={{ scenario_id: c.scenario_id }} targets={["case"]} label="Report this case" forJob={pub.for_job} onAnother={onAnother} />
       </section>
       {!revision && <section className="sticker stack scoredbox" aria-label="What you are scored on"><Label>You are scored on</Label>
         <ol className="aside" style={{ margin: 0, paddingLeft: 20, fontSize: 15, fontStyle: "normal" }}>{SCORED[kind].map((s) => <li key={s}>{s}</li>)}</ol>

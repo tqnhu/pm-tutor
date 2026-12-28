@@ -234,7 +234,7 @@ def _title_taken(store, kind: str, public: dict) -> bool:
     """True when a pooled case of this kind already has this title. A store problem lets the case through."""
     try:
         mine = norm_title((public or {}).get("title"))
-        return bool(mine) and mine in {norm_title(t) for t in store.pool_titles(kind, limit=500)}
+        return bool(mine) and mine in {norm_title(t) for t in store.pool_titles(kind, limit=500, include_retired=True)}
     except Exception:
         return False
 
@@ -611,6 +611,7 @@ def _grade_mock(tools: Tools, store, lid: str, scenario_id: str, sc: dict) -> di
     store.update_scenario(scenario_id, graded=True)
     work.clear(store, lid, scenario_id, work.slot_of(sc))
     return {
+        "grade_id": graded["grade_id"],
         "type": sc["type"], "kind": sc["public"]["kind"], "feedback": graded["feedback"],
         "transcript": [{"q": e["q"], "a": e["a"]} for e in sc["transcript"]],
         "scores": [{"skill": s["skill"], "name": _name(s["skill"]), "score": s["score"],

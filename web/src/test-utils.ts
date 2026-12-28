@@ -13,6 +13,8 @@ export function stubApi(routes: Record<string, Reply>) {
     const key = Object.keys(routes).find((k) => { const [m, re] = k.split(" "); return m === method && new RegExp(re).test(path); });
     // Syncing runs behind every screen. A test that says nothing about it gets an empty server and no record of the calls.
     if (!key && /\/work(\/|\?|$)/.test(path)) return method === "GET" ? new Response(JSON.stringify({ items: [] }), { status: 200 }) : new Response("{}", { status: 503 });
+    // Likewise the report links ask what was already reported.
+    if (!key && method === "GET" && /\/reports\?/.test(path)) return new Response(JSON.stringify({ reported: {} }), { status: 200 });
     calls.push({ method, path, body });
     if (!key) return new Response(JSON.stringify({ detail: `no stub for ${method} ${path}` }), { status: 404 });
     const reply = routes[key];

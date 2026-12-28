@@ -144,6 +144,7 @@
   .mockfb .score { order: 3; }
   .mockfb .answerfold { order: 4; }
   .mockfb .nextstep { order: 5; }
+  .mockfb .reportlink { order: 7; flex: none; }
   body:has(.mockfbtop) .acct.top, body:has(.mockfbtop) .coach-fab, body:has(.mockfbtop) .tabbar { display: none; }
   .mockfbtop { margin-top: 0; }
   .mockfb .hero, .mockfb .scoreover, .mockfb .score, .mockfb .answerfold, .mockfb .nextstep { align-self: stretch; width: auto; max-width: none; box-sizing: border-box; flex: none; }

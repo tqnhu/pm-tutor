@@ -505,3 +505,16 @@ div.monthgrid { margin-bottom: 8px; font: 700 13px var(--font-serif); color: var
 .anstabs { display: flex; gap: 28px; }
 .anstabs button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--color-ink); font: 700 18px var(--font-serif); cursor: pointer; }
 .anstabs button[aria-pressed="true"] { text-decoration: underline wavy var(--color-green); text-underline-offset: 6px; }
+/* Report a problem: a quiet link under the main action, and its form */
+.reportlink { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; min-height: var(--control-touch-min); padding: 0; border: 0; background: none; color: var(--color-secondary); font: 400 13px var(--font-sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.reportsheet { width: 100%; max-width: 430px; max-height: 94%; overflow-y: auto; box-sizing: border-box; background: var(--color-sticker); border-radius: 22px 22px 0 0; padding: 22px var(--space-screen) max(24px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
+.reportsheet > * { flex: none; }
+.reportsheet h2 { font-size: 21px; margin: 0; }
+.reportsheet .chips { gap: 8px; }
+.reportsheet .chip { font-size: 14px; padding: 8px 14px; text-align: left; }
+.reportsent { margin: 0; font-size: 15px; line-height: 1.5; color: var(--color-warm-ink); overflow-wrap: anywhere; }
+.reportcheck { display: flex; align-items: center; gap: 10px; min-height: var(--control-touch-min); font: 700 15px var(--font-serif); }
+.reportcheck input { flex: none; width: 22px; height: 22px; min-height: 0; margin: 0; padding: 0; accent-color: var(--color-ink); }
+.reportacts { display: flex; gap: 12px; }
+.reportacts > * { flex: 1; }
+.histreport { display: flex; }

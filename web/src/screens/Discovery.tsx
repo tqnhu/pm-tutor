@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { askCustomer } from "../api";
 import { Label, TaskCard } from "../components/ui";
+import ReportLink from "../components/Report";
 import type { Saved } from "./Practice";
 
-type Props = { state: Saved; update: (p: Partial<Saved>) => void; busy: boolean; err: string; setErr: (e: string) => void; send: (answer: string) => void; refresh: () => Promise<void> };
+type Props = { state: Saved; update: (p: Partial<Saved>) => void; busy: boolean; err: string; setErr: (e: string) => void; send: (answer: string) => void; refresh: () => Promise<void>; onAnother?: () => void };
 
-export default function Discovery({ state, update, busy, err, setErr, send, refresh }: Props) {
+export default function Discovery({ state, update, busy, err, setErr, send, refresh, onAnother }: Props) {
   const { chat, left, summarising, why } = state;
   const pub = state.case.public;
   const [q, setQ] = useState("");
@@ -71,6 +72,7 @@ export default function Discovery({ state, update, busy, err, setErr, send, refr
           </div>
         </div>
       </section>}
+      <ReportLink at={{ scenario_id: state.case.scenario_id }} targets={["case"]} label="Report this case" forJob={pub.for_job} onAnother={onAnother} />
     </div>
   </div>;
 }

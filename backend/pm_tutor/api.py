@@ -24,6 +24,7 @@ from .compare import compare
 from .limits import LimitError, count_call, require_any, require_new, spend, total_state
 from .practice import KINDS, MAX_ATTEMPTS, POOLED_KINDS, PracticeError, ask, mock_answer, mock_finish, new_case, new_mock, new_pushback, retake, revise, submit, submit_sample
 from .pool import DIFFICULTIES, FILLER, write_one
+from .reports import ReportError, report, reported
 from .skills import CRUNCH_DAYS, IN_SCOPE, INTERVIEW_PREFIX, SKILLS
 from .tools import ToolError, wants_interview
 from .tutor import TutorError, ask_tutor, clean_messages
@@ -119,6 +120,15 @@ class DraftIn(BaseModel):
     writer: str = ""    # which device, so it can recognise its own save if the reply was lost
     draft: dict
     meta: dict | None = None
+
+
+class ReportIn(BaseModel):
+    target: str
+    reason: str
+    note: str = ""
+    scenario_id: str = ""     # a case in progress
+    grade_id: str = ""        # or a graded answer
+    include_answer: bool = True
 
 
 class TopUpIn(BaseModel):
@@ -515,6 +525,22 @@ def create_app(store=None, llm_factory=None, verifier=None, queue=None) -> FastA
             raise HTTPException(404, "no such kind of work")
         work.clear(app.state.store, lid, sid, slot)
         return {"ok": True}
+
+    @app.post("/api/learners/{lid}/reports", dependencies=[Depends(guard)])
+    def report_add(lid: str, body: ReportIn):
+        """Report a case, feedback or model answer. No model call, so it works when the daily limit is reached."""
+        try:
+            return report(app.state.store, lid, body.target, body.reason, body.note, body.scenario_id,
+                          body.grade_id, body.include_answer)
+        except ReportError as e:
+            raise HTTPException(e.status, e.message)
+
+    @app.get("/api/learners/{lid}/reports", dependencies=[Depends(guard)])
+    def report_state(lid: str, scenario_id: str = "", grade_id: str = ""):
+        try:
+            return {"reported": reported(app.state.store, lid, scenario_id, grade_id)}
+        except ReportError as e:
+            raise HTTPException(e.status, e.message)
 
     @app.post("/api/learners/{lid}/end", dependencies=[Depends(guard)])
     def end(lid: str):

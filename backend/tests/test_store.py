@@ -119,3 +119,24 @@ def test_grades_list_newest_first_with_a_limit_and_can_be_deleted(store):
     sid = store.create_scenario({"type": "strategy"})
     store.delete_scenario(sid)
     assert store.get_scenario(sid) is None
+
+
+def test_reports_are_created_once_listed_and_updated(store):
+    assert store.report_get("r1") is None
+    assert store.report_create("r1", {"created_at": now(), "status": "open"}) is True
+    assert store.report_create("r1", {"created_at": now(), "status": "other"}) is False
+    store.report_create("r2", {"created_at": now() + timedelta(seconds=1), "status": "open"})
+    store.report_update("r1", status="kept")
+    assert store.report_get("r1")["status"] == "kept"
+    assert [i for i, _ in store.report_list()] == ["r2", "r1"]
+    assert [store.count_pull("2026-12-28"), store.count_pull("2026-12-28"), store.count_pull("2026-12-29")] == [1, 2, 1]
+
+
+def test_a_pulled_case_keeps_its_title_and_can_be_restored(store):
+    pid = store.pool_add({"type": "prd", "difficulty": "easy", "skills": [], "public": {"title": "Dark mode"}, "private": {}})
+    store.pool_retire(pid)
+    assert store.pool_get(pid)["retired"] is True
+    assert store.pool_titles("prd") == [] and store.pool_titles("prd", include_retired=True) == ["Dark mode"]
+    store.pool_restore(pid)
+    assert store.pool_get(pid)["retired"] is False and store.pool_get(pid)["reviewed"] is True
+    assert store.pool_get("nope") is None

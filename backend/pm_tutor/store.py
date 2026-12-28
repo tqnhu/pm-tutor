@@ -64,6 +64,7 @@ class MemoryStore:
         self.model_calls = defaultdict(int)
         self.work, self.work_lock = defaultdict(dict), threading.Lock()
         self.claims = {}
+        self.reports, self.pulls = {}, defaultdict(int)
 
     def get_learner(self, lid):
         if lid not in self.learners:
@@ -219,15 +220,47 @@ class MemoryStore:
         return sum(1 for c in self.pool.values()
                    if c["type"] == type and c["difficulty"] == difficulty and not c["retired"])
 
-    def pool_titles(self, type, limit=30):
-        """Titles of the active pooled cases of this type, newest first."""
-        rows = sorted((c for c in self.pool.values() if c["type"] == type and not c["retired"]),
+    def pool_titles(self, type, limit=30, include_retired=False):
+        """Titles of the pooled cases of this type, newest first. `include_retired` adds the pulled ones."""
+        rows = sorted((c for c in self.pool.values() if c["type"] == type and (include_retired or not c["retired"])),
                       key=lambda c: c["created_at"], reverse=True)
         return [(c["public"] or {}).get("title", "") for c in rows][:limit]
 
     def pool_retire(self, pool_id):
         if pool_id in self.pool:
             self.pool[pool_id]["retired"] = True
+
+    def pool_get(self, pool_id):
+        return copy.deepcopy(self.pool.get(pool_id))
+
+    def pool_restore(self, pool_id):
+        """Put a pulled case back, marked as looked at."""
+        if pool_id in self.pool:
+            self.pool[pool_id].update(retired=False, reviewed=True)
+
+    # Reports from learners, and how many pooled cases they pulled each UTC day.
+    def report_create(self, rid, data):
+        """False if this report already exists."""
+        with self.work_lock:
+            if rid in self.reports:
+                return False
+            self.reports[rid] = copy.deepcopy(data)
+            return True
+
+    def report_get(self, rid):
+        return copy.deepcopy(self.reports.get(rid))
+
+    def report_update(self, rid, **fields):
+        self.reports[rid].update(copy.deepcopy(fields))
+
+    def report_list(self):
+        """Newest first."""
+        return sorted(((i, copy.deepcopy(r)) for i, r in self.reports.items()), key=lambda x: x[1]["created_at"], reverse=True)
+
+    def count_pull(self, day):
+        with self.work_lock:
+            self.pulls[day] += 1
+            return self.pulls[day]
 
 
 class FirestoreStore:
@@ -441,15 +474,50 @@ class FirestoreStore:
     def pool_count(self, type, difficulty):
         return list(self._pool_query(type, difficulty).count().get())[0][0].value
 
-    def pool_titles(self, type, limit=30):
-        """Titles of the active pooled cases of this type, newest first. Reads only the title and date."""
-        docs = (self.db.collection("case_pool").where("type", "==", type).where("retired", "==", False)
-                .select(["public.title", "created_at"]).stream())
+    def pool_titles(self, type, limit=30, include_retired=False):
+        """Titles of the pooled cases of this type, newest first. Reads only the title and date."""
+        query = self.db.collection("case_pool").where("type", "==", type)
+        if not include_retired:
+            query = query.where("retired", "==", False)
+        docs = query.select(["public.title", "created_at"]).stream()
         rows = sorted((d.to_dict() for d in docs), key=lambda r: str(r.get("created_at")), reverse=True)
         return [((r.get("public") or {}).get("title") or "") for r in rows][:limit]
 
     def pool_retire(self, pool_id):
         self.db.collection("case_pool").document(pool_id).update({"retired": True})
+
+    def pool_get(self, pool_id):
+        snap = self.db.collection("case_pool").document(pool_id).get()
+        return snap.to_dict() if snap.exists else None
+
+    def pool_restore(self, pool_id):
+        self.db.collection("case_pool").document(pool_id).update({"retired": False, "reviewed": True})
+
+    # Reports: reports/{id}. Pulls per day are kept apart from usage/{day}, which holds the model call count.
+    def report_create(self, rid, data):
+        from google.api_core.exceptions import AlreadyExists
+        try:
+            self.db.collection("reports").document(rid).create(data)
+        except AlreadyExists:
+            return False
+        return True
+
+    def report_get(self, rid):
+        snap = self.db.collection("reports").document(rid).get()
+        return snap.to_dict() if snap.exists else None
+
+    def report_update(self, rid, **fields):
+        self.db.collection("reports").document(rid).update(fields)
+
+    def report_list(self):
+        docs = self.db.collection("reports").order_by("created_at", direction="DESCENDING").stream()
+        return [(d.id, d.to_dict()) for d in docs]
+
+    def count_pull(self, day):
+        from google.cloud import firestore
+        ref = self.db.collection("report_pulls").document(day)
+        ref.set({"n": firestore.Increment(1)}, merge=True)
+        return ref.get().to_dict()["n"]
 
 
 # ---- JSON that keeps datetimes, for documents stored as one string ----------------

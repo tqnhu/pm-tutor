@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useState } from "react";
 import { Comparison, modelAnswer } from "../api";
 import { Label, Num } from "../components/ui";
+import ReportLink from "../components/Report";
 import useIsDesktop from "../layout/useIsDesktop";
 import { Marked } from "./Mock";
 
@@ -74,6 +75,7 @@ export default function Compare({ gradeId, backLabel, onBack, actions }: { grade
         <p style={{ margin: 0, fontSize: 15, color: "var(--color-warm-ink)" }}>{d.point}</p>
       </section>)}</div>
     </>}
+    <ReportLink at={{ grade_id: gradeId }} targets={["model_answer"]} label="Report this model answer" />
     {actions && <section className="submitbar stack nextbar" aria-label="Actions"><div className="actions subrow">{actions}</div></section>}
     {actions && !desktop && <div className="cmpspace" />}
   </>;
