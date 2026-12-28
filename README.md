@@ -108,6 +108,8 @@ FIREBASE_API_KEY=<web api key> PROJECT=my-project ./deploy/deploy.sh   # TUTOR_M
 
 **Check the page after deploying:** `cd web && npm install && npx playwright install chromium && npm run test:page -- <site url>` fails on a blank page or a wrong Firebase key. The build also refuses a wrong key.
 
+**End-to-end test:** `cd web && npm run test:e2e` takes a case, answers it and checks the feedback and History, with the real server, a scripted model and no login (needs the backend's Python packages; CI runs it).
+
 **Case pool.** `deploy.sh` also sets up a daily fill (a Cloud Run job started by Cloud Scheduler; change the time with `POOL_SCHEDULE`, in UTC) and points the app at the Cloud Tasks queue that writes one more case when a learner runs short. Re-run `setup.sh` once before this first deploy: it enables both services and creates the queue. The app queues nothing unless `PM_TUTOR_TASKS_QUEUE`, `PM_TUTOR_TASKS_URL` and `PM_TUTOR_TASKS_SA` are set. Both use model quota.
 
 Set `LLM_BACKEND=gemini-vertex` to call Gemini on Vertex AI with the service account instead of a key. It needs a paid (not free-trial) billing account; with a trial account Vertex answers 403.

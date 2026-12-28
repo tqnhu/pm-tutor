@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "lint": "eslint src",
-    "test:page": "node e2e/page-load.mjs"
+    "test:page": "node e2e/page-load.mjs",
+    "test:e2e": "node e2e/journey.mjs"
   },
   "dependencies": {
     "firebase": "^13.5.1",
