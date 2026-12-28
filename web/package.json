@@ -6,10 +6,11 @@
   "scripts": {
     "tokens": "node scripts/gen-theme.mjs",
     "dev": "npm run tokens && vite",
-    "build": "npm run tokens && tsc --noEmit && vite build",
+    "build": "npm run tokens && node scripts/check-config.mjs && tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "lint": "eslint src"
+    "lint": "eslint src",
+    "test:page": "node e2e/page-load.mjs"
   },
   "dependencies": {
     "firebase": "^13.5.1",
@@ -27,6 +28,7 @@
     "eslint": "^9.39.5",
     "eslint-plugin-react-hooks": "^5.2.0",
     "jsdom": "^31.3.0",
+    "playwright": "^1.63.0",
     "typescript": "^5.6.3",
     "typescript-eslint": "^8.77.0",
     "vite": "^6.4.6",
