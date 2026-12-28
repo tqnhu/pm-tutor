@@ -21,7 +21,7 @@
   .t3sum { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--color-sticker); border: 2px solid var(--color-green); border-radius: var(--radius-plate); padding: 10px 12px; }
   .t3pill { display: inline-flex; gap: 6px; align-items: center; min-height: 32px; border: 1px solid var(--color-ink); border-radius: 999px; background: none; color: var(--color-ink); padding: 4px 12px; font: 400 14px var(--font-sans); cursor: pointer; }
   .t3pill b { font-weight: 700; }
-  .t3pill.on { background: var(--color-ink); color: var(--color-sticker); }
+  .t3pill.on { background: var(--color-warm-ink); color: var(--color-sticker); }
   .t3act { margin-left: auto; min-height: 32px; background: none; border: 0; color: var(--color-ink); font: 700 14px var(--font-serif); cursor: pointer; }
   .peekcard { flex-basis: 100%; display: flex; align-items: center; gap: 12px; background: var(--color-sticker); border: 1px solid var(--color-hairline); border-left: 4px solid var(--color-green); border-radius: 10px; padding: 8px 12px; }
   .peekcard .rank { width: 28px; height: 28px; font-size: 14px; background: var(--color-green); border-color: var(--color-green); color: var(--color-sticker); }
@@ -55,7 +55,7 @@
   .ttime { margin: 0; font: 700 20px var(--font-serif); }
   .tmr.warn .ttime { color: var(--color-brick-text); }
   .tmr .ibtn { margin: 0; }
-  .tmr .ibtn:first-of-type { width: auto; height: 44px; padding: 0 14px; border: 1.5px solid var(--color-ink); border-radius: 999px; gap: 6px; font: 700 14px var(--font-serif); }
+  .tmr .ibtn:first-of-type { width: auto; height: 44px; padding: 0 14px; border: 1.5px solid var(--color-secondary); border-radius: 999px; gap: 6px; font: 700 14px var(--font-serif); }
   .tmr .ibtn:first-of-type svg { display: none; }
   .plab { display: inline; }
   .split > .sheet.main, .split > .side > .sheet:has(.submitbar) { background: none; border: 0; box-shadow: none; padding: 0; }

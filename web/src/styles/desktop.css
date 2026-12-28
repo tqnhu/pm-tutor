@@ -9,7 +9,7 @@
   h1 { font-size: 38px; }
   .sheet { padding: 28px 32px; }
   .landing h1 { font-size: 56px; }
-  .coach { left: auto; right: 20px; top: 92px; bottom: 20px; height: auto; border: 1.5px solid var(--color-ink); border-radius: 18px; box-shadow: var(--shadow-sticker); }
+  .coach { left: auto; right: 20px; top: 92px; bottom: 20px; height: auto; border: 1.5px solid var(--color-secondary); border-radius: 18px; box-shadow: var(--shadow-sticker); }
   body { --coach-w: clamp(280px, 100vw - 720px, 360px); }
   .coach { width: var(--coach-w); }
   .coach .grab, .coach-scrim { display: none; }
