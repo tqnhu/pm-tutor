@@ -139,7 +139,7 @@ Pooled kinds (`POOLED_KINDS` in `practice.py`): prioritization, customer intervi
 
 ### Storage
 
-Firestore `case_pool/{fingerprint}` plus `learners/{lid}/seen/{fingerprint}`, which needs the composite index on `case_pool` (type, difficulty, retired, rand). A pool failure never blocks practice: the code logs it and writes a case instead. Bump `POOL_VERSION` when the case prompt changes.
+Firestore `case_pool/{fingerprint}` plus `learners/{lid}/seen/{fingerprint}`, which needs the composite index on `case_pool` (type, difficulty, retired, rand). A pool failure never blocks practice: the code logs it and writes a case instead. Bump `POOL_VERSION` when the case prompt changes. Cases are kept varied in `variety.py`: each write is given a random setting (an industry and a product area) and the latest 30 titles already pooled for that kind to avoid, and `add_to_pool` refuses a title that is already pooled for the kind (compared without case, punctuation or a leading "the"). A pool check on Dec 28, 2026 found 13 of 30 PRD cases and 14 of 30 spot-the-flaw cases were repeats before this. `POOL_VERSION` is 3.
 
 ### Filling it ahead of time
 
