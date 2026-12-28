@@ -12,6 +12,7 @@ export type Skill = { id: string; name: string; group: string; mastery: number; 
 export type Today = { pick: Skill; due: Skill[]; has_goal: boolean;
   /** The daily allowance shared by all learners: "new_paused" lets you finish what you started, "paused" stops the tutor and grading. */
   budget?: "ok" | "new_paused" | "paused" };
+import { GONE_HEADER, reportAccount, type Gone } from "./account";
 import { idToken } from "./auth";
 // The signed-in learner's id (the Firebase uid), set by App once login completes.
 export let LEARNER = "me";
@@ -20,15 +21,22 @@ async function authHeaders(): Promise<Record<string, string>> {
   const t = await idToken();
   return t ? { Authorization: `Bearer ${t}` } : {};
 }
+/** fetch, noticing a reply that says this account is deleted or being deleted. */
+async function request(path: string, init: RequestInit): Promise<Response> {
+  const r = await fetch(path, init);
+  const gone = r.headers.get(GONE_HEADER) as Gone | null;
+  if (gone) reportAccount(gone);
+  return r;
+}
 async function get<T>(path: string): Promise<T> {
-  const r = await fetch(path, { headers: await authHeaders() });
+  const r = await request(path, { headers: await authHeaders() });
   if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
   return r.json();
 }
 export const getSkills = () => get<{ skills: Skill[] }>(`/api/learners/${LEARNER}/skills`).then((d) => d.skills);
 export const getToday = () => get<Today>(`/api/learners/${LEARNER}/today`);
 export async function chat(text: string): Promise<string> {
-  const r = await fetch(`/api/learners/${LEARNER}/chat`, { method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: JSON.stringify({ text }) });
+  const r = await request(`/api/learners/${LEARNER}/chat`, { method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: JSON.stringify({ text }) });
   if (!r.ok) throw new Error(r.status === 503 ? "The tutor model is not configured on the server yet." : `${r.status}`);
   return (await r.json()).reply;
 }
@@ -52,7 +60,7 @@ export type Result = { grade_id?: string; type: Kind; feedback: string; scores: 
   retake?: { attempt_no: number; first: Record<string, number>; previous: Record<string, number> };
   revision?: { before: Record<string, number> } };
 async function post<T>(path: string, body?: unknown): Promise<T> {
-  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const r = await request(path, { method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!r.ok) {
     let detail = "";
     try { detail = (await r.json()).detail; } catch { /* not json */ }
@@ -104,7 +112,7 @@ export type TutorReply = { action: "ask" | "explain" | "skills" | "suggest"; tex
 export const askTutor = (messages: { role: "user" | "tutor"; text: string }[]) => post<TutorReply>(`/api/learners/${LEARNER}/tutor`, { messages });
 export const getGoal = () => get<GoalState>(`/api/learners/${LEARNER}/goal`);
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const r = await fetch(path, { method, headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const r = await request(path, { method, headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!r.ok) {
     let detail = "";
     try { detail = (await r.json()).detail; } catch { /* not json */ }
@@ -147,7 +155,7 @@ export type Work = { slot: string; sid: string; type: string; version: number; w
 export const getWork = () => get<{ items: Work[] }>(`/api/learners/${LEARNER}/work`).then((d) => d.items);
 /** The new version, or null when the server holds something newer. `keepalive` lets the save finish as the app closes. */
 export async function saveWork(slot: string, body: { sid: string; base: number; writer: string; draft: object; meta?: object }): Promise<number | null> {
-  const r = await fetch(`/api/learners/${LEARNER}/work/${slot}`, { method: "PUT", keepalive: true, headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: JSON.stringify(body) });
+  const r = await request(`/api/learners/${LEARNER}/work/${slot}`, { method: "PUT", keepalive: true, headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: JSON.stringify(body) });
   if (r.status === 409) return null;
   if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
   return (await r.json()).version;
@@ -161,3 +169,12 @@ export type ReportRef = { scenario_id?: string; grade_id?: string };
 export const getReported = (at: ReportRef) => get<{ reported: Reported }>(`/api/learners/${LEARNER}/reports?${new URLSearchParams(at as Record<string, string>)}`).then((d) => d.reported ?? {});
 export const sendReport = (body: ReportRef & { target: ReportTarget; reason: string; note: string; include_answer: boolean }) =>
   post<{ reason: string; note: string; pulled: boolean; already: boolean }>(`/api/learners/${LEARNER}/reports`, body);
+
+/** Delete everything about the signed-in learner. Needs a sign-in from the last few minutes. */
+export async function deleteAccount(): Promise<void> {
+  const r = await request(`/api/learners/${LEARNER}/delete-account`, { method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders()) }, body: JSON.stringify({ confirm: "delete" }) });
+  if (r.ok) return;
+  let detail = "";
+  try { detail = (await r.json()).detail; } catch { /* not json */ }
+  throw Object.assign(new Error(detail || `${r.status} ${r.statusText}`), { status: r.status, gone: r.headers.get(GONE_HEADER) ?? undefined });
+}

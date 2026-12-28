@@ -264,6 +264,7 @@ The web app and an HTTP API are built. The web screens call the tools in a fixed
 | `POST /api/learners/{id}/mock`, `/mock/{id}/answer`, `/mock/{id}/finish` | Mock interview: start, answer each question, finish with scores |
 | `GET /api/learners/{id}/work`, `PUT, DELETE /work/{slot}` | Unfinished cases and drafts, shared between devices |
 | `POST /api/learners/{id}/end` | Close the session |
+| `POST /api/learners/{id}/delete-account` | Delete the learner's data and sign-in; needs a sign-in under 5 minutes old. Afterwards every learner route answers 410 |
 | `POST /api/tasks/pool` | Write one pooled case; only the Cloud Tasks queue may call it |
 
 **Sync between devices.** The server keeps one unfinished item per slot (each practice case type, stakeholder pushback, the mock interview), registered when the case is created. It holds a pointer to the scenario and the draft: picks, text, timer, unsent reply. The case and conversation are always read from the scenario. Every draft save names the version it was made on top of, and an older one is refused (409), so a device that fell behind cannot overwrite newer work. If both devices changed the text, the server's copy wins; if the other changed only the timer, the local text is kept. The web app keeps a localStorage copy for offline use, saves about a second after a change, and reloads when it comes back into view. A mock reply also says how many turns the device had seen. Storage: Firestore `learners/{lid}/work/{slot}`, written in a transaction.

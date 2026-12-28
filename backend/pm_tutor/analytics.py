@@ -33,6 +33,12 @@ class BigQuerySink:
         except Exception:  # analytics must never break a lesson
             log.warning("bigquery insert failed", exc_info=True)
 
+    def delete_learner(self, learner: str) -> None:
+        """Remove a learner's rows. Raises if BigQuery refuses, for instance while rows are still being streamed."""
+        from google.cloud import bigquery
+        config = bigquery.QueryJobConfig(query_parameters=[bigquery.ScalarQueryParameter("learner", "STRING", learner)])
+        self.client.query(f"DELETE FROM `{self.table}` WHERE learner = @learner", job_config=config).result(timeout=60)
+
 
 def _hash(lid: str) -> str:
     return hashlib.sha256(lid.encode()).hexdigest()[:16]
@@ -46,6 +52,9 @@ class WithAnalytics:
 
     def __getattr__(self, name):
         return getattr(self._store, name)
+
+    def erase_analytics(self, learner_hash):
+        self._sink.delete_learner(learner_hash)
 
     def add_event(self, lid, sid, kind, content):
         self._store.add_event(lid, sid, kind, content)

@@ -8,6 +8,7 @@ Paths follow the design doc:
   scenarios/{scenario_id}
   learners/{learner_id}/work/{slot}   (the unfinished case of each type, shared by the learner's devices)
   learners/{learner_id}/claims/{key}  (work only one request may do, such as grading a case)
+  deletions/{hashed learner_id}       (accounts being deleted or just deleted; see erase.py)
 """
 import copy
 import hashlib
@@ -65,6 +66,7 @@ class MemoryStore:
         self.work, self.work_lock = defaultdict(dict), threading.Lock()
         self.claims = {}
         self.reports, self.pulls = {}, defaultdict(int)
+        self.deletions = {}
 
     def get_learner(self, lid):
         if lid not in self.learners:
@@ -261,6 +263,37 @@ class MemoryStore:
         with self.work_lock:
             self.pulls[day] += 1
             return self.pulls[day]
+
+    # Account deletion (erase.py). Everything held about one learner, and the record of the request.
+    def erase_learner(self, lid, learner_hash):
+        with self.work_lock:
+            for rid in [i for i, r in self.reports.items() if r.get("learner") == learner_hash]:
+                del self.reports[rid]
+            gone = {s for s, sc in self.scenarios.items() if sc.get("learner_id") == lid}
+            gone |= {g.get("scenario_id") for (owner, _), g in self.grades.items() if owner == lid}
+            gone |= {w.get("sid") for w in self.work.get(lid, {}).values()}
+            for sid in gone:
+                self.scenarios.pop(sid, None)
+            for table in (self.sessions, self.events, self.grades, self.claims):
+                for k in [k for k in table if k[0] == lid]:
+                    del table[k]
+            for by_learner in (self.learners, self.chats, self.work, self.pool_seen):
+                by_learner.pop(lid, None)
+
+    def erase_analytics(self, learner_hash):
+        """Nothing to do without an analytics copy; analytics.py overrides this."""
+
+    def deletion_get(self, key):
+        return copy.deepcopy(self.deletions.get(key))
+
+    def deletion_set(self, key, data):
+        self.deletions[key] = copy.deepcopy(data)
+
+    def deletion_list(self):
+        return [(k, copy.deepcopy(v)) for k, v in self.deletions.items()]
+
+    def deletion_remove(self, key):
+        self.deletions.pop(key, None)
 
 
 class FirestoreStore:
@@ -518,6 +551,40 @@ class FirestoreStore:
         ref = self.db.collection("report_pulls").document(day)
         ref.set({"n": firestore.Increment(1)}, merge=True)
         return ref.get().to_dict()["n"]
+
+    def erase_learner(self, lid, learner_hash):
+        learner = self._learner(lid)
+        for d in self.db.collection("reports").where("learner", "==", learner_hash).stream():
+            d.reference.delete()
+        # Scenarios are not stored under the learner. Grades and work are read first, to catch any they name.
+        ids = {d.id for d in self.db.collection("scenarios").where("learner_id", "==", lid).select([]).stream()}
+        ids |= {d.to_dict().get("scenario_id") for d in learner.collection("grades").stream()}
+        ids |= {w.get("sid") for w in self.get_work(lid).values()}
+        for sid in filter(None, ids):
+            self.db.collection("scenarios").document(sid).delete()
+        # Every subcollection, including sessions/reports/events, whose session document was never created.
+        self.db.recursive_delete(learner)
+        if learner.get().exists or any(True for c in learner.collections() for _ in c.list_documents()):
+            raise RuntimeError("learner data is still there after deleting it")
+
+    def erase_analytics(self, learner_hash):
+        """Nothing to do without an analytics copy; analytics.py overrides this."""
+
+    def _deletion(self, key):
+        return self.db.collection("deletions").document(key)
+
+    def deletion_get(self, key):
+        snap = self._deletion(key).get()
+        return snap.to_dict() if snap.exists else None
+
+    def deletion_set(self, key, data):
+        self._deletion(key).set(data)
+
+    def deletion_list(self):
+        return [(d.id, d.to_dict()) for d in self.db.collection("deletions").stream()]
+
+    def deletion_remove(self, key):
+        self._deletion(key).delete()
 
 
 # ---- JSON that keeps datetimes, for documents stored as one string ----------------

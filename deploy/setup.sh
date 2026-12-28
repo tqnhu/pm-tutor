@@ -34,6 +34,14 @@ gcloud tasks queues create pm-tutor-pool "${QUEUE_ARGS[@]}" 2>/dev/null || gclou
 gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$SA" --role=roles/cloudtasks.enqueuer --condition=None >/dev/null
 # The app signs each task as its own service account, so it needs permission to act as itself.
 gcloud iam service-accounts add-iam-policy-binding "$SA" --member="serviceAccount:$SA" --role=roles/iam.serviceAccountUser >/dev/null
+# Account deletion removes the learner's Google sign-in. The app gets that one permission and no other, on the
+# project that holds Firebase Authentication (set FIREBASE_PROJECT if it is not PROJECT).
+FIREBASE_PROJECT="${FIREBASE_PROJECT:-$PROJECT}"
+gcloud services enable identitytoolkit.googleapis.com --project "$FIREBASE_PROJECT"
+gcloud iam roles create pmTutorDeleteUser --project "$FIREBASE_PROJECT" --title="PM tutor: delete a sign-in" \
+  --permissions=firebaseauth.users.delete 2>/dev/null || echo "delete-user role exists"
+gcloud projects add-iam-policy-binding "$FIREBASE_PROJECT" --member="serviceAccount:$SA" \
+  --role="projects/${FIREBASE_PROJECT}/roles/pmTutorDeleteUser" --condition=None >/dev/null
 gcloud secrets create gemini-api-key --replication-policy=automatic 2>/dev/null || echo "secret exists"
 echo "Gemini key: create a free key in Google AI Studio, then add it as a version of the secret (not in chat or git):"
 echo "  Console > Security > Secret Manager > gemini-api-key > New version, or: printf %s \"\$KEY\" | gcloud secrets versions add gemini-api-key --data-file=-"
