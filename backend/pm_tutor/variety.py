@@ -137,7 +137,7 @@ def choose(kind: str, seeds: list, avoid: list, rng=random) -> dict:
     # weighted random order: with nothing pooled a model comes first in proportion to its weight, and every case
     # already pooled makes that model less likely to be offered
     keys = {m: (mcount[m] + 1) / MODELS[m][0] * rng.expovariate(1.0) for m in ok}
-    for m in sorted(ok, key=keys.get)[:3]:
+    for m in sorted(ok, key=lambda m: keys[m])[:3]:
         options.append({"business_model": m, "sector": _least(MODELS[m][1], lambda s, m=m: pcount[(m, s)], rng)[0]})
     out.update(situation=sid, situation_text=text, options=options)
     if kind == "critique":
