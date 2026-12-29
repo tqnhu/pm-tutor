@@ -52,7 +52,7 @@ def _is_excerpt(quote: str, haystack: str) -> bool:
 
 
 SOLVE_SYSTEM = (
-    "You are an experienced B2B SaaS product manager. Solve the scenario you are given: "
+    "You are an experienced product manager. Solve the scenario you are given: "
     "choose the top three items and explain briefly. Also list anything ambiguous, "
     "contradictory or missing that would stop a careful reader from answering. "
     'JSON: {"top3": [item ids], "reasoning": str, "problems": [str]}'
@@ -62,6 +62,7 @@ COMPARE_SYSTEM = (
     "(a) the scenario has no contradictions or missing information needed to answer, "
     "(b) the answer key is defensible given the evidence shown, and (c) the blind solution "
     "agrees with the key, or differs in a way that shows the key is one reasonable view. "
+    "Also set verified to false if the business and situation described are not a plausible real-world combination. "
     'JSON: {"verified": bool, "notes": str}'
 )
 CONSISTENCY_SYSTEM = (
@@ -69,6 +70,7 @@ CONSISTENCY_SYSTEM = (
     "only if the persona facts are internally consistent, the underlying problem is supported "
     "by the persona facts, the stated request differs from the underlying problem (so the "
     "learner must dig), and the public intro does not reveal the underlying problem. "
+    "Also set verified to false if the business and situation described are not a plausible real-world combination. "
     'JSON: {"verified": bool, "notes": str}'
 )
 MOCK_CHECK_SYSTEM = (
@@ -86,7 +88,8 @@ REVIEW_SYSTEM = (
     "everything needed to answer and no contradictions, including numbers: multiply out any revenue, "
     "customer count, conversion rate and price given, and set verified to false if they cannot all be "
     "true at once, naming the mismatch in notes, (b) the private notes are concrete and defensible given "
-    "the public part, and (c) the public part does not give the private notes away. "
+    "the public part, (c) the public part does not give the private notes away, and (d) the business and situation "
+    "described are a plausible real-world combination. "
     'JSON: {"verified": bool, "notes": str}'
 )
 NUMBERS_SYSTEM = (

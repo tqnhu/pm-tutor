@@ -13,27 +13,27 @@ from .limits import LimitError, require_new, spend
 from .llm import ask_json
 from .skills import CHAT_TYPES, COMPANY_STYLES, MAX_MOCK_ANSWERS, MAX_PUSHBACK_REPLIES, MOCK_KINDS, RUBRICS, SKILLS, review_days
 from .store import now
-from .variety import norm_title, note as variety_note, variety_for
+from .variety import norm_title, note as variety_note, seed_of, variety_for
 from .tasks import request_top_up
 from .tools import MOVED_ON, ToolError, Tools, job_of
 
 MAX_ANSWER_CHARS = 4000
 POOLED_KINDS = ("prioritization", "interview", "strategy", "prd", "critique", "metrics", "experiment")  # kinds served from the pool of verified cases
 # Mock interviews and pushback are not pooled: a mock is written for the learner's goal role.
-POOL_VERSION = 3  # bump when the case prompt changes, so old pooled cases can be told apart
+POOL_VERSION = 4  # bump when the case prompt changes, so old pooled cases can be told apart
 log = logging.getLogger(__name__)
 ITEMS = 6
 GRADING_SECONDS = 300  # how long one grading request may hold its claim before a retry may take over
 
 CASE_SYSTEM = (
-    "You write one prioritization case for a product manager learning on the job. B2B SaaS, "
-    "realistic, solvable from the evidence shown. Give exactly {n} candidate items with short "
+    "You write one prioritization case for a product manager learning on the job. Use the business "
+    "described below if one is given. Realistic, solvable from the evidence shown. Give exactly {n} candidate items with short "
     "ids (a to f), each with a one-line name and a detail of two or three sentences containing "
     "concrete evidence (customers affected, revenue, effort, deadlines). One or two items must "
     "be tempting but weaker, in a way a careful reader can see from the evidence (for example a "
     "large request with little revenue behind it, or a high cost for a small gain). Pick a fresh "
     "decoy each time: do not default to dark mode, a CEO's relative or a junior developer's weekend "
-    "prototype. Vary the company, product and constraint (weeks, points, budget, headcount). The "
+    "prototype. Vary the company, product and constraint (weeks, points, budget, headcount). The title names the product or company, as in 'Reminders at Fieldly', and never uses the words squeeze, crunch or Q3. The "
     "context states the situation and the capacity limit only. It must not name which kind of "
     "outcome leadership cares about (revenue, retention, enterprise deals), because that points at "
     "the answer. The private answer key lists the best three item ids in order and a short "
@@ -44,7 +44,7 @@ CASE_SYSTEM = (
 
 INTERVIEW_SYSTEM = (
     "You write one customer-discovery interview case for a product manager learning on the job. "
-    "B2B SaaS. The learner will interview a customer persona and then name the customer's underlying "
+    "Use the business described below if one is given. The learner will interview a customer persona and then name the customer's underlying "
     "problem. The customer's stated request must differ from the underlying problem, and the "
     "underlying problem must be supported by specific past events in the persona facts (dates, "
     "numbers, what happened next), so a learner who asks about past behavior can find it. The public "
@@ -54,10 +54,9 @@ INTERVIEW_SYSTEM = (
 )
 STRATEGY_SYSTEM = (
     "You write one product-strategy case for a product manager learning on the job. A realistic company, a market "
-    "move (a competitor, a new segment, a pricing or platform decision) and concrete numbers. The numbers "
+    "move (the move is named below if one is given) and concrete numbers. The numbers "
     "must reconcile: if you give ARR, customer counts, conversion and price, multiply them out and make "
-    "sure they agree before you write the case. Vary the setting; do not default to a freemium launch "
-    "against a competitor. The learner writes a "
+    "sure they agree before you write the case. The learner writes a "
     "short recommendation, so the case must have enough facts to reason from but no single right answer. "
     "'question' asks what to do. 'strong_points' (3 to 5) are the things a strong answer contains, 'pitfalls' (2 to 4) "
     "are common weak answers. Do not hint at the recommendation in the public part. Difficulty: {difficulty}. "
@@ -75,8 +74,8 @@ PRD_SYSTEM = (
 )
 CRITIQUE_SYSTEM = (
     "You write one 'spot the flaw' exercise for a product manager learning on the job. Write a short piece of "
-    "flawed product material (a pricing analysis, a roadmap, a survey question set, a metrics summary or a launch "
-    "plan) of 80 to 160 words, with 3 to 5 real flaws that would lead to a wrong decision, plus at most one harmless "
+    "flawed product material (the type is named below if one is given; otherwise a roadmap, a survey, a metrics "
+    "summary or a launch plan) of 80 to 160 words, with 3 to 5 real flaws that would lead to a wrong decision, plus at most one harmless "
     "oddity. The flaws must be discoverable from the text itself. 'intro' is one or two sentences of setting. "
     "'artifact' is the material itself. 'flaws' lists each flaw and why it matters. Do not label the flaws in the "
     "public part. Difficulty: {difficulty}. Skills being practised: {skills}.\n"
@@ -206,9 +205,10 @@ def new_case(tools: Tools, llm, kind: str = "prioritization", queue=None, person
             log.warning("pool miss kind=%s difficulty=%s", kind, act["difficulty"])
         out = write_case(tools, llm, kind, act, variety=variety_for(tools.store, kind) if kind in POOLED_KINDS else None)
         if kind in POOLED_KINDS:
-            add_to_pool(tools, out["scenario_id"], act, seen_by=tools.learner_id)
+            add_to_pool(tools, out["scenario_id"], act, seen_by=tools.learner_id, seed=out.get("seed"))
     if queue and kind in POOLED_KINDS and not personal:
         request_top_up(queue, tools.store, tools.learner_id, act["type"], act["difficulty"])
+    out.pop("seed", None)  # for the pool only; never sent to the learner
     out["version"] = work.start(tools.store, tools.learner_id, out["scenario_id"], out)
     return out
 
@@ -239,7 +239,7 @@ def _title_taken(store, kind: str, public: dict) -> bool:
         return False
 
 
-def add_to_pool(tools: Tools, scenario_id: str, act: dict, seen_by=None):
+def add_to_pool(tools: Tools, scenario_id: str, act: dict, seen_by=None, seed=None):
     """Share a case that has passed verification. Returns the pool id, or None if it was a duplicate or failed."""
     try:
         sc = tools.store.get_scenario(scenario_id)
@@ -250,7 +250,7 @@ def add_to_pool(tools: Tools, scenario_id: str, act: dict, seen_by=None):
         return tools.store.pool_add({
             "type": sc["type"], "difficulty": act["difficulty"], "skills": list(sc["skills"]),
             "public": sc["public"], "private": sc["private"], "verifier_notes": sc.get("verifier_notes", ""),
-            "version": POOL_VERSION}, seen_by=seen_by)
+            "version": POOL_VERSION, **({"seed": seed} if seed else {})}, seen_by=seen_by)
     except Exception:
         log.exception("case pool write failed")
         return None
@@ -268,12 +268,14 @@ def write_case(tools: Tools, llm, kind: str, act: dict, job: dict | None = None,
         template, clean = _CASES[kind]  # type: ignore[assignment]
     system = (CASE_SYSTEM.format(n=ITEMS, **fmt) if kind == "prioritization"
               else INTERVIEW_SYSTEM.format(**fmt) if kind == "interview" else template.format(**fmt))
-    system += note_for(job) + variety_note(variety)
+    system += note_for(job) + variety_note(variety, kind)
     notes = ""
     for _ in range(2):
         prompt = "Write the case." + (f" Your previous case failed review: {notes}. Fix that." if notes else "")
         try:
-            public, private = clean(ask_json(llm, system, prompt, max_tokens=2500))
+            raw = ask_json(llm, system, prompt, max_tokens=2500)
+            used = raw.get("setting_used") if isinstance(raw, dict) else None
+            public, private = clean(raw)
             if job:
                 public = {**public, "for_job": True}
             made = tools.call("create_scenario", {"type": act["type"], "skills": act["target_skills"],
@@ -286,7 +288,7 @@ def write_case(tools: Tools, llm, kind: str, act: dict, job: dict | None = None,
         verdict = tools.call("verify_scenario", {"scenario_id": made["scenario_id"]})
         if verdict.get("verified"):
             return {"scenario_id": made["scenario_id"], "type": kind, "focus_skill": act["focus_skill"],
-                    "difficulty": act["difficulty"], "public": public}
+                    "difficulty": act["difficulty"], "public": public, "seed": seed_of(variety, used)}
         notes = verdict.get("notes") or verdict.get("error") or "not verified"
     raise PracticeError(502, "Could not write a sound case just now. Try again in a moment.")
 

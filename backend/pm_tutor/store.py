@@ -222,6 +222,10 @@ class MemoryStore:
         return sum(1 for c in self.pool.values()
                    if c["type"] == type and c["difficulty"] == difficulty and not c["retired"])
 
+    def pool_seeds(self, type):
+        """The seed (situation, business model, sector) of each active pooled case of this type that has one."""
+        return [dict(c["seed"]) for c in self.pool.values() if c["type"] == type and not c["retired"] and c.get("seed")]
+
     def pool_titles(self, type, limit=30, include_retired=False):
         """Titles of the pooled cases of this type, newest first. `include_retired` adds the pulled ones."""
         rows = sorted((c for c in self.pool.values() if c["type"] == type and (include_retired or not c["retired"])),
@@ -506,6 +510,11 @@ class FirestoreStore:
 
     def pool_count(self, type, difficulty):
         return list(self._pool_query(type, difficulty).count().get())[0][0].value
+
+    def pool_seeds(self, type):
+        """The seed (situation, business model, sector) of each active pooled case of this type that has one."""
+        docs = self.db.collection("case_pool").where("type", "==", type).where("retired", "==", False).select(["seed"]).stream()
+        return [d.to_dict()["seed"] for d in docs if (d.to_dict() or {}).get("seed")]
 
     def pool_titles(self, type, limit=30, include_retired=False):
         """Titles of the pooled cases of this type, newest first. Reads only the title and date."""
