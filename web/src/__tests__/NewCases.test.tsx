@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Practice from "../screens/Practice";
@@ -6,6 +6,9 @@ import Mock, { MockFeedback } from "../screens/Mock";
 import { boxedAnswer, boxesReady, PRD_FIELDS } from "../screens/Written";
 import { fail, stubApi } from "../test-utils";
 import { mockScores } from "./fixtures";
+
+/** The arranged case: its wording is also in the "as text" block above, so look inside the panel. */
+const panel = (name = "The context") => within(screen.getByRole("region", { name }));
 
 const base = { scenario_id: "c1", focus_skill: "x", difficulty: "medium" };
 const cases = {
@@ -25,7 +28,7 @@ describe("Strategy, PRD and spot-the-flaw cases", () => {
     open("strategy");
     expect(await screen.findByRole("heading", { name: "A free tier from a rival" })).toBeTruthy();
     expect(calls[0].path).toContain("kind=strategy");
-    expect(screen.getByText("Do you respond, and how?")).toBeTruthy();
+    expect(panel("Your expected actions").getByText("Do you respond, and how?")).toBeTruthy();
     expect(screen.getByText("A clear recommendation")).toBeTruthy(); // what you are scored on
     expect(screen.getByText("Strategy · medium")).toBeTruthy();
   });
@@ -50,7 +53,7 @@ describe("Strategy, PRD and spot-the-flaw cases", () => {
     const calls = stubApi({ "POST /practice/case": cases.prd, "POST /practice/c1/submit": { type: "prd", feedback: "Problem first, good.", scores, answer_key: { strong_points: ["Starts from the problem"] } } });
     open("prd");
     await screen.findByRole("heading", { name: "Reminders" });
-    expect(screen.getByText(/Customers keep asking for reminders/)).toBeTruthy();
+    expect(panel().getByText(/Customers keep asking for reminders/)).toBeTruthy();
     const boxes = ["Problem", "Goal and success measure", "Non-goals", "Proposed solution"].map((n) => screen.getByLabelText(n) as HTMLTextAreaElement);
     const submit = screen.getByRole("button", { name: "Submit answer" }) as HTMLButtonElement;
     const fill = ["Agency leads miss deadlines.", "Cut missed deadlines by 20% in Q2.", "No SMS, no recurring rules.", "Email reminders a day before."];
@@ -69,7 +72,7 @@ describe("Strategy, PRD and spot-the-flaw cases", () => {
     const calls = stubApi({ "POST /practice/case": cases.metrics, "POST /practice/c1/submit": { type: "metrics", feedback: "A clear failure line.", scores, answer_key: { strong_points: ["Counts repeat orders"] } } });
     open("metrics");
     await screen.findByRole("heading", { name: "Reorder last meal" });
-    expect(screen.getByText(/one-tap reorder button/)).toBeTruthy();
+    expect(panel().getByText(/one-tap reorder button/)).toBeTruthy();
     const boxes = ["Primary metric", "Guardrail", "What would prove you wrong"].map((n) => screen.getByLabelText(n) as HTMLTextAreaElement);
     const submit = screen.getByRole("button", { name: "Submit answer" }) as HTMLButtonElement;
     const fill = ["Second orders per weekly user.", "Average order value stays above 23.", "No lift after four weeks."];
@@ -96,7 +99,8 @@ describe("Strategy, PRD and spot-the-flaw cases", () => {
   it("spot the flaw: shows the material, and the key lists each flaw with why it matters", async () => {
     stubApi({ "POST /practice/case": cases.critique, "POST /practice/c1/submit": { type: "critique", feedback: "Found two.", scores, answer_key: { flaws: [{ flaw: "Ran during a sale", why: "Traffic was unusual" }], fix_ideas: ["Run two full weeks"] } } });
     open("critique");
-    expect(await screen.findByText("B won after 3 days, during a sale.")).toBeTruthy();
+    await screen.findByRole("region", { name: "The context" });
+    expect(panel().getByText("B won after 3 days, during a sale.")).toBeTruthy();
     await userEvent.type(screen.getByRole("textbox"), "The test is too short and ran during a sale, so the result may not hold.");
     await userEvent.click(screen.getByRole("button", { name: "Submit answer" }));
     expect(await screen.findByText("Ran during a sale")).toBeTruthy();

@@ -81,4 +81,5 @@
   .glossary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lessonpanel { width: 520px; padding: 24px 32px; }
   .lesson h1 { font-size: 30px; }
+  .panel .itemlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
 }

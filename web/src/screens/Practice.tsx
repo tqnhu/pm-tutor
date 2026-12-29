@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Case, Kind, LEARNER, newCase, Result, reviseCase, submitAnswer } from "../api";
-import { Bar, Doodle, Label, TaskCard, Tips, Title } from "../components/ui";
+import { Bar, Doodle, Label, Tips, Title } from "../components/ui";
 import ReportLink from "../components/Report";
+import CaseStrip, { Bars, Figures, Story } from "../components/CaseStrip";
+import { efforts, sentences } from "../caseText";
 import Timer from "../components/Timer";
 import { suggestedFor, useClock } from "../timer";
 import Discovery from "./Discovery";
@@ -201,15 +203,10 @@ export default function Practice({ goList, goHistory, kind, onResult, request }:
   }
 
   const slots = [0, 1, 2].map((i) => picks[i]);
-  const brief = <>
-        <div className="stack" style={{ gap: 10 }}>
-          <h1 id="case-title">{state.case.public.title}</h1>
-          <p className="lead">{state.case.public.context}</p>
-        </div>
-        <TaskCard>Pick your top three in order, then say why.{state.case.public.question ? ` ${state.case.public.question}` : ""}</TaskCard>
-        {revision && <Tips tips={revision.tips} />}
-        <div className="rule"><Label>Pick your top three, in order ({picks.length}/3)</Label></div>
-  </>;
+  const said = sentences(state.case.public.context);
+  const where = said.find((t) => /^you are (the |a |an )?(product manager|pm)\b/i.test(t));
+  const rest = said.filter((t) => t !== where).join(" ");
+  const effort = efforts(items);
   const summary = picks.length === 3 && <div className="t3sum" role="group" aria-label="Your top three">
           {slots.map((id, i) => <button type="button" key={id} className={"t3pill" + (folded && peek === id ? " on" : "")} aria-expanded={folded ? peek === id : undefined} aria-controls="peek-card" onClick={() => { if (!folded) return; setPeek(peek === id ? null : id); }}><b>{i + 1}</b><span>{name(id)}</span></button>)}
           <button type="button" className="t3act" aria-expanded={!folded} aria-controls="item-list" onClick={() => { setListOpen((o) => !o); setPeek(null); }}>{folded ? "Change" : "Done"} <span aria-hidden="true">{folded ? "\u25be" : "\u25b4"}</span></button>
@@ -228,6 +225,18 @@ export default function Practice({ goList, goHistory, kind, onResult, request }:
             </button>;
           })}
         </div>;
+  const brief = <CaseStrip title={<h1 id="case-title">{state.case.public.title}</h1>} where={where} text={[state.case.public.context, ...items.map((i) => `${i.name}: ${i.detail}`)]}
+          context={<>
+            <Story text={rest} />
+            <div className="rule"><Label>Pick your top three, in order ({picks.length}/3)</Label></div>
+            {!desktop && summary}
+            {list}
+            {effort.length > 0 && <Bars title="Time each takes" max={Math.max(...effort.map((e) => e.value))}
+              rows={effort.map((e) => ({ label: e.name, value: e.value, shown: `${e.value} ${e.unit}${e.value === 1 ? "" : "s"}` }))} />}
+            <Figures text={rest} />
+          </>}
+          question={`Pick your top three in order, then say why.${state.case.public.question ? ` ${state.case.public.question}` : ""}`}
+          steps={["Pick your top three, in order", "Say why"]} />;
   const topThree = <section className="sticker" style={{ position: "relative" }} aria-labelledby="top3"><Doodle />
           <h2 id="top3" style={{ fontSize: 26 }}>Your top three</h2>
           <ol className="top3">{slots.map((id, i) => id
@@ -251,7 +260,7 @@ export default function Practice({ goList, goHistory, kind, onResult, request }:
   return <>
     {timerRow}
     {desktop
-      ? <CaseDesktop brief={brief} list={list} topThree={topThree} answer={answer} />
-      : <CasePhone brief={brief} summary={summary} list={list} answer={answer} />}
+      ? <CaseDesktop brief={brief} tips={revision && <Tips tips={revision.tips} />} topThree={topThree} answer={answer} />
+      : <CasePhone brief={brief} tips={revision && <Tips tips={revision.tips} />} answer={answer} />}
   </>;
 }
