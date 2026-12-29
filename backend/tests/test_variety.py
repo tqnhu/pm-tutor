@@ -117,12 +117,13 @@ def test_the_least_used_situation_is_chosen_and_the_model_options_are_plausible_
 def test_typical_business_models_come_up_more_often_than_rare_ones():
     firsts = [variety.choose("prd", [], [], random.Random(i))["options"][0]["business_model"] for i in range(300)]
     assert firsts.count("B2B SaaS") > firsts.count("game") + 20
+    assert len(set(firsts)) >= 6  # weighted, not fixed: an empty pool does not always start with the same three
 
 
 def test_a_business_model_already_well_covered_is_not_offered_first():
     seeds = [{"situation": "control", "business_model": "B2B SaaS", "sector": "HR"}] * 40
-    firsts = {variety.choose("prd", seeds, [], random.Random(i))["options"][0]["business_model"] for i in range(30)}
-    assert "B2B SaaS" not in firsts
+    firsts = [variety.choose("prd", seeds, [], random.Random(i))["options"][0]["business_model"] for i in range(200)]
+    assert firsts.count("B2B SaaS") < 8  # about 25 in 100 when nothing is pooled
 
 
 def test_the_model_choice_is_checked_and_the_seed_is_stored_on_the_pooled_case():
