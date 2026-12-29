@@ -25,7 +25,7 @@ def write_one(tools, llm, kind, difficulty):
     """Write, verify and pool one case. Returns its pool id, or None if it was a duplicate."""
     act = {"type": kind, "difficulty": difficulty, "focus_skill": "", "target_skills": list(RUBRICS[kind])}
     out = write_case(tools, llm, kind, act, variety=variety_for(tools.store, kind))
-    return add_to_pool(tools, out["scenario_id"], act)
+    return add_to_pool(tools, out["scenario_id"], act, seed=out.get("seed"))
 
 
 def fill(store, llm, target=10, kind="prioritization", difficulties=DIFFICULTIES, pause=0.0, say=print) -> dict:
@@ -60,16 +60,68 @@ def fill_all(store, llm, target=10, kinds=POOLED_KINDS, difficulties=DIFFICULTIE
     return {k: fill(store, llm, target, k, difficulties, pause, say) for k in kinds}
 
 
+def print_coverage(store, kinds, say=print):
+    """Read-only: how many tagged pooled cases use each situation and business model, per kind."""
+    from .variety import coverage
+    for kind, c in coverage(store, kinds).items():
+        say(f"\n{kind}: {c['total']} active, {c['untagged']} without a seed")
+        thin = [i for i, n in c["situations"].items() if n < 2]
+        say("  situations: " + ", ".join(f"{i} {n}" for i, n in c["situations"].items()))
+        say("  business models: " + (", ".join(f"{m} {n}" for m, n in sorted(c["models"].items(), key=lambda x: -x[1])) or "none yet"))
+        if thin:
+            say("  fewer than two cases: " + ", ".join(thin))
+
+
+def preview(real, llm, kinds, n, pause=0.0, say=print):
+    """Write n cases per kind into a throwaway in-memory store, reading titles and seeds from the real pool, so the
+    picks and the title check see what is already there. Nothing is written to the real pool."""
+    from .store import MemoryStore
+    from .tools import Tools
+
+    class Overlay(MemoryStore):
+        def pool_titles(self, type, limit=30, include_retired=False):
+            return (super().pool_titles(type, limit, include_retired) + real.pool_titles(type, limit, include_retired))[:max(limit, 30)]
+
+        def pool_seeds(self, type):
+            return super().pool_seeds(type) + real.pool_seeds(type)
+
+    store = Overlay()
+    tools = Tools(store, llm, FILLER, "pool")
+    for kind in kinds:
+        for i in range(n):
+            d = DIFFICULTIES[i % len(DIFFICULTIES)]
+            try:
+                fp = write_one(tools, llm, kind, d)
+            except Exception as e:
+                say(f"{kind}/{d}: {type(e).__name__}"); time.sleep(max(pause, 20.0)); continue
+            case = store.pool.get(fp) if fp else None
+            if not case:
+                say(f"{kind}/{d}: not pooled (taken title or failed review)")
+            else:
+                sd = case.get("seed") or {}
+                say(f"{kind}/{d}: {case['public'].get('title')!r} | {sd.get('situation', '-')} | {sd.get('business_model', '-')}, {sd.get('sector', '-')}")
+            if pause:
+                time.sleep(pause)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--target", type=int, default=10, help="verified cases wanted per difficulty")
     ap.add_argument("--pause", type=float, default=0.0, help="seconds to wait between cases")
     ap.add_argument("--kind", choices=POOLED_KINDS, action="append", help="only this case type (repeatable); default all")
+    ap.add_argument("--coverage", action="store_true", help="print how the pooled cases cover situations and business models, then stop (read-only)")
+    ap.add_argument("--preview", type=int, metavar="N", help="write N cases per type to a throwaway store and print them; nothing is pooled")
     ap.add_argument("--difficulty", choices=DIFFICULTIES, action="append", help="only this difficulty (repeatable)")
     args = ap.parse_args()
     from .api import make_store
     from .llm import make_llm
     store = make_store()
+    if args.coverage:
+        print_coverage(store, tuple(args.kind or POOLED_KINDS))
+        return
+    if args.preview:
+        preview(store, make_llm(), tuple(args.kind or POOLED_KINDS), args.preview, args.pause)
+        return
     try:  # this daily job also finishes account deletions; a problem there must not stop the fill
         print("deletions:", sweep_from_env(store))
     except Exception:
