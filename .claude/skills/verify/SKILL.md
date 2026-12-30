@@ -22,3 +22,17 @@ Without a model: seed `FirestoreStore("demo-test").pool_add(...)` for each diffi
 save a draft and report it through the UI. Grading does not work.
 
 On a phone-sized screen the account button and tab bar are hidden while a case is open: reload to get to Today.
+
+## With a stub model (grading, model answers, pushback)
+
+Pass `llm_factory=lambda: Stub()`, where `Stub.create(system=, messages=)` returns
+`{"content": [{"type": "text", "text": ...}]}`. Pick the reply from the system prompt:
+
+- Grading (the prompt asks for `"scores"`): one score per skill listed in the rubric, each with a quote copied from the
+  learner's answer.
+- Model answer (the prompt mentions a "strong answer"): `{"model_answer": ..., "differences": []}`.
+- Quality checks start "You check": reply `{"verified": true}`. Match these before the case-writing prompts, which
+  share words with them.
+
+Daily caps apply locally too; set `REPORT_DAILY_CAP=100` for a long run. The owner tool for reports runs against the
+emulator: `cd backend && python -m pm_tutor.reports`.
