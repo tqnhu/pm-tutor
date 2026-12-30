@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import pytest
@@ -129,7 +130,6 @@ def test_reports_are_created_once_listed_and_updated(store):
     store.report_update("r1", status="kept")
     assert store.report_get("r1")["status"] == "kept"
     assert [i for i, _ in store.report_list()] == ["r2", "r1"]
-    assert [store.count_pull("2026-12-28"), store.count_pull("2026-12-28"), store.count_pull("2026-12-29")] == [1, 2, 1]
 
 
 def test_a_pulled_case_keeps_its_title_and_can_be_restored(store):
@@ -140,3 +140,31 @@ def test_a_pulled_case_keeps_its_title_and_can_be_restored(store):
     store.pool_restore(pid)
     assert store.pool_get(pid)["retired"] is False and store.pool_get(pid)["reviewed"] is True
     assert store.pool_get("nope") is None
+
+
+def test_a_daily_count_holds_when_requests_arrive_together(store):
+    with ThreadPoolExecutor(12) as pool:
+        got = list(pool.map(lambda _: store.spend_daily("a", "report", "2026-12-28", 5), range(12)))
+    assert sorted(n for n in got if n is not None) == [1, 2, 3, 4, 5]
+    assert got.count(None) == 7
+    assert store.spend_daily("a", "report", "2026-12-29", 5) == 1  # a new day starts again
+    assert store.spend_daily("b", "report", "2026-12-28", 5) == 1
+
+
+def test_pulls_at_the_same_moment_use_the_whole_cap_and_no_more(store):
+    ids = [store.pool_add({"type": "prd", "difficulty": "easy", "skills": [], "public": {"title": f"T{i}"}, "private": {}})
+           for i in range(12)]
+    with ThreadPoolExecutor(12) as pool:
+        got = list(pool.map(lambda i: store.pool_pull(i, "2026-12-28", 8), ids))
+    assert got.count("pulled") == 8 and got.count("daily_cap") == 4
+    assert sum(store.pool_get(i)["retired"] for i in ids) == 8
+
+
+def test_many_reports_of_one_case_use_one_pull(store):
+    pid = store.pool_add({"type": "prd", "difficulty": "easy", "skills": [], "public": {"title": "T"}, "private": {}})
+    other = store.pool_add({"type": "prd", "difficulty": "easy", "skills": [], "public": {"title": "U"}, "private": {}})
+    with ThreadPoolExecutor(8) as pool:
+        got = list(pool.map(lambda _: store.pool_pull(pid, "2026-12-28", 2), range(8)))
+    assert got.count("pulled") == 1 and got.count("already_pulled") == 7
+    assert store.pool_pull(other, "2026-12-28", 2) == "pulled"
+    assert store.pool_pull("nope", "2026-12-28", 2) == "not_shared"

@@ -1,7 +1,7 @@
 """Daily limits on model-backed work: per learner, and one shared by all learners.
 
-Per learner: writing new cases (mock interviews and pushback included), job ad reads and tutor chat, kept on the learner
-record; the coach has its own counter (coach.py). Cases taken from the shared pool cost no model call and
+Per learner: writing new cases (mock interviews and pushback included), job ad reads and tutor chat, each with its own
+counter; the coach has its own counter (coach.py). Cases taken from the shared pool cost no model call and
 are not counted. Model answers have their own cap. Caps come from CASE_DAILY_CAP,
 CHAT_DAILY_CAP, COMPARE_DAILY_CAP, JOBAD_DAILY_CAP and REPORT_DAILY_CAP. PULL_DAILY_CAP bounds how many
 pooled cases reports can pull in a day, across all learners.
@@ -40,17 +40,11 @@ def cap(kind: str) -> int:
 
 def spend(store, lid: str, kind: str) -> int:
     """Count one use of `kind` today and return how many are left. Raises LimitError when none are."""
-    day = now().strftime("%Y-%m-%d")
-    learner = store.get_learner(lid)
-    usage = learner.setdefault("usage", {})
-    entry = usage.get(kind) or {}
-    used = entry.get("n", 0) if entry.get("day") == day else 0
-    if used >= cap(kind):
+    used = store.spend_daily(lid, kind, _today(), cap(kind))
+    if used is None:
         counted = " Mock interviews and pushback count too." if kind == "case" else ""
         raise LimitError(f"You have used today's {cap(kind)} {NAMES[kind]}s. They reset tomorrow.{counted}")
-    usage[kind] = {"day": day, "n": used + 1}
-    store.save_learner(lid, learner)
-    return cap(kind) - used - 1
+    return cap(kind) - used
 
 
 def _today() -> str:

@@ -76,7 +76,7 @@ def test_reporting_twice_keeps_the_first_report_and_a_retake_counts_as_the_same_
     again = send(store, case(store, root_scenario_id=sid))
     assert again["already"] is True and again["reason"] == "repeat"
     assert len(store.report_list()) == 1
-    assert store.get_learner("a")["usage"]["report"]["n"] == 1
+    assert store.spend_daily("a", "report", now().strftime("%Y-%m-%d"), 5) == 2  # one was counted
 
 
 def test_only_the_learners_own_work_can_be_reported(store):
@@ -171,3 +171,12 @@ def test_api_reports_and_shows_what_was_reported_on_any_device(store):
     assert set(c.get(f"/api/learners/a/reports?grade_id={gid}").json()["reported"]) == {"case"}
     assert c.post("/api/learners/a/reports", json={**body, "reason": "nope"}).status_code == 422
     assert c.post("/api/learners/b/reports", json=body).status_code == 404
+
+
+@pytest.mark.parametrize("bad", ["a/b", "..", "__x__", "x" * 1600])
+def test_an_id_that_cannot_exist_is_not_found(store, bad):
+    c = TestClient(create_app(store))
+    body = {"target": "case", "reason": "repeat", "scenario_id": bad}
+    assert c.post("/api/learners/a/reports", json=body).status_code == 404
+    assert c.post("/api/learners/a/reports", json={"target": "feedback", "reason": "vague", "grade_id": bad}).status_code == 404
+    assert c.get("/api/learners/a/reports", params={"scenario_id": bad}).status_code == 404
