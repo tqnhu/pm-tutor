@@ -202,3 +202,12 @@ def test_preview_writes_nothing_to_the_real_pool():
     preview(real, llm, ("prd",), 2, say=said.append)
     assert real.pool_count("prd", "easy") == 1 and real.pool_count("prd", "medium") == 0
     assert "Smart Sort Inbox" in said[0] and "not pooled" in said[1]  # the real pool's title was seen and refused
+
+
+def test_spot_the_flaw_only_asks_for_flaws_that_fit_the_material():
+    assert set(variety.FITS) == {i for i, _ in variety.MATERIALS}
+    assert all(len(f) >= 4 and set(f) <= set(variety.FLAWS) for f in variety.FITS.values())
+    assert [m for m, f in variety.FITS.items() if "leading questions" in f] == ["survey", "research-summary"]
+    for i in range(300):
+        c = variety.choose("critique", [], [], random.Random(i))
+        assert len(set(c["flaws"])) == 2 and set(c["flaws"]) <= set(variety.FITS[c["situation"]])
