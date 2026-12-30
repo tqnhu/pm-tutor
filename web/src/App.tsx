@@ -36,7 +36,8 @@ export default function App() {
   const [deleted, setDeleted] = useState(false);        // this device just deleted the account
   useEffect(() => watchSession((s) => { if (s) { setLearner(s.uid); setDeleted(false); } setSession(s); }), []);
   useEffect(() => watchAccount(setGone), []);
-  useEffect(() => { if (gone === "deleted") forgetLearner(LEARNER); }, [gone]); // after the screens have closed
+  // Both states are final, and a device left on "deleting" may never hear the rest. Runs after the screens have closed.
+  useEffect(() => { if (gone) forgetLearner(LEARNER); }, [gone]);
   const leave = () => signOutNow().then(() => setGone(null));
   const onDeleted = () => { setGone(null); setSession(null); setDeleted(true); forgetLearner(LEARNER); void signOutNow(); };
   if (gone) return <main className="app">{gone === "deleting" ? <Unfinished onDeleted={onDeleted} onSignOut={() => void leave()} /> : <Deleted onDone={() => void leave()} />}</main>;
