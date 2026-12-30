@@ -93,10 +93,15 @@ describe("delete account", () => {
     expect(await screen.findByText("Your account is deleted")).toBeTruthy();
   });
 
-  it("opens on Not finished when an earlier deletion stopped part-way", async () => {
+  it("opens on Not finished when an earlier deletion stopped part-way, with this browser's drafts cleared", async () => {
+    localStorage.setItem("pm-tutor.practice.u1", JSON.stringify({ why: "private words" }));
     stubApi({ "GET /(today|skills|progress|goal)$": () => gone(410, "deleting") });
     render(<App />);
     expect(await screen.findByText("Not finished yet")).toBeTruthy();
+    await act(async () => {});
+    expect(Object.keys(localStorage)).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(auth.signOut).toHaveBeenCalled();
   });
 
   it("says so on another device, and clears its drafts", async () => {
