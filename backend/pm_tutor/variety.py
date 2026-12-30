@@ -102,6 +102,22 @@ FLAWS = [
     "seasonality read as a trend", "an average that hides segments", "correlation read as cause", "leading questions",
     "a goal that is not tied to a user problem", "a missing baseline",
 ]
+# Which flaws can really appear in which material: "leading questions" cannot be in an OKR draft.
+_SURV, _SMALL, _METRIC, _CONF, _SEAS, _AVG, _CAUSE, _LEAD_Q, _GOAL, _BASE = FLAWS
+FITS = {
+    "roadmap": [_METRIC, _GOAL, _BASE, _CAUSE],
+    "survey": [_LEAD_Q, _SMALL, _SURV, _AVG, _GOAL],
+    "metrics-summary": [_METRIC, _SEAS, _AVG, _BASE, _CAUSE, _CONF],
+    "launch-plan": [_GOAL, _METRIC, _BASE, _SEAS],
+    "ab-readout": [_SMALL, _CONF, _SEAS, _METRIC, _AVG, _BASE],
+    "research-summary": [_SMALL, _SURV, _LEAD_Q, _AVG, _CAUSE],
+    "funnel": [_SURV, _AVG, _SEAS, _METRIC, _CONF, _CAUSE, _BASE],
+    "experiment-plan": [_SMALL, _METRIC, _BASE, _CONF, _SEAS],
+    "competitive": [_SURV, _CAUSE, _METRIC, _GOAL, _SMALL],
+    "post-launch": [_CAUSE, _SEAS, _CONF, _BASE, _METRIC, _GOAL, _SURV],
+    "okr": [_GOAL, _METRIC, _BASE, _CAUSE],
+    "pricing": [_SMALL, _METRIC, _AVG, _SURV, _CONF, _BASE, _SEAS],
+}
 SITUATIONS["critique"] = [(i, t, None) for i, t in MATERIALS]
 NO_SETTING = ("experiment",)  # code already draws this kind's setting and numbers
 
@@ -141,7 +157,7 @@ def choose(kind: str, seeds: list, avoid: list, rng=random) -> dict:
         options.append({"business_model": m, "sector": _least(MODELS[m][1], lambda s, m=m: pcount[(m, s)], rng)[0]})
     out.update(situation=sid, situation_text=text, options=options)
     if kind == "critique":
-        out["flaws"] = rng.sample(FLAWS, 2)
+        out["flaws"] = rng.sample(FITS[sid], 2)
     return out
 
 
