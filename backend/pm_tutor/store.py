@@ -41,6 +41,25 @@ def case_fingerprint(public: dict) -> str:
     return hashlib.sha256(json.dumps(public, sort_keys=True).encode()).hexdigest()[:20]
 
 
+def _is_doc_id(value: str) -> bool:
+    """Ids come from requests, and Firestore raises on one it cannot use instead of saying it is not there."""
+    return (bool(value) and "/" not in value and value not in (".", "..")
+            and not (value.startswith("__") and value.endswith("__")) and len(value.encode()) <= 1500)
+
+
+BUSY_ATTEMPTS = 8  # tries to retire a case that keeps changing
+
+
+def _pull_outcome(entry: dict | None, pulls_today: int, cap: int) -> str:
+    if entry is None:
+        return "not_shared"  # a job-ad case, mock or pushback: never pooled
+    if entry.get("retired"):
+        return "already_pulled"
+    if entry.get("reviewed"):
+        return "kept"  # the owner looked and kept it
+    return "daily_cap" if pulls_today >= cap else "pulled"
+
+
 def new_learner() -> dict:
     t = now()
     return {
@@ -65,7 +84,7 @@ class MemoryStore:
         self.model_calls = defaultdict(int)
         self.work, self.work_lock = defaultdict(dict), threading.Lock()
         self.claims = {}
-        self.reports, self.pulls = {}, defaultdict(int)
+        self.reports, self.pulls, self.daily = {}, defaultdict(int), {}
         self.deletions = {}
 
     def get_learner(self, lid):
@@ -263,10 +282,23 @@ class MemoryStore:
         """Newest first."""
         return sorted(((i, copy.deepcopy(r)) for i, r in self.reports.items()), key=lambda x: x[1]["created_at"], reverse=True)
 
-    def count_pull(self, day):
+    def pool_pull(self, pool_id, day, cap):
+        """Retire a pooled case for a report and count it against the day's cap, in one step. Says what happened."""
         with self.work_lock:
-            self.pulls[day] += 1
-            return self.pulls[day]
+            entry = self.pool.get(pool_id)
+            outcome = _pull_outcome(entry, self.pulls[day], cap)
+            if outcome == "pulled":
+                entry["retired"] = True
+                self.pulls[day] += 1
+            return outcome
+
+    def spend_daily(self, lid, kind, day, cap):
+        """Count one use of `kind` by this learner today. Returns the new count, or None when `cap` is reached."""
+        with self.work_lock:
+            held = self.daily.get((lid, kind))
+            n = (held["n"] if held and held["day"] == day else 0) + 1
+            self.daily[(lid, kind)] = {"day": day, "n": n}
+            return n if n <= cap else None
 
     # Account deletion (erase.py). Everything held about one learner, and the record of the request.
     def erase_learner(self, lid, learner_hash):
@@ -278,7 +310,7 @@ class MemoryStore:
             gone |= {w.get("sid") for w in self.work.get(lid, {}).values()}
             for sid in gone:
                 self.scenarios.pop(sid, None)
-            for table in (self.sessions, self.events, self.grades, self.claims):
+            for table in (self.sessions, self.events, self.grades, self.claims, self.daily):
                 for k in [k for k in table if k[0] == lid]:
                     del table[k]
             for by_learner in (self.learners, self.chats, self.work, self.pool_seen):
@@ -342,6 +374,8 @@ class FirestoreStore:
         return ref.id
 
     def get_scenario(self, sid):
+        if not _is_doc_id(sid):
+            return None
         snap = self.db.collection("scenarios").document(sid).get()
         return snap.to_dict() if snap.exists else None
 
@@ -405,6 +439,8 @@ class FirestoreStore:
         return ref.id
 
     def get_grade(self, lid, gid):
+        if not _is_doc_id(gid):
+            return None
         snap = self._learner(lid).collection("grades").document(gid).get()
         return snap.to_dict() if snap.exists else None
 
@@ -555,11 +591,39 @@ class FirestoreStore:
         docs = self.db.collection("reports").order_by("created_at", direction="DESCENDING").stream()
         return [(d.id, d.to_dict()) for d in docs]
 
-    def count_pull(self, day):
+    # No transaction: reports arriving together would queue on the counter for seconds. Instead the case is retired
+    # only if it has not changed since it was read, so one report wins it, and that one takes the next number from
+    # the counter. A number past the cap puts the case back.
+    def pool_pull(self, pool_id, day, cap):
+        from google.api_core.exceptions import Aborted, FailedPrecondition
         from google.cloud import firestore
-        ref = self.db.collection("report_pulls").document(day)
-        ref.set({"n": firestore.Increment(1)}, merge=True)
-        return ref.get().to_dict()["n"]
+        case = self.db.collection("case_pool").document(pool_id)
+        count = self.db.collection("report_pulls").document(day)
+        for _ in range(BUSY_ATTEMPTS):
+            entry, pulls = case.get(), count.get()
+            outcome = _pull_outcome(entry.to_dict() if entry.exists else None,
+                                    pulls.to_dict()["n"] if pulls.exists else 0, cap)
+            if outcome != "pulled":
+                return outcome
+            try:
+                case.update({"retired": True}, option=self.db.write_option(last_update_time=entry.update_time))
+            except (Aborted, FailedPrecondition):  # another report, or a learner being served it, got there first
+                continue
+            if count.set({"n": firestore.Increment(1)}, merge=True).transform_results[0].integer_value <= cap:
+                return "pulled"
+            case.update({"retired": False})
+            return "daily_cap"
+        raise RuntimeError("the case kept changing")
+
+    # Per learner daily counts: learners/{lid}/daily/{kind}-{day}, apart from the learner record so that saving
+    # the record cannot undo a count. The increment is atomic and answers with its own result, so requests at the
+    # same moment each get a different number. Refused uses are counted too.
+    def spend_daily(self, lid, kind, day, cap):
+        from google.cloud import firestore
+        ref = self._learner(lid).collection("daily").document(f"{kind}-{day}")
+        written = ref.set({"n": firestore.Increment(1)}, merge=True)
+        n = written.transform_results[0].integer_value
+        return n if n <= cap else None
 
     def erase_learner(self, lid, learner_hash):
         learner = self._learner(lid)

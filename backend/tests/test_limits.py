@@ -61,9 +61,7 @@ def test_a_new_day_resets_the_count(monkeypatch):
     monkeypatch.setenv("CASE_DAILY_CAP", "1")
     store = MemoryStore()
     spend(store, "a", "case")
-    learner = store.get_learner("a")
-    learner["usage"]["case"]["day"] = "2000-01-01"
-    store.save_learner("a", learner)
+    store.daily[("a", "case")]["day"] = "2000-01-01"
     assert spend(store, "a", "case") == 0
 
 
@@ -87,7 +85,7 @@ def test_new_cases_are_limited_but_pool_hits_are_free(monkeypatch):
     llm.script = []
     r = c.post("/api/learners/c/practice/case?kind=strategy")
     assert r.status_code == 200
-    assert store.get_learner("c").get("usage", {}).get("case") is None
+    assert ("c", "case") not in store.daily
 
 
 def test_chat_is_limited_per_learner(monkeypatch):

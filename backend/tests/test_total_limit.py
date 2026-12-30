@@ -75,7 +75,7 @@ def test_near_the_limit_nothing_new_starts_but_pool_cases_and_grading_stay_open(
                        ("practice/case?kind=metrics", None)):
         r = c.post(f"/api/learners/b/{path}", json=body)
         assert r.status_code == 429 and "midnight UTC" in r.json()["detail"], path
-    assert store.get_learner("b").get("usage", {}) == {}       # a refused start costs the learner nothing
+    assert not [k for k in store.daily if k[0] == "b"]          # a refused start costs the learner nothing
     assert c.post("/api/learners/b/practice/case?kind=strategy").status_code == 200  # ready-made
     assert len(llm.calls) == before
     # finishing is still allowed: the submission gets as far as asking the (unscripted) model to grade it
