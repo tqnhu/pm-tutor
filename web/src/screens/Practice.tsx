@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Case, Kind, LEARNER, newCase, Result, reviseCase, submitAnswer } from "../api";
-import { Bar, Doodle, Label, TaskCard, Tips, Title } from "../components/ui";
+import { Bar, Doodle, Label, Tips, Title } from "../components/ui";
 import ReportLink from "../components/Report";
+import CaseSheet, { Blocks, marked } from "../components/CaseSheet";
+import { efforts, lines } from "../caseText";
 import Timer from "../components/Timer";
 import { suggestedFor, useClock } from "../timer";
 import Discovery from "./Discovery";
@@ -201,15 +203,8 @@ export default function Practice({ goList, goHistory, kind, onResult, request }:
   }
 
   const slots = [0, 1, 2].map((i) => picks[i]);
-  const brief = <>
-        <div className="stack" style={{ gap: 10 }}>
-          <h1 id="case-title">{state.case.public.title}</h1>
-          <p className="lead">{state.case.public.context}</p>
-        </div>
-        <TaskCard>Pick your top three in order, then say why.{state.case.public.question ? ` ${state.case.public.question}` : ""}</TaskCard>
-        {revision && <Tips tips={revision.tips} />}
-        <div className="rule"><Label>Pick your top three, in order ({picks.length}/3)</Label></div>
-  </>;
+  const said = lines(state.case.public.context).map((l) => (/^you are (the |a |an )?(product manager|pm)\b/i.test(l.text) ? { ...l, who: "You, the PM" } : l));
+  const effort = efforts(items);
   const summary = picks.length === 3 && <div className="t3sum" role="group" aria-label="Your top three">
           {slots.map((id, i) => <button type="button" key={id} className={"t3pill" + (folded && peek === id ? " on" : "")} aria-expanded={folded ? peek === id : undefined} aria-controls="peek-card" onClick={() => { if (!folded) return; setPeek(peek === id ? null : id); }}><b>{i + 1}</b><span>{name(id)}</span></button>)}
           <button type="button" className="t3act" aria-expanded={!folded} aria-controls="item-list" onClick={() => { setListOpen((o) => !o); setPeek(null); }}>{folded ? "Change" : "Done"} <span aria-hidden="true">{folded ? "\u25be" : "\u25b4"}</span></button>
@@ -218,16 +213,27 @@ export default function Practice({ goList, goHistory, kind, onResult, request }:
             <span><b className="serif">{it.name}</b><br /><span className="pdetail">{it.detail}</span></span>
           </div>; })()}
         </div>;
-  const list = <div id="item-list" className={"stack itemlist" + (folded ? " folded" : "")} style={{ gap: 12 }}>
+  // Time blocks share one scale, and are left out when it would be too long to draw.
+  const longest = Math.max(0, ...effort.map((e) => e.value));
+  const list = (drawn: boolean) => <div id="item-list" className={"stack itemlist" + (folded ? " folded" : "")} style={{ gap: 12 }}>
           {items.map((it) => {
-            const rank = picks.indexOf(it.id) + 1;
+            const rank = picks.indexOf(it.id) + 1, time = longest <= 24 ? effort.find((e) => e.name === it.name) : undefined;
             return <button key={it.id} className="item" aria-pressed={rank > 0} onClick={() => toggle(it.id)}>
               <span className="rank" aria-hidden="true">{rank || it.id.toUpperCase().slice(0, 1)}</span>
-              <span><b className="serif" style={{ fontSize: 19 }}>{it.name}</b><br /><span style={{ fontSize: 14, color: "var(--color-secondary)" }}>{it.detail}</span></span>
+              <span><b className="serif" style={{ fontSize: 19 }}>{it.name}</b><br /><span style={{ fontSize: 14, color: "var(--color-secondary)" }}>{drawn ? marked(it.detail) : it.detail}</span>{drawn && time && <Blocks value={time.value} unit={time.unit} of={longest} />}</span>
               {rank > 0 && <span className="sr">Rank {rank}</span>}
             </button>;
           })}
         </div>;
+  const brief = <CaseSheet title={<h1 id="case-title">{state.case.public.title}</h1>} text={said}
+          question={`Pick your top three in order, then say why.${state.case.public.question ? ` ${state.case.public.question}` : ""}`}
+          steps={["Pick your top three, in order", "Say why"]}>
+          {(drawn) => <>
+            <div className="rule"><Label>Pick your top three, in order ({picks.length}/3)</Label></div>
+            {!desktop && summary}
+            {list(drawn)}
+          </>}
+        </CaseSheet>;
   const topThree = <section className="sticker" style={{ position: "relative" }} aria-labelledby="top3"><Doodle />
           <h2 id="top3" style={{ fontSize: 26 }}>Your top three</h2>
           <ol className="top3">{slots.map((id, i) => id
@@ -251,7 +257,7 @@ export default function Practice({ goList, goHistory, kind, onResult, request }:
   return <>
     {timerRow}
     {desktop
-      ? <CaseDesktop brief={brief} list={list} topThree={topThree} answer={answer} />
-      : <CasePhone brief={brief} summary={summary} list={list} answer={answer} />}
+      ? <CaseDesktop brief={brief} tips={revision && <Tips tips={revision.tips} />} topThree={topThree} answer={answer} />
+      : <CasePhone brief={brief} tips={revision && <Tips tips={revision.tips} />} answer={answer} />}
   </>;
 }

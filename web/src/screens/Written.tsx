@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
 import { Case, Kind } from "../api";
 import { DecisionPicker, decisionLabel, ExperimentData } from "../components/Experiment";
-import { Label, TaskCard, Tips } from "../components/ui";
+import { Label, Tips } from "../components/ui";
 import ReportLink from "../components/Report";
+import CaseSheet, { Bars } from "../components/CaseSheet";
+import { lines } from "../caseText";
 import useIsDesktop from "../layout/useIsDesktop";
 
 export const PRD_FIELDS = [
@@ -66,29 +67,24 @@ export default function Written({ kind, c, pick, setPick, text, parts, setText, 
   const total = fields ? parts.join(" ") : text;
   const filled = fields?.filter((_, i) => (parts[i] ?? "").trim().length >= MIN_PART).length ?? 0;
   const count = ["", "one", "both", "three", "four"][fields?.length ?? 0];
-  const brief: ReactNode = kind === "strategy" ? <>
-    <p className="lead">{pub.context}</p>
-    <TaskCard>{pub.question}</TaskCard></>
-    : kind === "prd" ? <>
-      <p className="lead">A message from a colleague: <i>&ldquo;{pub.request}&rdquo;</i></p>
-      <p className="aside" style={{ margin: 0 }}>{pub.context}</p>
-      <TaskCard>Write a one-page PRD for this request.</TaskCard></>
-    : kind === "metrics" ? <>
-      <p className="lead">{pub.context}</p>
-      <div className="sticker material" style={{ borderRadius: 8 }}><Label>What is shipping</Label><p style={{ margin: "6px 0 0", fontSize: 16 }}>{pub.change}</p></div>
-      <TaskCard>Say how you would know it worked, and how you would know it did not.</TaskCard></>
-    : kind === "experiment" ? <>
-      <p className="lead">{pub.context}</p>
-      <TaskCard>Ship it, stop it, or say the test cannot tell you yet.</TaskCard>
-      <ExperimentData pub={pub} /></>
-      : <>
-        <p className="lead">{pub.intro}</p>
-        <div className="sticker material" style={{ borderRadius: 8 }}><Label>The material</Label><p style={{ margin: "6px 0 0", fontSize: 16, whiteSpace: "pre-wrap" }}>{pub.artifact}</p></div>
-        <TaskCard>Find what is wrong, say why it matters, and what you would change.</TaskCard></>;
+  // The case in its own words. A sentence gets a person only when it names who is speaking or acting.
+  const view = kind === "strategy" ? { text: lines(pub.context), question: pub.question, steps: ["Say what you would do", "Name your assumptions", "Say what you would not do"] }
+    : kind === "prd" ? { text: [{ who: "A colleague", text: `A message from a colleague: \u201C${pub.request}\u201D` }, ...lines(pub.context)],
+      question: "Write a one-page PRD for this request.", steps: PRD_FIELDS.map((f) => f.label) }
+    : kind === "metrics" ? { text: [...lines(pub.context), ...lines(pub.change)],
+      question: "Say how you would know it worked, and how you would know it did not.", steps: METRIC_FIELDS.map((f) => f.label) }
+    : kind === "experiment" ? { text: lines(pub.context),
+      question: "Ship it, stop it, or say the test cannot tell you yet.", steps: ["Decide", ...EXPERIMENT_FIELDS.map((f) => f.label)] }
+    : { text: [...lines(pub.intro), ...lines(pub.artifact)],
+      question: "Find what is wrong, say why it matters, and what you would change.", steps: ["Find what is wrong", "Say why it matters", "Say what you would change"] };
+  const results = (drawn: boolean) => <>
+    {drawn && pub.metrics?.map((m) => <Bars key={m.name} title={m.name} max={Math.max(...pub.metrics!.flatMap((x) => [x.old, x.new])) * 1.15 || 1}
+      rows={[{ label: "Old", value: m.old, shown: `${m.old.toFixed(1)}%` }, { label: "New", value: m.new, shown: `${m.new.toFixed(1)}%` }]} />)}
+    <ExperimentData pub={pub} />
+  </>;
   return <div className="split">
-    <section className="sheet main stack" aria-labelledby="case-title">
-      <h1 id="case-title">{pub.title}</h1>
-      {brief}
+    <section className="main stack" aria-labelledby="case-title">
+      <CaseSheet title={<h1 id="case-title">{pub.title}</h1>} {...view}>{kind === "experiment" ? results : undefined}</CaseSheet>
       {revision ? <Tips tips={revision.tips} /> : <p className="scoredline"><b>Scored on</b> &middot; {SCORED[kind].map((s) => s.toLowerCase()).join(" \u00b7 ")}</p>}
     </section>
     <div className="side">

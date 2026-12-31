@@ -563,3 +563,38 @@ div.monthgrid { margin-bottom: 8px; font: 700 13px var(--font-serif); color: var
 .glossary h2 { font-size: 17px; }
 .glossary p { margin: 0; font-size: 14px; color: var(--color-warm-ink); }
 .find input { min-height: var(--control-touch-min); max-width: 420px; box-sizing: border-box; padding: 8px 14px; border: 1px solid var(--color-hairline); border-radius: var(--radius-plate); background: var(--color-sticker); color: var(--color-ink); font: inherit; font-size: 16px; }
+/* The case as three panels. They wrap by the room they have, so no width query is needed. */
+.casesheet { display: flex; flex-direction: column; gap: 14px; width: 100%; min-width: 0; }
+.casehead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+.casehead h1 { flex: 1 1 220px; }
+.casehead .btn2 { margin-left: auto; }
+.casetext { display: flex; flex-direction: column; gap: 14px; min-width: 0; background: var(--color-sticker); border-radius: var(--radius-note); padding: 14px; box-shadow: var(--shadow-plate); }
+.casetext.plain { gap: 10px; }
+.casetext p { margin: 0; line-height: 1.55; overflow-wrap: anywhere; }
+.line { display: flex; flex-direction: column; gap: 8px; }
+.line + .line { border-top: 1px solid var(--color-hairline); padding-top: 14px; }
+.whom { display: flex; align-items: center; gap: 8px; font-family: var(--font-serif); font-size: var(--size-caption); }
+.whom .person { width: 38px; height: 38px; }
+.person { flex: none; }
+.said { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.fig { border-bottom: 2px solid var(--color-ink); }
+.drawing { display: flex; flex-direction: column; gap: 8px; }
+.blocks, .crowd, .dots { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; font-size: var(--size-caption); color: var(--color-secondary); }
+.blocks > span, .crowd > span, .dots > span { margin-left: 7px; }
+.blocks i { width: 12px; height: 16px; border: 1.5px solid var(--color-hairline); border-radius: 2px; }
+.blocks i.on { background: var(--color-ink); border-color: var(--color-ink); }
+.item .blocks { margin-top: 6px; }
+.crowd .person { width: 30px; height: 30px; }
+.dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--color-ink); }
+.compare { display: flex; flex-direction: column; gap: 6px; max-width: 460px; }
+.barrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: var(--size-caption); }
+.barname { flex: 0 0 76px; }
+.bartrack { flex: 1 1 120px; height: 16px; border: 2px solid var(--color-ink); border-radius: 4px; background: var(--color-sheet); overflow: hidden; }
+.bartrack > i { display: block; height: 100%; background: var(--color-ink); }
+.turn { display: flex; flex-direction: column; gap: 12px; background: var(--color-sheet); border: 2px solid var(--color-ink); border-radius: var(--radius-note); padding: 14px; }
+.ask { display: flex; align-items: center; gap: 12px; }
+.ask .person { width: 48px; height: 48px; }
+.ask p { margin: 0; font: 700 20px/1.3 var(--font-serif); overflow-wrap: anywhere; }
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.steps li { display: flex; align-items: center; gap: 10px; }
+.steps i { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--color-ink); display: flex; align-items: center; justify-content: center; font: normal 700 14px var(--font-serif); }

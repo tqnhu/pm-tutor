@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { askCustomer } from "../api";
-import { Label, TaskCard } from "../components/ui";
+import { Label } from "../components/ui";
+import CaseSheet from "../components/CaseSheet";
+import { lines, personName } from "../caseText";
 import ReportLink from "../components/Report";
 import type { Saved } from "./Practice";
 
@@ -25,16 +27,14 @@ export default function Discovery({ state, update, busy, err, setErr, send, refr
   };
   const done = left <= 0;
   const canSummarise = chat.length > 0;
-  return <div className="split">
+  const name = personName(pub.persona_intro);
+  return <div className="stack" style={{ gap: 24 }}>
+    <CaseSheet title={<h1>{pub.title}</h1>}
+      text={[...lines(pub.situation), ...lines(pub.persona_intro).map((l, i) => (i === 0 ? { ...l, who: name || "Customer" } : l))]}
+      question={`Find out what is really going wrong. ${left > 0 ? `You have ${left} question${left === 1 ? "" : "s"} left.` : "You are out of questions."}`}
+      steps={["Ask about what happened", "Sum up the underlying problem in two sentences"]} />
+    <div className="split">
     <section className="sheet main" aria-label="The interview">
-      <div className="stack" style={{ gap: 10 }}>
-        <h1>{pub.title}</h1>
-        <div className="intro stack" style={{ gap: 10 }}>
-          <p className="lead">{pub.situation}</p>
-          <p className="aside" style={{ margin: 0 }}>{pub.persona_intro}</p>
-        </div>
-      </div>
-      <TaskCard>Find out what is really going wrong. {left > 0 ? `You have ${left} question${left === 1 ? "" : "s"} left.` : "You are out of questions."}</TaskCard>
       <div className="rule"><Label>The conversation</Label></div>
       <div className="stack" aria-live="polite">
         {chat.length === 0 && <p className="aside" style={{ margin: 0 }}>Ask about what happened, not what they want. Try &ldquo;Tell me about the last time&hellip;&rdquo;</p>}
@@ -73,6 +73,7 @@ export default function Discovery({ state, update, busy, err, setErr, send, refr
         </div>
       </section>}
       <ReportLink at={{ scenario_id: state.case.scenario_id }} targets={["case"]} label="Report this case" forJob={pub.for_job} onAnother={onAnother} />
+    </div>
     </div>
   </div>;
 }
