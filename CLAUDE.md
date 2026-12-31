@@ -80,3 +80,4 @@ If the request is missing the problem or the expected behaviour, ask for it firs
 - To test on Vercel, push the PR's latest commit to the `staging` branch and deploy its backend to the Cloud Run tag `test`. https://pm-tutor-git-staging-ziu4.vercel.app sends `/api` to that tag (`vercel.json`). There is one test address, so test one feature at a time. Point the `test` tag at the live revision when the backend did not change. If Vercel does not build `staging` (it can skip a commit it already built on another branch), create the deployment for `staging` through the Vercel API.
 - If access or a key is missing, say what is missing and do not call it deployed.
 - Do not merge until the user replies "merge". If the branch changes after their test, redeploy first.
+- After "merge", if the web app needs backend changes, promote the backend to live on Cloud Run first, then merge.
