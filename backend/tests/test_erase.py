@@ -52,6 +52,7 @@ def leftovers(store, lid, sid):
     else:
         found += ["learner"] if lid in store.learners or lid in store.pool_seen else []
         found += ["session" for k in (*store.sessions, *store.events, *store.claims) if k[0] == lid]
+        found += ["daily count" for k in store.daily if k[0] == lid]
     return found
 
 

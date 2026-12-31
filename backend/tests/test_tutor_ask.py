@@ -33,7 +33,7 @@ def test_one_call_suggests_and_sends_the_earlier_turns():
     assert len(llm.calls) == 1
     sent = llm.calls[0]["messages"][0]["content"]
     assert "something on strategy" in sent and "How long?" in sent
-    assert store.get_learner("a")["usage"]["chat"]["n"] == 1
+    assert store.daily[("a", "chat")]["n"] == 1
 
 
 @pytest.mark.parametrize("kinds,minutes,expect", [

@@ -101,21 +101,6 @@ def _snapshot(sc: dict, root_sc: dict, grade: dict | None, target: str, include_
     return snap
 
 
-def _pull(store, sc: dict, pool_id: str) -> str:
-    """Take a broken case out of the shared pool. Says what happened; never blocks the report."""
-    entry = store.pool_get(pool_id)
-    if entry is None:
-        return "not_shared"  # a job-ad case, mock or pushback: never pooled
-    if entry.get("retired"):
-        return "already_pulled"
-    if entry.get("reviewed"):
-        return "kept"  # the owner looked and kept it
-    if store.count_pull(now().strftime("%Y-%m-%d")) > cap("pull"):
-        return "daily_cap"
-    store.pool_retire(pool_id)
-    return "pulled"
-
-
 def report(store, lid: str, target: str, reason: str, note: str = "", scenario_id: str = "",
            grade_id: str = "", include_answer: bool = True) -> dict:
     if target not in REASONS or reason not in REASONS[target]:
@@ -152,7 +137,7 @@ def report(store, lid: str, target: str, reason: str, note: str = "", scenario_i
     action = "none"
     if target == "case" and reason in PULLING:
         try:
-            action = _pull(store, sc, pool_id)
+            action = store.pool_pull(pool_id, now().strftime("%Y-%m-%d"), cap("pull"))
         except Exception:
             log.exception("could not pull case %s", pool_id)
             action = "failed"
