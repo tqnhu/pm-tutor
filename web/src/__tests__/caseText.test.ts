@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actor, efforts, personName, sentences, shares, versus } from "../caseText";
+import { actor, counts, duration, efforts, figureParts, personName, sentences, shares, versus } from "../caseText";
 
 describe("reading a case's own words", () => {
   const prd = "No-show rate is 14% on bookings. We have not asked customers why they miss appointments. Engineering estimates reminders take two weeks.";
@@ -36,5 +36,18 @@ describe("reading a case's own words", () => {
   it("takes a name only from an introduction", () => {
     expect(personName("Dana, 38, two kids.")).toBe("Dana");
     expect(personName("A busy parent.")).toBe("");
+  });
+
+  it("marks figures, leaving names with digits alone", () => {
+    expect(figureParts("Our B2B tool has 1,800 teams and 2.1% churn in Q3.").filter((_, i) => i % 2)).toEqual(["1,800", "2.1%"]);
+    expect(figureParts("Two kids and 19 dollars.").filter((_, i) => i % 2)).toEqual(["Two kids", "19 dollars"]);
+  });
+
+  it("draws only what is short enough to count", () => {
+    expect(duration("Takes two weeks.")).toEqual({ value: 2, unit: "week" });
+    expect(duration("It has 11 tickets in 90 days.")).toBeNull();
+    expect(counts("Three customers asked.")).toEqual([{ value: 3, what: "customers", person: true }]);
+    expect(counts("It has 11 tickets and two lost deals.").map((c) => c.value)).toEqual([11, 2]);
+    expect(counts("A plan for teams under 5 engineers.")).toEqual([]);
   });
 });

@@ -7,8 +7,8 @@ import { boxedAnswer, boxesReady, PRD_FIELDS } from "../screens/Written";
 import { fail, stubApi } from "../test-utils";
 import { mockScores } from "./fixtures";
 
-/** The arranged case: its wording is also in the "as text" block above, so look inside the panel. */
-const panel = (name = "The context") => within(screen.getByRole("region", { name }));
+/** A part of the case screen: the case itself, or what is asked of the learner. */
+const panel = (name = "The case") => within(screen.getByRole("region", { name }));
 
 const base = { scenario_id: "c1", focus_skill: "x", difficulty: "medium" };
 const cases = {
@@ -28,7 +28,7 @@ describe("Strategy, PRD and spot-the-flaw cases", () => {
     open("strategy");
     expect(await screen.findByRole("heading", { name: "A free tier from a rival" })).toBeTruthy();
     expect(calls[0].path).toContain("kind=strategy");
-    expect(panel("Your expected actions").getByText("Do you respond, and how?")).toBeTruthy();
+    expect(panel("Your task").getByText("Do you respond, and how?")).toBeTruthy();
     expect(screen.getByText("A clear recommendation")).toBeTruthy(); // what you are scored on
     expect(screen.getByText("Strategy · medium")).toBeTruthy();
   });
@@ -99,8 +99,8 @@ describe("Strategy, PRD and spot-the-flaw cases", () => {
   it("spot the flaw: shows the material, and the key lists each flaw with why it matters", async () => {
     stubApi({ "POST /practice/case": cases.critique, "POST /practice/c1/submit": { type: "critique", feedback: "Found two.", scores, answer_key: { flaws: [{ flaw: "Ran during a sale", why: "Traffic was unusual" }], fix_ideas: ["Run two full weeks"] } } });
     open("critique");
-    await screen.findByRole("region", { name: "The context" });
-    expect(panel().getByText("B won after 3 days, during a sale.")).toBeTruthy();
+    await screen.findByRole("region", { name: "The case" });
+    expect(panel().getByText((_, el) => el?.tagName === "P" && el.textContent === "B won after 3 days, during a sale.")).toBeTruthy();
     await userEvent.type(screen.getByRole("textbox"), "The test is too short and ran during a sale, so the result may not hold.");
     await userEvent.click(screen.getByRole("button", { name: "Submit answer" }));
     expect(await screen.findByText("Ran during a sale")).toBeTruthy();

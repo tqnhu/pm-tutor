@@ -2,7 +2,8 @@ import { Case, Kind } from "../api";
 import { DecisionPicker, decisionLabel, ExperimentData } from "../components/Experiment";
 import { Label, Tips } from "../components/ui";
 import ReportLink from "../components/Report";
-import CaseStrip, { Bars, Figures, Story, Who } from "../components/CaseStrip";
+import CaseSheet, { Bars } from "../components/CaseSheet";
+import { lines } from "../caseText";
 import useIsDesktop from "../layout/useIsDesktop";
 
 export const PRD_FIELDS = [
@@ -66,24 +67,24 @@ export default function Written({ kind, c, pick, setPick, text, parts, setText, 
   const total = fields ? parts.join(" ") : text;
   const filled = fields?.filter((_, i) => (parts[i] ?? "").trim().length >= MIN_PART).length ?? 0;
   const count = ["", "one", "both", "three", "four"][fields?.length ?? 0];
-  // What the context says, in the case's own words. Where the case does not say a role, the PM stands alone.
-  const material = <div className="sticker material" style={{ borderRadius: 8 }}><Label>{kind === "metrics" ? "What is shipping" : "The material"}</Label><p style={{ margin: "6px 0 0", fontSize: 16, whiteSpace: "pre-wrap" }}>{kind === "metrics" ? pub.change : pub.artifact}</p></div>;
-  const view = kind === "strategy" ? { context: <><Story text={pub.context} /><Figures text={pub.context ?? ""} /></>,
-      question: pub.question, steps: ["Say what you would do", "Name your assumptions", "Say what you would not do"], text: [pub.context, pub.question] }
-    : kind === "prd" ? { context: <><Who name="A colleague"><p className="quote">A message from a colleague: <i>&ldquo;{pub.request}&rdquo;</i></p></Who><Story text={pub.context} /><Figures text={pub.context ?? ""} /></>,
-      question: "Write a one-page PRD for this request.", steps: PRD_FIELDS.map((f) => f.label), text: [pub.request, pub.context] }
-    : kind === "metrics" ? { context: <><Story text={pub.context} />{material}<Figures text={pub.context ?? ""} /></>,
-      question: "Say how you would know it worked, and how you would know it did not.", steps: METRIC_FIELDS.map((f) => f.label), text: [pub.context, pub.change] }
-    : kind === "experiment" ? { context: <><Story text={pub.context} />
-        {pub.metrics?.map((m) => <Bars key={m.name} title={m.name} max={Math.max(...pub.metrics!.flatMap((x) => [x.old, x.new])) * 1.15 || 1}
-          rows={[{ label: "Old", value: m.old, shown: `${m.old.toFixed(1)}%` }, { label: "New", value: m.new, shown: `${m.new.toFixed(1)}%` }]} />)}
-        <ExperimentData pub={pub} /></>,
-      question: "Ship it, stop it, or say the test cannot tell you yet.", steps: ["Decide", ...EXPERIMENT_FIELDS.map((f) => f.label)], text: [pub.context] }
-    : { context: <><Story text={pub.intro} />{material}<Figures text={pub.artifact ?? ""} /></>,
-      question: "Find what is wrong, say why it matters, and what you would change.", steps: ["Find what is wrong", "Say why it matters", "Say what you would change"], text: [pub.intro, pub.artifact] };
+  // The case in its own words. A sentence gets a person only when it names who is speaking or acting.
+  const view = kind === "strategy" ? { text: lines(pub.context), question: pub.question, steps: ["Say what you would do", "Name your assumptions", "Say what you would not do"] }
+    : kind === "prd" ? { text: [{ who: "A colleague", text: `A message from a colleague: \u201C${pub.request}\u201D` }, ...lines(pub.context)],
+      question: "Write a one-page PRD for this request.", steps: PRD_FIELDS.map((f) => f.label) }
+    : kind === "metrics" ? { text: [...lines(pub.context), ...lines(pub.change)],
+      question: "Say how you would know it worked, and how you would know it did not.", steps: METRIC_FIELDS.map((f) => f.label) }
+    : kind === "experiment" ? { text: lines(pub.context),
+      question: "Ship it, stop it, or say the test cannot tell you yet.", steps: ["Decide", ...EXPERIMENT_FIELDS.map((f) => f.label)] }
+    : { text: [...lines(pub.intro), ...lines(pub.artifact)],
+      question: "Find what is wrong, say why it matters, and what you would change.", steps: ["Find what is wrong", "Say why it matters", "Say what you would change"] };
+  const results = (drawn: boolean) => <>
+    {drawn && pub.metrics?.map((m) => <Bars key={m.name} title={m.name} max={Math.max(...pub.metrics!.flatMap((x) => [x.old, x.new])) * 1.15 || 1}
+      rows={[{ label: "Old", value: m.old, shown: `${m.old.toFixed(1)}%` }, { label: "New", value: m.new, shown: `${m.new.toFixed(1)}%` }]} />)}
+    <ExperimentData pub={pub} />
+  </>;
   return <div className="split">
     <section className="main stack" aria-labelledby="case-title">
-      <CaseStrip title={<h1 id="case-title">{pub.title}</h1>} {...view} />
+      <CaseSheet title={<h1 id="case-title">{pub.title}</h1>} {...view}>{kind === "experiment" ? results : undefined}</CaseSheet>
       {revision ? <Tips tips={revision.tips} /> : <p className="scoredline"><b>Scored on</b> &middot; {SCORED[kind].map((s) => s.toLowerCase()).join(" \u00b7 ")}</p>}
     </section>
     <div className="side">

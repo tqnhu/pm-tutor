@@ -57,7 +57,7 @@ What the learner does, sees and keeps.
 | 🟩 **BUILT** | **Metrics and success cases** | Pick a metric, a guardrail and what would prove you wrong |  |
 | 🟩 **BUILT** | **Read an experiment** | Decide whether to ship from a table of results. Code sets the numbers and the right decision |  |
 | 🟩 **BUILT** | **Ask the tutor** | Say what you want on Today; the model picks one step (ask, explain, show weak skills or suggest up to three exercises) and code carries it out |  |
-| 🟩 **BUILT** | **Cases as three panels** | Where you are, the context and your expected actions, with figures the case compares drawn as bars. Laid out from the case's own wording, which is also shown as text and can be hidden |  |
+| 🟩 **BUILT** | **Drawn-on case text** | A case's own words, once and in order, with a person beside the sentence where someone acts and small drawings for percentages, short durations and counts. The drawings can be hidden |  |
 | ⬜ **LATER** | **Private notes and hints** | A notes box on cases, and hints that cost points | 7 |
 | ⬜ **LATER** | **First-run placement test** | A few short questions at the start set opening mastery levels, so the plan is useful on day one | 15 |
 
@@ -196,7 +196,7 @@ What it runs on and how it is checked.
 
 | Status | Item | Detail | Rank |
 | --- | --- | --- | ---: |
-| 🟩 **BUILT** | **Cases as three panels** | Where you are, the context and your expected actions, with figures the case compares drawn as bars. Laid out from the case's own wording, which is also shown as text and can be hidden |  |
+| 🟩 **BUILT** | **Drawn-on case text** | A case's own words, once and in order, with a person beside the sentence where someone acts and small drawings for percentages, short durations and counts. The drawings can be hidden |  |
 | 🟩 **BUILT** | **Coach dock** | A collapsible coach beside cases, feedback and the interview plan: a nudge, then an explanation; locked until graded conversations are scored; 20 messages a day |  |
 | 🟩 **BUILT** | **Voice answers and read-aloud** | Dictate answers in mock interviews and pushback, edit the text before sending, and have questions read aloud. Uses the browser's speech, so no new server or key |  |
 | 🟩 **BUILT** | **Retakes and improvement view** | Retake a graded case without changing mastery or review dates. History groups attempts per case with chips, bars and a per-skill trend; Progress lists your biggest gains. Full detail is kept for the first attempt and the latest three, older ones keep their scores; capped at 25 attempts. Written cases and customer interviews only, not mock interviews or pushback yet |  |

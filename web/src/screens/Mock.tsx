@@ -1,4 +1,5 @@
-import CaseStrip, { Story, Who } from "../components/CaseStrip";
+import CaseSheet from "../components/CaseSheet";
+import { lines } from "../caseText";
 import FeedbackFooter from "./FeedbackFooter";
 import ReportLink from "../components/Report";
 import LessonLink from "../lessons/LessonLink";
@@ -135,9 +136,8 @@ export default function Mock({ kind, onExit, onAgain, request }: { kind: Mode; o
         {push ? <>
         <h1 style={{ fontSize: 28 }}>{push ? s.title : `${kindLabel(s.kind)} mock`}</h1>
         {!push && <div className="mockdots" role="img" aria-label={`${s.done ? MAX : n} of ${MAX} answered`}>{Array.from({ length: MAX }, (_, i) => <i key={i} className={i < (s.done ? MAX : n) ? "on" : i === n ? "now" : ""} />)}</div>}
-        {(() => { const ctx = <CaseStrip text={[s.setting]}
-          context={<><Story text={s.setting} /><Who name={push ? `${who}, ${s.role}` : "Interviewer"}>
-            <p>{push ? `You are speaking with ${who}, the ${s.role.toLowerCase()}. No hints, and you get feedback after reply ${MAX}.` : `The interviewer asks ${MAX} questions and gives no hints until the end.`}</p></Who></>}
+        {(() => { const ctx = <CaseSheet
+          text={[...lines(s.setting), { who: push ? `${who}, ${s.role}` : "Interviewer", text: push ? `You are speaking with ${who}, the ${s.role.toLowerCase()}. No hints, and you get feedback after reply ${MAX}.` : `The interviewer asks ${MAX} questions and gives no hints until the end.` }]}
           question={push ? "Reply as you would in the meeting: hold your position with evidence and name the trade-off." : "Answer each question as you would in the interview: be specific about what you did and why."}
           steps={push ? [`Reply, up to ${MAX} times`, "Read your feedback on three stakeholder skills"] : [`Answer ${MAX} questions`, "Get your feedback"]} />;
           return push || n === 0 ? ctx : <details className="ctxfold"><summary>Context and your task</summary><div className="stack" style={{ gap: 14 }}>{ctx}</div></details>; })()}
@@ -148,9 +148,8 @@ export default function Mock({ kind, onExit, onAgain, request }: { kind: Mode; o
           </div>
         <h1 style={{ fontSize: 28 }}>{push ? s.title : `${kindLabel(s.kind)} mock`}</h1>
         {!push && <div className="mockdots" role="img" aria-label={`${s.done ? MAX : n} of ${MAX} answered`}>{Array.from({ length: MAX }, (_, i) => <i key={i} className={i < (s.done ? MAX : n) ? "on" : i === n ? "now" : ""} />)}</div>}
-        {(() => { const ctx = <CaseStrip text={[s.setting]}
-          context={<><Story text={s.setting} /><Who name={push ? `${who}, ${s.role}` : "Interviewer"}>
-            <p>{push ? `You are speaking with ${who}, the ${s.role.toLowerCase()}. No hints, and you get feedback after reply ${MAX}.` : `The interviewer asks ${MAX} questions and gives no hints until the end.`}</p></Who></>}
+        {(() => { const ctx = <CaseSheet
+          text={[...lines(s.setting), { who: push ? `${who}, ${s.role}` : "Interviewer", text: push ? `You are speaking with ${who}, the ${s.role.toLowerCase()}. No hints, and you get feedback after reply ${MAX}.` : `The interviewer asks ${MAX} questions and gives no hints until the end.` }]}
           question={push ? "Reply as you would in the meeting: hold your position with evidence and name the trade-off." : "Answer each question as you would in the interview: be specific about what you did and why."}
           steps={push ? [`Reply, up to ${MAX} times`, "Read your feedback on three stakeholder skills"] : [`Answer ${MAX} questions`, "Get your feedback"]} />;
           return push || n === 0 ? ctx : <details className="ctxfold"><summary>Context and your task</summary><div className="stack" style={{ gap: 14 }}>{ctx}</div></details>; })()}

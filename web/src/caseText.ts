@@ -53,3 +53,36 @@ export function efforts(items: { name: string; detail: string }[]): { name: stri
 
 /** The name an interview introduces, such as "Dana" in "Dana, 38, two kids". */
 export const personName = (intro = ""): string => /^([A-Z][a-z]+)\b(?=,| is\b| has\b| works\b| runs\b)/.exec(intro.trim())?.[1] ?? "";
+
+const WORDS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+const amount = (w: string): number => (/^\d+$/.test(w) ? Number(w) : WORDS.indexOf(w.toLowerCase()) + 1);
+const NUMBER = `\\d+|${WORDS.join("|")}`;
+
+/** The case's sentences, keeping its own line breaks as breaks between them. */
+export const lines = (text = ""): Block[] => text.split(/\n+/).flatMap(blocks);
+
+// A figure with the word that says what it counts. Digits inside a name such as "Q3" or "B2B" are left alone.
+const FIGURE = new RegExp(`\\b\\d[\\d,]*(?:\\.\\d+)?(?![A-Za-z])%?(?:[ -](?:dollars?|weeks?|days?|months?|tickets?)\\b)?|\\b(?:${WORDS.join("|")})[ -](?:weeks?|days?|months?|customers|engineers|kids|fields|(?:lost |open )?deals)\\b`, "gi");
+/** A sentence cut at its figures; the odd-numbered pieces are the figures. */
+export function figureParts(sentence: string): string[] {
+  const out: string[] = [];
+  let from = 0;
+  for (const m of sentence.matchAll(FIGURE)) { out.push(sentence.slice(from, m.index), m[0]); from = m.index! + m[0].length; }
+  return [...out, sentence.slice(from)];
+}
+
+/** A short stretch of time, drawn as one block for each unit. Long ones ("90 days") are left as text. */
+export function duration(sentence: string): { value: number; unit: string } | null {
+  const m = new RegExp(`\\b(${NUMBER})[ -](day|week|month)s?\\b`, "i").exec(sentence);
+  const value = m ? amount(m[1]!) : 0;
+  return m && value >= 1 && value <= 14 ? { value, unit: m[2]!.toLowerCase() } : null;
+}
+
+/** People, deals and tickets a sentence counts, few enough to draw one mark each. "Under 5 people" is a limit, not a count. */
+export function counts(sentence: string): { value: number; what: string; person: boolean }[] {
+  const re = new RegExp(`(?<!\\b(?:under|over|than|to) )\\b(${NUMBER}) ((?:lost |open )?(?:customers|engineers|kids|deals|tickets))\\b`, "gi");
+  return [...sentence.matchAll(re)].flatMap((m) => {
+    const value = amount(m[1]!), person = !/tickets/i.test(m[2]!);
+    return value >= 2 && value <= (person ? 6 : 30) ? [{ value, what: m[2]!.toLowerCase(), person }] : [];
+  });
+}

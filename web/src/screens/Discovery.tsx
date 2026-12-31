@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { askCustomer } from "../api";
 import { Label } from "../components/ui";
-import CaseStrip, { Story, Who } from "../components/CaseStrip";
-import { personName } from "../caseText";
+import CaseSheet from "../components/CaseSheet";
+import { lines, personName } from "../caseText";
 import ReportLink from "../components/Report";
 import type { Saved } from "./Practice";
 
@@ -29,8 +29,8 @@ export default function Discovery({ state, update, busy, err, setErr, send, refr
   const canSummarise = chat.length > 0;
   const name = personName(pub.persona_intro);
   return <div className="stack" style={{ gap: 24 }}>
-    <CaseStrip title={<h1>{pub.title}</h1>} text={[pub.situation, pub.persona_intro]}
-      context={<><Story text={pub.situation} /><Who name={name || "Customer"}><p>{pub.persona_intro}</p></Who></>}
+    <CaseSheet title={<h1>{pub.title}</h1>}
+      text={[...lines(pub.situation), ...lines(pub.persona_intro).map((l, i) => (i === 0 ? { ...l, who: name || "Customer" } : l))]}
       question={`Find out what is really going wrong. ${left > 0 ? `You have ${left} question${left === 1 ? "" : "s"} left.` : "You are out of questions."}`}
       steps={["Ask about what happened", "Sum up the underlying problem in two sentences"]} />
     <div className="split">
